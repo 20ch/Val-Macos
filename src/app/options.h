@@ -67,6 +67,7 @@ struct TestOptions {
     double songFrom = 0;
     bool songVideo = false;
     std::string drill;  // one made in the editor: the name of its file; with editor, opens it there
+    std::string client;  // the screen of the main menu to look at
     std::string clipboard;  // what was copied before; the one of the computer is never touched
     bool setup = false;  // reads what is missing before the map, as outside the tests
     bool editor = false, newSong = false;  // newSong: the editor places the first orbs, as in a new beatmap

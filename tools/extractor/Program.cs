@@ -19,6 +19,7 @@ if (args.Length < 1) {
           voices <data folder> [agent to read first]     narration: the lines of the announcer and of the agents
           impacts <output.fx>                            marks and blood
           hud <output.hud>                               drawings and fonts of the HUD
+          client <output.hud>                            what the main menu shows: lobby, queues, cards, agents and bundles
           icons <data folder> [part of the name]         pictures of the skins, for the Collection
           bot <output.bot>                               the bot
           spike <output.spike>                           the spike and its defuser
@@ -89,6 +90,7 @@ if (args[0] == "bot") {
 }
 if (args[0] == "table") return Keep(args[1], Stats.Table(p, args[1]));  // stats of the 20 weapons, for the weapons panel: table <file>
 if (args[0] == "hud") return Keep(args[1], Hud.Read(p, args[1]));
+if (args[0] == "client") return Keep(args[1], Client.Read(p, args[1]));
 if (args[0] == "icons") return Icons.Everything(p, args[1], args.ElementAtOrDefault(2));
 if (args[0] == "spike") {
     new Weapon(p).Spike(args[1]);

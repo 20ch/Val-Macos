@@ -102,6 +102,8 @@ void App::stepAbilities(const Command& c) {
 void App::playAbilities() {
     if (!usesAbilities()) return;
     for (const AbilityEvent& e : abilities->events)
+        abilitiesUsed += e.name == "updraft" || e.name == "smoke.throw" || e.name == "dash.prime" || e.name.starts_with("knives.throw") || e.name.starts_with("knives.burst");
+    for (const AbilityEvent& e : abilities->events)
         if ((e.name == "updraft" || e.name.starts_with("dash.f") || e.name.starts_with("dash.l") || e.name == "dash.right" || e.name == "dash.reverse")
             && bots.pilot && botsActive())
             bots.pilot->heard(player.pos);

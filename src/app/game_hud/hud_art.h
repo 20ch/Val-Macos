@@ -25,12 +25,14 @@ struct HudImage {
 };
 
 struct HudPack;  // all that is in the file
+struct FileReader;
 
 class HudArt {
 public:
     static constexpr const char* kVersion = "TRUl";
     enum Face { Regular, Medium, Bold, Light, Title, kFaces };
     static std::shared_ptr<const HudPack> read(ID3D11Device* d, const std::filesystem::path& file, std::string& error);  // null: it cannot
+    static std::map<std::string, HudImage> readImages(ID3D11Device* d, FileReader& from);  // how the files of drawings start; throws
     void use(std::shared_ptr<const HudPack> pack);  // once, with ImGui open
     bool ready() const { return pack_ != nullptr; }
     const HudImage* find(const std::string& name) const;

@@ -28,18 +28,30 @@ void App::drawMenu() {
     static constexpr Entry kEntries[]{{"MATCH", MatchPage, &App::matchPage}, {"COLLECTION", CollectionPage, &App::collectionPage},
         {"GENERAL", GeneralPage, &App::generalPage}, {"CONTROLS", ControlsPage, &App::controlsPage}, {"CROSSHAIR", CrosshairPage, &App::crosshairPage},
         {"VIDEO", VideoPage, &App::videoPage}, {"AUDIO", AudioPage, &App::audioPage}};
-    const bool playing = level.isMenu && page == MatchPage;
+    const bool playing = level.isMenu && page == MatchPage, client = level.isMenu && hasClient();
     kit.begin("menu", 0);  // the room is behind it; over a match, some of the match is still seen
     showcase.coverWanted = kMenuCover;
     showcase.room.aside = showcase.room.panels = showcase.room.platform = 0;
     std::vector<const char*> names;
     for (const Entry& e : kEntries) names.push_back(e.page == MatchPage && level.isMenu ? "PLAY" : e.name);
-    if (kit.tabs(names, page)) ui.captureAction = -1;
+    if (client && playing) {
+        kit.body("client");
+        drawClient();
+        return kit.end();
+    }
+    if (client && page == CollectionPage) clientBar(1);
+    else if (client) {
+        // the settings, by themselves
+        names.erase(names.begin(), names.begin() + GeneralPage);
+        int tab = page - GeneralPage;
+        if (kit.tabs(names, tab)) ui.captureAction = -1;
+        page = tab + GeneralPage;
+    } else if (kit.tabs(names, page)) ui.captureAction = -1;
     std::string where = "BACK";  // in the Collection, it says what is open
     if (page == CollectionPage) where = shelf.agents ? "AGENT" : shelf.weapon.empty() ? "COLLECTION" : shelf.weapon == kKnife ? "MELEE" : shelf.weapon;
     for (char& c : where) c = char(std::toupper(static_cast<unsigned char>(c)));
     const bool inside = page == CollectionPage && (!shelf.weapon.empty() || shelf.agents);
-    if (!playing && kit.back(where.c_str())) {
+    if (!playing && !(client && page == CollectionPage && !inside) && kit.back(where.c_str())) {
         if (inside) {
             shelf.weapon.clear();
             shelf.agents = false;
@@ -51,8 +63,15 @@ void App::drawMenu() {
         else ui.menuOpen = false;
     };
     // apart from the page: it stays where it is when the page changes
-    if (!playing && !inside
-        && kit.bottom(level.isMenu ? "BACK TO PLAY" : page == MatchPage ? "RESUME" : page == CollectionPage ? "CLOSE COLLECTION" : "CLOSE SETTINGS", 0, MenuKit::Look::Main)) closes();
+    if (!playing && !inside && !(client && page == CollectionPage)
+        && kit.bottom(client ? "CLOSE SETTINGS" : level.isMenu ? "BACK TO PLAY" : page == MatchPage ? "RESUME" : page == CollectionPage ? "CLOSE COLLECTION" : "CLOSE SETTINGS", 0, MenuKit::Look::Main)) closes();
+
+    if (client && page >= GeneralPage) {
+        bool& live = program.client->me.liveHome;
+        if (kit.bottom(live ? "HOME: VIDEO" : "HOME: PICTURE", -1)) live = !live, saveProfile();
+        if (kit.bottom("EXIT TO DESKTOP", 1)) kit.ask("exit");
+        if (kit.confirm("exit", "EXIT TO DESKTOP", "Close Val-Macos? Your settings and your weapons are saved.", "EXIT")) ui.quit = true;
+    }
 
     // what was seen goes away before what was chosen comes
     constexpr double kLeaves = .07;
@@ -90,6 +109,7 @@ void App::drawMenu() {
 
 void App::go(const std::wstring& map, const std::filesystem::path& toPlay) {
     if (editor) editor->save();
+    if (map == L"Menu") endMatch();
     if (map != L"Menu") say(HudArt::MapEntered);  // it goes on while the place opens
     program.next = Program::Next{map, toPlay};
     ui.quit = true;
@@ -111,7 +131,7 @@ void App::matchSide() {
     for (char& c : title) c = char(std::toupper(static_cast<unsigned char>(c)));
     kit.sideTitle(editor ? "EDITING" : "PLAYING", title);
     if (!editor && kit.side("RESTART")) restartMatch();
-    if (kit.side("CHANGE MODE")) go(L"Menu");
+    if (kit.side(program.client && program.client->going ? "LEAVE MATCH" : "BACK TO LOBBY")) go(L"Menu");
     if (kit.side("QUIT GAME")) kit.ask("quit");
     updateButton(true);
     kit.sideGap(18);

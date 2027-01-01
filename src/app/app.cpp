@@ -64,6 +64,7 @@ int App::run(HINSTANCE instance) {
         return 0;
     }
     if (!gameHud.art.ready() && isCurrent(hudFile, HudArt::kVersion)) loadHud();
+    startClient();
     hasSound = sound.init(soundError);
     bool isOpen = false;
     whileLoading({[&] { isOpen = loadLevel(); }, [&] { startGear(); }});
@@ -284,13 +285,13 @@ bool App::frame() {
         DispatchMessageW(&m);
     }
     if (test.on) {
-        ui.menuOpen = test.menu;
+        ui.menuOpen = test.menu || level.isMenu;
         ui.shopOpen = test.shop;
     }
     // the main menu never closes: Esc goes back to its first page
     if (level.isMenu && !ui.menuOpen) {
         ui.menuOpen = true;
-        page = MatchPage;
+        if (page != MatchPage || !hasClient() || !clientBack()) page = MatchPage;
     }
     showScreen();
     advanceClock();
@@ -335,6 +336,7 @@ bool App::frame() {
     seeSpike(isPlaying && drill && drill->wait() <= 0);
     if (rhythm) rhythmKills();
     if (drill) drillKills();
+    watchMatch();
     if (isPlaying && (drill || !ui.shopOpen)) narrate();
     if (test.on) testSequence();
     updateChat();
@@ -376,6 +378,7 @@ bool App::frame() {
 
 void App::close() {
     if (ui.ready) chatMatch();
+    if (!program.next) endMatch();  // closed in the middle of it
     sound.muteAll();
     const bool saved = test.on || saveSettings(settings, settingsFile);
     if (!saved) MessageBoxW(window, L"Could not save the settings.", L"Val-Macos", MB_ICONWARNING);

@@ -170,6 +170,7 @@ void App::playerShot(std::vector<Bullet>& bullets, const Damage& damage, bool is
     for (Bullet& b : bullets) {
         const Hit c = bots.shoot(b.from, b.dir, b.path.until, damage, drawAlpha, &b.path, bullets.size() > 1);
         scoreboard.shot(c, std::exchange(isNew, false));
+        damageDealt += long(c.damage);
         b.didHit = c.found;
         b.hitAt = c.dist;
         if (!c.found) continue;

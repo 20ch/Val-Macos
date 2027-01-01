@@ -7,7 +7,9 @@ from concurrent.futures import ThreadPoolExecutor
 
 CDN = 'https://valorant.dyn.riotcdn.net/channels/public'
 # the packages, without the languages that are not English: the extractor only reads that one
-PACKAGES = r'^ShooterGame/Content/Paks/(?!(?!en_US)[a-z]{2}_[A-Z]{2}_)'
+ONLY_PACKAGES = r'^ShooterGame/Content/Paks/(?!(?!en_US)[a-z]{2}_[A-Z]{2}_)'
+# and the video of the home
+PACKAGES = ONLY_PACKAGES + r'|^ShooterGame/Content/Movies/Menu/.*Homescreen\.mp4$'
 
 lib = next((p for p in ('/opt/homebrew/lib/libzstd.dylib', '/usr/local/lib/libzstd.dylib') if os.path.exists(p)), None)
 if not lib: sys.exit('zstd is missing: brew install zstd')
@@ -105,7 +107,9 @@ def get(manifest, folder, rule):
     os.makedirs(keep, exist_ok=True)
     now = os.path.join(keep, manifest)
     complete = now + '.complete'
-    if os.path.exists(complete): return print('The files of VALORANT are up to date.')
+    # a complete download says which files it was of; before there was only one answer
+    of = lambda file: open(file).read() or ONLY_PACKAGES
+    if os.path.exists(complete) and of(complete) == rule: return print('The files of VALORANT are up to date.')
     if not os.path.exists(now):
         data = fetch(f'{CDN}/releases/{manifest}.manifest')
         with open(now, 'wb') as f: f.write(data)
@@ -115,7 +119,7 @@ def get(manifest, folder, rule):
     before = {}
     for old in glob.glob(os.path.join(keep, '*.complete')):
         c, f = parse(open(old[:-len('.complete')], 'rb').read())
-        before = {n: dict(layout(c, f[n][1])) for n in wanted if n in f}
+        before = {n: dict(layout(c, f[n][1])) for n in wanted if n in f and re.search(of(old), n)}
 
     handles, needed = {}, {}
     for name, (size, ids) in wanted.items():
@@ -171,8 +175,8 @@ def get(manifest, folder, rule):
     for g in going: g.result()
     for h in handles.values(): os.close(h)
     for old in os.listdir(keep):
-        if old != manifest: os.remove(os.path.join(keep, old))
-    open(complete, 'w').close()
+        if old not in (manifest, manifest + '.complete'): os.remove(os.path.join(keep, old))
+    with open(complete, 'w') as f: f.write(rule)
     print('The files of VALORANT are ready.')
 
 

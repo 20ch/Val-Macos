@@ -108,12 +108,14 @@ namespace {
     constexpr float kListX = kSide, kListWide = 372, kStageX = 476;
 }
 
+void App::readMaps() {
+    mapsRead = time;
+    mapNames.clear();
+    for (const Place& p : mapsIn(dataFolder)) mapNames.emplace_back(p.map, p.title);
+}
+
 void App::mapsPage() {
-    if (time - mapsRead > 2 || mapsRead == 0) {
-        mapsRead = time;
-        mapNames.clear();
-        for (const Place& p : mapsIn(dataFolder)) mapNames.emplace_back(p.map, p.title);
-    }
+    if (time - mapsRead > 2 || mapsRead == 0) readMaps();
     if (mapNames.empty()) return;
     std::wstring& chosen = program.map;
     if (std::none_of(mapNames.begin(), mapNames.end(), [&](const auto& m) { return m.first == chosen; })) chosen = mapNames[0].first;

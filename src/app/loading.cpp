@@ -17,6 +17,7 @@ namespace {
 // done: how much of it is ready, from 0 to 1
 void App::loadingPicture(float done, float alpha) {
     HudArt& art = gameHud.art;
+    if (hasClient() && program.client->intro && !level.isMenu) return clientVersus(done, alpha);
     const std::string map = textOf(level.name);
     const HudImage* image = art.find("loading:" + map);
     if (!image) image = art.find("mode:" + map);
@@ -57,6 +58,9 @@ void App::loadingPicture(float done, float alpha) {
 // Does the jobs, each one in its thread, while the window goes on being drawn.
 void App::whileLoading(const std::vector<std::function<void()>>& jobs) {
     std::vector<std::future<void>> going;
+    const bool presents = hasClient() && program.client->intro && !level.isMenu;
+    if (presents) program.client->openedAt = now() - (test.on ? 9 : 0);
+    constexpr double kPresents = 4.5;  // seconds: both teams have to be seen, however fast the map opens
     for (const auto& job : jobs) going.push_back(std::async(std::launch::async, job));
     const auto working = [&] {
         return std::any_of(going.begin(), going.end(), [](const auto& f) { return f.wait_for(std::chrono::seconds(0)) != std::future_status::ready; });
@@ -71,7 +75,7 @@ void App::whileLoading(const std::vector<std::function<void()>>& jobs) {
         const double t = now();
         drawLoading(float(std::min(t - std::exchange(before, t), .05)));
         limiter.waitFor(settings.menuFps > 0 ? settings.menuFps : 240);
-    } while (working());
+    } while (working() || (presents && !test.on && now() - program.client->openedAt < kPresents));
     for (auto& f : going) f.get();
     if (test.on && gameHud.art.ready()) renderer.saveBmp((test.folder / L"loading.bmp").wstring());
 }
@@ -101,6 +105,7 @@ void App::leaveLoading() {
     if (loadingShown < 1) loadingShown = std::min(1.f, loadingShown + step / kFills);
     else loadingLeft -= step / kLeaves;
     const float left = std::max(loadingLeft, 0.f);
+    if (left <= 0 && program.client) program.client->intro = false;
     gameHud.art.onto(ImGui::GetForegroundDrawList());
     loadingPicture(loadingShown, left * left * (3 - 2 * left));
     gameHud.art.onto(nullptr);

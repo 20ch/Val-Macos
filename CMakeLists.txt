@@ -138,6 +138,12 @@ add_executable(Val-Macos WIN32
   src/app/hud_style.cpp
   src/app/loadout.cpp
   src/app/menu/buy_menu.cpp
+  src/app/menu/client/client.cpp
+  src/app/menu/client/client_art.cpp
+  src/app/menu/client/client_home.cpp
+  src/app/menu/client/client_lobby.cpp
+  src/app/menu/client/client_match.cpp
+  src/app/menu/client/client_pages.cpp
   src/app/menu/collection.cpp
   src/app/menu/crosshair_tab.cpp
   src/app/menu/main_menu.cpp

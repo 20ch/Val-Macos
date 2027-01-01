@@ -74,6 +74,7 @@ folder. It is `Val-Macos.exe --test <folder> <fps> <menu> [map]` underneath. The
 | `VAL_SHOP`, `VAL_FULLSCREEN`, `VAL_CROSSHAIR`, `VAL_TOGGLE`, `VAL_VOLUME`, `VAL_BLOOD`, `VAL_VOICES`, `VAL_TRACERS`, `VAL_BLOOM`, `VAL_NOFX` | interface, sound and image |
 | `VAL_SONG`, `VAL_SONG_FROM`, `VAL_EDITOR`, `VAL_NEW_SONG` | rhythm mode: beatmap to open, with its full path; second where it starts; `1` with the menu open shows the editor, and `VAL_NEW_SONG=1` makes it place the first orbs, which are saved in the file. `VAL_ACTION=hunt` plays the song |
 | `VAL_DRILL` | name of a file of `build/drills`, without extension: plays it on the map; with `VAL_EDITOR=1`, opens it in the editor, from `VAL_EYE`. Needs `VAL_BOTS` to show anybody |
+| `VAL_CLIENT` | screen of the main menu, with the menu open: `home`, `live` (with its video), `lobby`, `search`, `queue`, `cards`, `found`, `agents`, `career`, `store`, `custom`, `victory`, `defeat`. On a map: `vs` leaves both teams in `loading.bmp`, and `match`, with `VAL_DRILL`, ends the match at the first round |
 | `VAL_CLIPBOARD` | what the clipboard has when the test starts: a drill code, a crosshair code. The one of the computer is not touched |
 | `VAL_SONG_VIDEO` | `1` shows the video of the song, in the game and in the editor; without it, the map |
 | `VAL_UPDATE` | `1` with the menu open presses the update button at 2 s. Only in a separate copy of the project |

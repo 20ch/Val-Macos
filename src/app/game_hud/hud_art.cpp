@@ -109,6 +109,39 @@ ImU32 HudColor::packed() const {
     return IM_COL32(c(curve(std::max(r, 0.f))), c(curve(std::max(g, 0.f))), c(curve(std::max(b, 0.f))), c(a));
 }
 
+std::map<std::string, HudImage> HudArt::readImages(ID3D11Device* d, FileReader& l) {
+    std::map<std::string, HudImage> images;
+    std::vector<std::string> names(l.count(24));
+    std::vector<TextureCpu> ts(names.size());
+    for (size_t i = 0; i < names.size(); i++) {
+        names[i] = l.text();
+        HudImage& g = images[names[i]];
+        TextureCpu& t = ts[i];
+        g.linear = l.one<int>() != 0;
+        t.format = l.one<int>();
+        t.srgb = 0;  // ImGui mixes the colors as they are shown
+        t.w = l.one<int>();
+        t.h = l.one<int>();
+        if (t.w <= 0 || t.h <= 0 || t.w > 8192 || t.h > 8192) throw std::runtime_error("bad drawing");
+        t.mips.resize(l.count(4));
+        for (size_t k = 0; k < t.mips.size(); k++) {
+            auto& m = t.mips[k];
+            m.resize(l.count(1));
+            l.copy(m.data(), m.size());
+            const size_t w = size_t(std::max(1, t.w >> k)), h = size_t(std::max(1, t.h >> k));
+            if (m.size() < (t.format == 61 ? w * h : t.format == 87 ? w * h * 4
+                : (w + 3) / 4 * ((h + 3) / 4) * (t.format == 1 || t.format == 4 ? 8 : 16)))
+                throw std::runtime_error("bad drawing");
+        }
+        if (t.mips.empty()) throw std::runtime_error("bad drawing");
+        g.w = float(t.w);
+        g.h = float(t.h);
+    }
+    const auto views = createTextures(d, ts);
+    for (size_t i = 0; i < names.size(); i++) images[names[i]].view = views[i];
+    return images;
+}
+
 std::shared_ptr<const HudPack> HudArt::read(ID3D11Device* d, const std::filesystem::path& file, std::string& error) {
     try {
         FileReader l;
@@ -117,35 +150,7 @@ std::shared_ptr<const HudPack> HudArt::read(ID3D11Device* d, const std::filesyst
         l.copy(mark, 4);
         if (std::memcmp(mark, kVersion, 4)) throw std::runtime_error("bad file");
         auto pack = std::make_shared<HudPack>();
-        auto& images = pack->images;
-        std::vector<std::string> names(l.count(24));
-        std::vector<TextureCpu> ts(names.size());
-        for (size_t i = 0; i < names.size(); i++) {
-            names[i] = l.text();
-            HudImage& g = images[names[i]];
-            TextureCpu& t = ts[i];
-            g.linear = l.one<int>() != 0;
-            t.format = l.one<int>();
-            t.srgb = 0;  // ImGui mixes the colors as they are shown
-            t.w = l.one<int>();
-            t.h = l.one<int>();
-            if (t.w <= 0 || t.h <= 0 || t.w > 8192 || t.h > 8192) throw std::runtime_error("bad drawing");
-            t.mips.resize(l.count(4));
-            for (size_t k = 0; k < t.mips.size(); k++) {
-                auto& m = t.mips[k];
-                m.resize(l.count(1));
-                l.copy(m.data(), m.size());
-                const size_t w = size_t(std::max(1, t.w >> k)), h = size_t(std::max(1, t.h >> k));
-                if (m.size() < (t.format == 61 ? w * h : t.format == 87 ? w * h * 4
-                    : (w + 3) / 4 * ((h + 3) / 4) * (t.format == 1 || t.format == 4 ? 8 : 16)))
-                    throw std::runtime_error("bad drawing");
-            }
-            if (t.mips.empty()) throw std::runtime_error("bad drawing");
-            g.w = float(t.w);
-            g.h = float(t.h);
-        }
-        const auto views = createTextures(d, ts);
-        for (size_t i = 0; i < names.size(); i++) images[names[i]].view = views[i];
+        pack->images = readImages(d, l);
         const size_t faces = l.count(8);
         for (size_t i = 0; i < faces; i++) {
             const std::string name = l.text();

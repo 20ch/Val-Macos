@@ -4,6 +4,7 @@
 #include "app/drills/drill_editor.h"
 #include "app/frame_clock.h"
 #include "app/game_hud/game_hud.h"
+#include "app/menu/client/client.h"
 #include "app/menu/menu_kit.h"
 #include "app/menu/skin_pictures.h"
 #include "app/options.h"
@@ -248,8 +249,37 @@ private:
     void restartMatch();
     void go(const std::wstring& map, const std::filesystem::path& drill = {});  // closes this place and opens another
 
+    // menu/client: the main menu with the face of the one of the game
+    bool hasClient() const;  // false: what it shows was not read yet, and the plain one takes its place
+    void startClient();
+    void saveProfile();
+    void endMatch();
+    void watchMatch();
+    void sayClient(int sound);
+    std::optional<Client::Going> findMatch(const Queue& queue);
+    void startSearch();
+    void pollSearch();
+    void drawClient();
+    bool clientBack();  // false: there was nothing open
+    void testClient();
+    void clientBar(int current);
+    void clientSocial();
+    void clientBackdrop();
+    void clientHome();
+    void clientLobby();
+    void clientQueues();
+    void clientCards();
+    void clientFound();
+    void clientVersus(float done, float alpha);
+    void clientResult();
+    void clientAgents();
+    void clientCareer();
+    void clientStore();
+    void clientCustom();
+
     // menu/main_menu.cpp
     void playPage();
+    void readMaps();
     bool placeCard(const std::wstring& map, ImVec2 at, ImVec2 size, const std::string& title, const std::string& about, bool isChosen = false);
     void mapsPage();
     void mapDrills(const std::wstring& map, const std::string& title);
@@ -518,6 +548,7 @@ private:
     bool readingAgents = false;
     void pollAgents();
     Scoreboard scoreboard;
+    long abilitiesUsed = 0, damageDealt = 0, gunsBought = 0;  // of this match, for the missions
     bool readingHands = false;
     std::vector<Agent> agents;
     std::string agentInUse = "Wushu", agentLoading;  // Wushu: the name Jett has in the files

@@ -66,6 +66,25 @@ static class Hud {
     static readonly (string Name, string File)[] Fonts = [("Regular", "DINNext_Regular"), ("Medium", "DINNext_Medium"), ("Bold", "DINNext_Bold"),
         ("Light", "DINNext_Light"), ("Title", "Tungsten-Bold")];
 
+    // One drawing; nothing is written when it cannot be read.
+    public static void Save(DefaultFileProvider game, BinaryWriter w, string name, string file) {
+        var t = new Materials(game) { OfWeapon = true };
+        if (t.Tex(game.LoadPackageObject<UTexture2D>(file)) < 0) throw new InvalidDataException("format not read");
+        var x = t.Textures[0];
+        Weapon.Text(w, name);
+        w.Write(x.Srgb ? 0 : 1);
+        w.Write((int)x.Format);
+        w.Write(x.W);
+        w.Write(x.H);
+        w.Write(x.Mips.Length);
+        foreach (var m in x.Mips) {
+            w.Write(m.Length);
+            w.Write(m);
+        }
+        if (Environment.GetEnvironmentVariable("EXTRACTOR_LOGIC") != null)
+            Console.WriteLine($"{name}\t{x.Format}\t{x.W}x{x.H}\t{(x.Srgb ? "srgb" : "linear")}");
+    }
+
     public static int Read(DefaultFileProvider game, string output) {
         var images = Drawings.ToList();
         foreach (var (file, name, loading) in Maps) {
@@ -90,22 +109,8 @@ static class Hud {
         using (var w = new BinaryWriter(body, Encoding.UTF8, true))
             foreach (var (name, file) in images)
                 try {
-                    var t = new Materials(game) { OfWeapon = true };
-                    if (t.Tex(game.LoadPackageObject<UTexture2D>(file)) < 0) throw new InvalidDataException("format not read");
-                    var x = t.Textures[0];
-                    Weapon.Text(w, name);
-                    w.Write(x.Srgb ? 0 : 1);
-                    w.Write((int)x.Format);
-                    w.Write(x.W);
-                    w.Write(x.H);
-                    w.Write(x.Mips.Length);
-                    foreach (var m in x.Mips) {
-                        w.Write(m.Length);
-                        w.Write(m);
-                    }
+                    Save(game, w, name, file);
                     good++;
-                    if (Environment.GetEnvironmentVariable("EXTRACTOR_LOGIC") != null)
-                        Console.WriteLine($"{name}\t{x.Format}\t{x.W}x{x.H}\t{(x.Srgb ? "srgb" : "linear")}");
                 } catch (Exception e) {
                     Log.Step("Notice", $"{name} not read: {e.Message} ({file})");
                 }

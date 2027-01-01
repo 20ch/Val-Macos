@@ -2,6 +2,7 @@
 // Everything else belongs to App, which is born and ends with each place.
 #pragma once
 #include "app/game_hud/hud_art.h"
+#include "app/menu/client/client.h"
 #include "app/refresher.h"
 #include "engine/audio/sound.h"
 #include "engine/render/renderer.h"
@@ -34,5 +35,6 @@ struct Program {
     // The sounds of the menus: the click that opens a place is heard to its end while the place opens.
     std::vector<SoundEvent> menuSounds;
     Sound menuSound;
+    std::unique_ptr<Client> client;  // the main menu: who plays, the party and the match being looked for
     std::optional<Next> next;  // where to go after this place; none: the program ends
 };
