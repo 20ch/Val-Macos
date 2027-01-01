@@ -130,12 +130,17 @@ int main() {
 
     // the kills of the player
     const auto line = [&](int who) { for (const auto& s : d.table()) if (s.who == who) return s; return Deathmatch::Standing{}; };
-    const int had = d.score()->first, helped = line(4).assists, points = line(Deathmatch::kPlayer).score;
+    const int had = d.score()->first, points = line(Deathmatch::kPlayer).score;
+    const auto killed = [&](size_t who) { d.struck(who, Deathmatch::kPlayer, 150, true); };
+    killed(0);  // and what the others had done to it in the match is forgotten
+    const int helped = line(4).assists;
     d.struck(0, 4, 60, false);
-    for (size_t i = 0; i < 3; i++) d.struck(i, Deathmatch::kPlayer, 150, true);
+    killed(0);
+    const int helps = line(4).assists - helped;
+    killed(1);
     verifies("the kills of the player count", float(d.score()->first - had), 3, 3);
     verifies("   and give points, with the damage", float(line(Deathmatch::kPlayer).score - points), 3 * (150 + 130), 3 * (150 + 140));
-    verifies("who had hurt one of them gets an assist", float(line(4).assists - helped), 1, 1);
+    verifies("who had hurt one of them gets an assist", float(helps), 1, 1);
     verifies("the kills of the player are a streak", float(d.number()), 3, 3);
     for (int i = 0; i < Deathmatch::kKills; i++) d.struck(0, Deathmatch::kPlayer, 150, true);
     verifies("the player wins with enough of them", d.ended() && d.rank() == 1 && d.news().good, 1, 1);
