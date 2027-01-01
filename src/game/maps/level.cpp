@@ -46,7 +46,7 @@ namespace {
         for (int k = -2; k <= 2; k++) level.botSpots.push_back({row, float(k) * gap, step});
         level.map.sun = {-.6869f, .3760f, .6219f};
         level.skyColor = Vec3{.33f, .42f, .62f};
-        level.sign = SignSpot{L"@koalabrezo", {back - 60, 0, 520}, 1500, 14};
+        level.sign = SignSpot{L"@20ch", {back - 60, 0, 520}, 1500, 14};
     }
 
     // The place behind the main menu: the sky of the skins map, with nothing in front.

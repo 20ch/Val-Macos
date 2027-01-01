@@ -27,7 +27,7 @@ No Windows, no Vanguard, and VALORANT does not have to be installed.
 - **Drills** you make yourself: attack or defense, with or without the spike, and a code to share them
 - **Bots** that peek, sidestep, listen and trade
 - **Jett**, with her four abilities
-- **Rhythm mode**: orbs to shoot, to the music of a video
+- **Rhythm mode**: orbs to shoot, to the music of a video. It does not play yet on the Mac: see [Problems](#problems)
 
 ## Install
 
@@ -115,7 +115,7 @@ More in [Architecture](docs/ARCHITECTURE.md), [Testing](docs/TESTING.md), [Addin
 | *SOMETHING IS MISSING* when it opens | `Enter` tries again. The reason is in the last lines of `data/setup*.log` |
 | The key does not open the files | It is from another version of VALORANT |
 | It does not open at all | Look at `build/last-run.log`. Some antivirus programs put files of Wine in quarantine |
-| The video of a song does not show | Videos depend on Media Foundation, which Wine only has in part. Not tested yet |
+| A song of the rhythm mode never starts | Known: it plays the video with the Media Engine of Windows, which is empty in this Wine |
 
 ## What never goes here
 
