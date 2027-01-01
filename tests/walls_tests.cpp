@@ -183,10 +183,11 @@ static void doors() {
     map.collision.prepare();
     map.parts.resize(2);
     map.parts[0].opens = {0, 0, 420};
+    map.parts[0].beginsAt = 1;
     map.parts[0].openTime = map.parts[0].closeTime = map.parts[0].wait = 5;
     map.parts[0].life = 500;
-    map.parts[0].hasSwitch = true;
-    map.parts[0].place = {900, 150, 150};
+    map.parts[0].switches.resize(1);
+    map.parts[0].switches[0].place = {900, 150, 150};
     map.parts[0].box = door;
     map.parts[1].life = 1;
     map.parts[1].touch = true;
@@ -198,8 +199,8 @@ static void doors() {
     verifies("doors start open: the glass is the first", ahead(150).t * 2900, 1999, 2001);
     verifies("   and says who it is", float(ahead(150).part), 1, 1);
     verifies("the open door is up there", ahead(500).t * 2900, 999, 1001);
-    verifies("the switch is at hand", float(parts.atHand({850, 100, 165})), 0, 0);
-    verifies("   and not from afar", float(parts.atHand({500, 100, 165})), -1, -1);
+    verifies("the switch is at hand", float(parts.atHand({850, 100, 165}).part), 0, 0);
+    verifies("   and not from afar", float(parts.atHand({500, 100, 165}).part), -1, -1);
     parts.use(0);
     for (int i = 0; i < 300; i++) parts.step(.01f, far, 42, 196);
     verifies("it is closing after 3 s", ahead(150).t * 2900, 1999, 2001);
@@ -222,9 +223,73 @@ static void doors() {
     verifies("another round: all in its place", float(ahead(150).part), 1, 1);
 }
 
+// A door that turns, one that opens alone for who comes out, and one that falls when its target breaks.
+static void otherDoors() {
+    MapCpu map;
+    const auto put = [&](const Box& b, int part) {
+        const Vec3 &p = b.min, &q = b.max;
+        const Vec3 v[8]{{p.x, p.y, p.z}, {q.x, p.y, p.z}, {p.x, q.y, p.z}, {q.x, q.y, p.z}, {p.x, p.y, q.z}, {q.x, p.y, q.z}, {p.x, q.y, q.z}, {q.x, q.y, q.z}};
+        static const int f[] = {0,1,3,0,3,2, 4,7,5,4,6,7, 0,5,1,0,4,5, 2,3,7,2,7,6, 0,2,6,0,6,4, 1,7,3,1,5,7};
+        for (int i = 0; i < 36; i += 3) map.collision.add(v[f[i]], v[f[i + 1]], v[f[i + 2]], 0, Soft, part);
+    };
+    const Box all[]{{{990, -300, 0}, {1010, 300, 400}}, {{2000, -140, 0}, {2010, 140, 300}}, {{3000, -10, 100}, {3010, 10, 120}}, {{4000, -200, 600}, {4050, 200, 900}}};
+    map.parts.resize(4);
+    for (int k = 0; k < 4; k++) put(all[k], k), map.parts[size_t(k)].box = all[k];
+    PartCpu &stone = map.parts[0], &slides = map.parts[1], &target = map.parts[2], &falls = map.parts[3];
+    stone.turn = -3.1415927f;
+    stone.hinge = {1000, 0, 0};
+    stone.openTime = stone.closeTime = 8;
+    slides.opens = {0, 280, 0};
+    slides.openTime = slides.closeTime = .3f;
+    slides.zoneAt = {1900, 0, 150};
+    slides.zoneHalf = {90, 200, 170};
+    slides.out = {1, 0, 0};
+    slides.delay = 3;
+    target.life = 125;
+    falls.opens = {0, 0, -600};
+    falls.openTime = 1.75f;
+    falls.starter = 2;
+    for (int k = 0; k < 4; k++) map.collision.reach(k, map.parts[size_t(k)].opens, map.parts[size_t(k)].turn, map.parts[size_t(k)].hinge);
+    map.collision.prepare();
+    MapParts parts;
+    parts.init(map);
+    const auto run = [&](float time, const Vec3& who) { for (float t = 0; t < time; t += .01f) parts.step(.01f, who, 42, 196); };
+    const auto hit = [&](float x0, float x1, float y, float z) { return map.collision.raycast({x0, y, z}, {x1, y, z}); };
+    const Vec3 away{0, 5000, 0};
+    verifies("the stone door is closed", float(hit(0, 1500, 200, 150).part), 0, 0);
+    parts.use(0);
+    run(4, away);
+    verifies("half a turn later one passes at its side", float(hit(0, 1500, 200, 150).found), 0, 0);
+    const RayHit edge = hit(0, 1500, 0, 150);
+    verifies("   and sees its edge ahead", edge.t * 1500, 690, 712);
+    verifies("   that looks back", edge.n.x, -1.01f, -.99f);
+    verifies("   and it stops who walks into it", map.collision.deeper({1000, 30, 0}, 42, 196).background, 10, 100);
+    run(4.1f, away);
+    verifies("and then it is closed again", float(hit(0, 1500, 200, 150).part), 0, 0);
+    run(1, {2100, 0, 0});
+    verifies("nobody goes in through the door of the way out", float(hit(1500, 2500, 0, 150).part), 1, 1);
+    run(1, {1900, 0, 0});
+    verifies("who comes out opens it", float(hit(1500, 2500, 0, 150).found), 0, 0);
+    verifies("   to the side", float(hit(1500, 2500, 280, 150).part), 1, 1);
+    run(2, away);
+    verifies("it waits", float(hit(1500, 2500, 0, 150).found), 0, 0);
+    run(2, away);
+    verifies("   and closes", float(hit(1500, 2500, 0, 150).part), 1, 1);
+    verifies("under the raised door one passes", float(hit(3500, 4500, 0, 150).found), 0, 0);
+    parts.damage(2, 124);
+    run(2, away);
+    verifies("   also with its target almost broken", float(hit(3500, 4500, 0, 150).found), 0, 0);
+    parts.damage(2, 2);
+    run(2, away);
+    verifies("the target breaks and the door falls", float(hit(3500, 4500, 0, 150).part), 3, 3);
+    parts.reset();
+    verifies("another round: raised again", float(hit(3500, 4500, 0, 150).found), 0, 0);
+}
+
 int main() {
     walls();
     doors();
+    otherDoors();
     feet();
     std::printf("%d failures\n", failures);
     return failures != 0;

@@ -28,6 +28,7 @@ if (args.Length < 1) {
           spike <output.spike>                           the spike and its defuser
           abilities <agent> <output.abilities>           what is seen and heard of the abilities of an agent
           map <map code> <output.map>                    a map
+          maps <data folder> [mark of the file]          the maps that are not there yet
           sky <output.map>                               the sky of Ascent and what is seen far away
           air <map code> <output.map>                    only the light in the air of a map
           kill-banners <data folder> [part of the name]  kill banners
@@ -69,6 +70,23 @@ if (args[0] == "sky") {
 if (args[0] == "map") {
     new Map(p, args[1]).ConvertAsset(args[2]);
     return Keep(args[2]);
+}
+if (args[0] == "maps") {
+    // the maps that are not there yet, one at a time: maps <data folder> [version of the file]
+    var bad = 0;
+    foreach (var map in Map.All) {
+        var file = Path.Combine(args[1], map + ".map");
+        if (Mark(file) is {} mark && mark == (args.ElementAtOrDefault(2) ?? mark)) continue;  // an old one is of the refresh
+        try {
+            new Map(p, map).ConvertAsset(file);
+            Versions.Done(file);
+            Console.WriteLine("MAP\t" + map);
+        } catch (Exception e) {
+            Console.WriteLine($"KEPT\t{map}\t{e.Message.Split('\n')[0]}");
+            bad++;
+        }
+    }
+    return bad > 0 ? 1 : 0;
 }
 if (args[0] == "banner-list") {
     // only the list of which skin uses which banner
@@ -129,6 +147,14 @@ void ReadWeapons(string folder, IEnumerable<string> names) {
 }
 
 // The file was read whole: from now on it has the version of data_versions.txt.
+// The first four letters of a file, which say how it is written; null without one.
+static string? Mark(string file) {
+    if (!File.Exists(file)) return null;
+    using var f = File.OpenRead(file);
+    var b = new byte[4];
+    return f.Read(b, 0, 4) == 4 ? System.Text.Encoding.ASCII.GetString(b) : null;
+}
+
 int Keep(string file, int result = 0) {
     if (result == 0) Versions.Done(file);
     return result;

@@ -30,7 +30,7 @@ namespace {
         std::error_code e;
         for (const auto& f : std::filesystem::directory_iterator(data, e)) {
             const std::wstring name = f.path().stem().wstring();
-            if (f.path().extension() != L".map" || name == L"Sky") continue;  // the sky is only a backdrop
+            if (f.path().extension() != L".map" || name == L"Sky" || !App::isCurrent(f.path(), kMapVersion)) continue;  // the sky is only a backdrop
             r.push_back({name, mapTitle(name), ""});
         }
         std::sort(r.begin(), r.end(), [](const Place& a, const Place& b) { return a.title < b.title; });
@@ -39,10 +39,12 @@ namespace {
 }
 
 // The files of the game call most of the maps by another name.
+static constexpr std::pair<const wchar_t*, const char*> kNames[]{{L"Ascent", "ASCENT"}, {L"Bonsai", "SPLIT"}, {L"Triad", "HAVEN"}, {L"Duality", "BIND"},
+    {L"Port", "ICEBOX"}, {L"Foxtrot", "BREEZE"}, {L"Canyon", "FRACTURE"}, {L"Pitt", "PEARL"}, {L"Jam", "LOTUS"}, {L"Juliett", "SUNSET"},
+    {L"Infinity", "ABYSS"}, {L"Rook", "CORRODE"}, {L"Plummet", "SUMMIT"}};
+static_assert(std::size(kNames) == size_t(kMapCount));
+
 std::string mapTitle(const std::wstring& map) {
-    static constexpr std::pair<const wchar_t*, const char*> kNames[]{{L"Ascent", "ASCENT"}, {L"Bonsai", "SPLIT"}, {L"Triad", "HAVEN"}, {L"Duality", "BIND"},
-        {L"Port", "ICEBOX"}, {L"Foxtrot", "BREEZE"}, {L"Canyon", "FRACTURE"}, {L"Pitt", "PEARL"}, {L"Jam", "LOTUS"}, {L"Juliett", "SUNSET"},
-        {L"Infinity", "ABYSS"}, {L"Rook", "CORRODE"}, {L"Plummet", "SUMMIT"}};
     for (const auto& [file, title] : kNames)
         if (map == file) return title;
     return upper(textOf(map));
@@ -54,12 +56,12 @@ bool App::placeCard(const std::wstring& map, ImVec2 at, ImVec2 size, const std::
     ImGui::PushID(title.c_str());
     const bool chosen = kit.zone("place", at, size, nullptr, HudArt::MenuHover, HudArt::MenuClick);
     ImGui::PopID();
-    const float w = kit.warm(), light = isChosen ? 1.f : .5f + .4f * w, up = 6 * w, points = about.empty() ? 25.f : 30.f;
+    const float w = kit.warm(), light = isChosen ? 1.f : .5f + .4f * w, up = 6 * w, points = size.x < 140 ? 17.f : about.empty() ? 25.f : 30.f;
     art.rect(at, size, MenuKit::dark());
     art.cover(art.find("mode:" + textOf(map)), at, size, {light, light, light}, 1 + .06f * w - .03f * kit.held());
     const HudColor none = MenuKit::dark(0), full = MenuKit::dark(.95f);
     kit.skewed(at.x, at.x + size.x, at.y + size.y - std::min(size.y, 150.f), at.y + size.y, 0, {none, none, full, full});
-    art.text(HudArt::Title, points, {at.x + 18, at.y + size.y - (about.empty() ? 48 : 84) - up}, title, MenuKit::cream());
+    art.text(HudArt::Title, points, {at.x + (size.x < 140 ? 9 : 18), at.y + size.y - (size.x < 140 ? 32 : about.empty() ? 48 : 84) - up}, title, MenuKit::cream());
     if (!about.empty()) art.text(HudArt::Regular, 11, {at.x + 19, at.y + size.y - 38 - up}, kit.shortened(HudArt::Regular, 11, about, size.x - 36), MenuKit::cream(.6f + .3f * w));
     if (w > .01f) art.rect(at, size, MenuKit::green(.05f * w + .1f * kit.held()));
     kit.cardEdge(at, size);
@@ -109,6 +111,10 @@ namespace {
     constexpr float kListX = kSide, kListWide = 372, kStageX = 476;
 }
 
+bool App::mapsMissing() const {
+    return std::any_of(std::begin(kNames), std::end(kNames), [&](const auto& m) { return !isCurrent(dataFolder / (std::wstring(m.first) + L".map"), kMapVersion); });
+}
+
 void App::readMaps() {
     mapsRead = time;
     mapNames.clear();
@@ -121,7 +127,7 @@ void App::mapsPage() {
     std::wstring& chosen = program.map;
     if (std::none_of(mapNames.begin(), mapNames.end(), [&](const auto& m) { return m.first == chosen; })) chosen = mapNames[0].first;
     // all of them at once, with no scrolling
-    const int n = int(mapNames.size()), columns = n > 6 ? 2 : 1, rows = (n + columns - 1) / columns;
+    const int n = int(mapNames.size()), columns = n > 10 ? 3 : n > 6 ? 2 : 1, rows = (n + columns - 1) / columns;
     constexpr float kApart = 10;
     const float wide = (kListWide - kApart * float(columns - 1)) / float(columns), end = hasClient() ? 604 : kBottom,  // under them, what is not a drill
         tall = std::min(120.f, (end - kTopY - kApart * float(rows - 1)) / float(rows));
@@ -147,8 +153,13 @@ void App::mapDrills(const std::wstring& map, const std::string& title) {
     constexpr float kButton = 240;
     const ImVec2 button{at.x + size.x - kButton - 20, at.y + size.y - 64};
     if (kit.button("WALK THE MAP", button, {kButton, 46})) go(map);
+    const ImVec2 second{button.x - kButton - 12, button.y};
+    if (hasClient() && kit.button("DEATHMATCH", second, {kButton, 46})) {
+        program.client->going = Client::Going{map, kDeathmatch, "DEATHMATCH", "", false, 0};
+        go(map, kDeathmatch);
+    }
     const std::string why = "Alone, to explore it or to make a drill";
-    art.text(HudArt::Regular, 11, {button.x - 20 - art.measure(HudArt::Regular, 11, why).x, button.y + 14}, why, MenuKit::cream(.75f));
+    if (!hasClient()) art.text(HudArt::Regular, 11, {button.x - 20 - art.measure(HudArt::Regular, 11, why).x, button.y + 14}, why, MenuKit::cream(.75f));
 
     std::array<std::vector<const SavedDrill*>, 2> sides;
     for (const SavedDrill& d : drillsOf(textOf(map))) sides[d.defense].push_back(&d);

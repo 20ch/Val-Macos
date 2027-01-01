@@ -2,6 +2,7 @@
 #include "engine/render/model.h"
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
@@ -14,24 +15,37 @@ namespace {
             PartCpu& p = m.parts[k];
             p.name = l.text();
             p.opens = l.one<Vec3>();
+            p.turn = l.one<float>();
+            p.hinge = l.one<Vec3>();
+            p.pace = l.one<int>();
+            p.beginsAt = l.one<float>();
             for (float* v : {&p.openTime, &p.closeTime, &p.wait, &p.life}) *v = l.one<float>();
             p.touch = l.one<int>() != 0;
             p.door = l.one<int>() != 0;
-            p.hasSwitch = l.one<int>() != 0;
-            l.copy(p.switchAt, 64);
-            p.place = {p.switchAt[12], p.switchAt[13], p.switchAt[14]};
+            p.zoneAt = l.one<Vec3>();
+            p.zoneHalf = l.one<Vec3>();
+            p.zoneYaw = l.one<float>();
+            p.out = l.one<Vec3>();
+            p.delay = l.one<float>();
+            p.starter = l.one<int>();
+            if (p.starter >= int(m.parts.size())) throw std::runtime_error("bad starter of a part");
             const auto pieceAt = [&](int i, int least) {
                 if (i < least || i >= int(m.pieces.size())) throw std::runtime_error("bad piece of a part");
                 return i;
             };
-            p.lamp = pieceAt(l.one<int>(), -1);
-            p.lever = pieceAt(l.one<int>(), -1);
-            p.pivot = l.one<Vec3>();
-            p.axis = l.one<Vec3>();
-            p.leverTurn = l.one<float>();
-            p.leverTime = l.one<float>();
+            p.switches.resize(l.count(104));
+            for (PartCpu::Switch& q : p.switches) {
+                l.copy(q.at, 64);
+                q.place = {q.at[12], q.at[13], q.at[14]};
+                q.lamp = pieceAt(l.one<int>(), -1);
+                q.lever = pieceAt(l.one<int>(), -1);
+                q.pivot = l.one<Vec3>();
+                q.axis = l.one<Vec3>();
+                q.turn = l.one<float>();
+                q.time = l.one<float>();
+            }
             l.copy(p.at, 64);
-            for (std::string* s : {&p.effect, &p.breaks, &p.starts, &p.ends}) *s = l.text();
+            for (std::string* s : {&p.effect, &p.breaks, &p.opening, &p.opened, &p.closing, &p.closed}) *s = l.text();
             p.pieces.resize(l.count(8));
             for (PartCpu::Piece& i : p.pieces) {
                 i.index = pieceAt(l.one<int>(), 0);
@@ -50,6 +64,7 @@ namespace {
                 }
             }
         }
+        for (size_t k = 0; k < m.parts.size(); k++) m.collision.reach(int(k), m.parts[k].opens, m.parts[k].turn, m.parts[k].hinge);
         // the events come with the volume of each voice after them, so they are read one by one
         const size_t sounds = l.count(8);
         for (size_t k = 0; k < sounds; k++) {
@@ -58,6 +73,35 @@ namespace {
             s.curves.assign(s.event.voices.size(), std::vector<float>(41));
             for (auto& c : s.curves) l.copy(c.data(), 164);
             m.partSounds.push_back(std::move(s));
+        }
+        m.ropes.resize(l.count(92));
+        for (RopeCpu& r : m.ropes) {
+            l.copy(r.box, 64);
+            r.half = l.one<Vec3>();
+            r.run = l.one<float>();
+            r.walk = l.one<float>();
+            r.carries = l.one<int>() != 0;
+            r.way.resize(l.count(12));
+            if (r.way.size() < 2) throw std::runtime_error("bad rope");
+            l.copy(r.way.data(), r.way.size() * 12);
+            r.lengths.resize(r.way.size());
+            for (size_t i = 1; i < r.way.size(); i++) {
+                const Vec3 d = r.way[i] - r.way[i - 1];
+                r.lengths[i] = r.lengths[i - 1] + std::sqrt(dot(d, d));
+            }
+        }
+        m.portals.resize(l.count(44));
+        for (PortalCpu& p : m.portals) {
+            p.at = l.one<Vec3>();
+            p.yaw = l.one<float>();
+            p.half = l.one<Vec3>();
+            p.to = l.one<Vec3>();
+            p.toYaw = l.one<float>();
+        }
+        m.lasting.resize(l.count(68));
+        for (MapCpu::Lasting& e : m.lasting) {
+            e.effect = l.text();
+            l.copy(e.at, 64);
         }
     }
 }

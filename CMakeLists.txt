@@ -44,6 +44,7 @@ add_library(val_rules STATIC
   src/game/modes/ranked.cpp
   src/game/player/footsteps.cpp
   src/game/player/movement.cpp
+  src/game/player/rope.cpp
   src/game/rhythm/auto_map.cpp
   src/game/rhythm/beatmap.cpp
   src/game/rhythm/rhythm_game.cpp

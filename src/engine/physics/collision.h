@@ -50,7 +50,9 @@ public:
     GroundContact deeper(Vec3 pes, float radius, float height) const;  // standing capsule
     // t from 0 to 1. Normal: what stops bullets and sight; withInvisible: what stops the player
     RayHit raycast(Vec3 from, Vec3 until, bool withInvisible = false) const;
-    void movePart(int part, float up, bool gone);  // up: from where its triangles were added
+    // Before prepare: how far a part may go from where its triangles were added
+    void reach(int part, const Vec3& move, float turn, const Vec3& hinge);
+    void movePart(int part, const Vec3& move, float turn, bool gone);  // turn: around the vertical of its hinge, in radians
     std::vector<Stretch> through(Vec3 from, Vec3 until) const;  // every solid that stops bullets, by the order of its start
     // What hides without stopping anything: smoke. Whoever is inside one, or looks into it, sees only a little way.
     struct Veil { Vec3 center; float radius = 0; };
@@ -69,8 +71,12 @@ private:
     };
 
     struct Part {
-        float up = 0;
-        bool gone = false;
+        Vec3 move, hinge, most;  // most: the whole way
+        float c = 1, s = 0;  // of the turn
+        bool gone = false, turns = false;
+        Vec3 turned(const Vec3& v, float way) const { return turns ? Vec3{v.x * c - v.y * s * way, v.y * c + v.x * s * way, v.z} : v; }
+        Vec3 back(const Vec3& p) const { return turned(p - move - hinge, -1) + hinge; }  // from the world to where the triangles were added
+        Vec3 now(const Vec3& p) const { return turned(p - hinge, 1) + hinge + move; }
     };
 
     void joinBodies();

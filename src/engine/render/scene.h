@@ -15,7 +15,8 @@ public:
     // How a piece of the parts of the map that move or break is now, from where it was loaded: higher, turned around a line, gone, or
     // glowing with another color.
     struct Change {
-        float up = 0, turn = 0;  // turn: radians around the axis that goes through the pivot
+        Vec3 move;
+        float turn = 0;  // radians around the axis that goes through the pivot
         Vec3 pivot, axis;
         bool gone = false, glows = false;
         Vec3 glow;

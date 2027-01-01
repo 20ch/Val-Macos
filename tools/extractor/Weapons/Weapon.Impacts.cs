@@ -206,8 +206,12 @@ sealed partial class Weapon {
                 } else Log.Step("Notice", $"hit without effect: {group}.{swing}");
         // what breaks in the maps, by the name of its particles (Map.Parts)
         foreach (var name in new[] { "P_Ascent_BreakableGlass", "Temp_MetalPanel_Destroy_VFX", "Temp_WoodPanel_Destroy_VFX", "MetalRollPanel_Destroy_VFX",
-            "Amb_DestroyedSwitch_VFX_Burst", "Amb_DestroyedSwitch_VFX_Loop" })
+            "Amb_DestroyedSwitch_VFX_Burst", "Amb_DestroyedSwitch_VFX_Loop", "Lotus_Door_Destroy_VFX" })
             part.Newer("part." + name, "/Game/VFX/ParticleSystems/" + name, "", [0, 0, 0], [0, 0, 0, 1], [1, 1, 1], 0, 0);
+        foreach (var name in new[] { "Teleporter", "Teleporter_Edge", "Teleporter_Red", "Teleporter_Red_Edge" })
+            part.Newer("part." + name, "/Game/Environment/Duality/VFX/Teleporter/" + name, "", [0, 0, 0], [0, 0, 0, 1], [1, 1, 1], 0, 0);
+        part.Newer("part.P_Plummet_DroppableDoor_TriggerBreak", "/Game/Environment/Plummet/VFX/Prototypes/Gameplay/P_Plummet_DroppableDoor_TriggerBreak", "", [0, 0, 0],
+            [0, 0, 0, 1], [1, 1, 1], 0, 0);
         var ofSkins = SkinImpacts(part);
         w.Write(0);
         part.Write(w, Text, OfParticle, WriteMesh);

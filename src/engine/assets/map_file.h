@@ -5,7 +5,7 @@
 #include <string>
 #include <vector>
 
-inline constexpr const char* kMapVersion = "TRMa";
+inline constexpr const char* kMapVersion = "TRMb";
 
 struct TextureCpu {
     int format, srgb, w, h;
@@ -55,16 +55,28 @@ struct SpawnPoint {
 struct PartCpu {
     struct Piece { int index; bool showsLife; };  // showsLife: glows with the life left
     std::string name;
-    Vec3 opens;  // from closed to open; zero: it only breaks
+    Vec3 opens;  // from how it is in the file to the other end; zero and without a turn: it only breaks
+    float turn = 0;  // the same, around the vertical that goes through the hinge
+    Vec3 hinge;
+    int pace = 0;  // how the way is spread over the time (MapParts)
+    float beginsAt = 0;  // where each round starts: 0 as in the file, 1 at the other end
     float openTime = 0, closeTime = 0, wait = 0, life = 0;  // wait: seconds until the switch works again
-    bool touch = false, door = false, hasSwitch = false;  // touch: breaks when somebody goes through it
-    // Matrices as in the pieces, one row for each axis and the place in the last. at: where its particles come out
-    float switchAt[16]{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1}, at[16]{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
-    Vec3 place;  // of the switch
-    int lamp = -1, lever = -1;  // pieces of the switch
-    Vec3 pivot, axis;  // of the lever, which turns by leverTurn (radians) in leverTime
-    float leverTurn = 0, leverTime = 0;
-    std::string effect, breaks, starts, ends;  // particles and sounds
+    bool touch = false, door = false;  // touch: breaks when somebody goes through it
+    // Opens alone for whoever is in this box, and closes some time after nobody is. out: only for who comes from behind; zero: for all
+    Vec3 zoneAt, zoneHalf, out;
+    float zoneYaw = 0, delay = 0;
+    int starter = -1;  // goes to the other end when this part breaks
+    // Matrices as in the pieces, one row for each axis and the place in the last
+    struct Switch {
+        float at[16]{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+        Vec3 place;
+        int lamp = -1, lever = -1;  // its pieces
+        Vec3 pivot, axis;  // of the lever, which turns by turn (radians) in time
+        float turn = 0, time = 0;
+    };
+    std::vector<Switch> switches;
+    float at[16]{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};  // where its particles come out
+    std::string effect, breaks, opening, opened, closing, closed;  // particles and sounds
     std::vector<Piece> pieces;
     Box box;
 };
@@ -72,6 +84,24 @@ struct PartCpu {
 struct PartSound {
     SoundEvent event;
     std::vector<std::vector<float>> curves;  // of each voice, by distance
+};
+
+// A rope one climbs or a cable one rides: the middle of the body goes along the way, and the key takes it from inside the box.
+struct RopeCpu {
+    float box[16];
+    Vec3 half;
+    float run = 0, walk = 0;
+    bool carries = false;  // takes the body to the other end, without letting go
+    std::vector<Vec3> way;
+    std::vector<float> lengths;  // from the first point to each one
+};
+
+// A door of light: whoever goes into the box comes out at the other place. yaw: of the sheet; one goes in along its second axis.
+struct PortalCpu {
+    Vec3 at;
+    float yaw = 0;
+    Vec3 half, to;
+    float toYaw = 0;
 };
 
 struct MapCpu {
@@ -88,6 +118,13 @@ struct MapCpu {
     std::vector<Box> fallZones;
     std::vector<PartCpu> parts;
     std::vector<PartSound> partSounds;
+    std::vector<RopeCpu> ropes;
+    std::vector<PortalCpu> portals;
+    struct Lasting {
+        std::string effect;
+        float at[16];
+    };
+    std::vector<Lasting> lasting;  // particles that are always there
 };
 
 bool loadMap(const std::wstring& file, MapCpu& m, std::string& error);

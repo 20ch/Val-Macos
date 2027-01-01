@@ -21,15 +21,32 @@ sealed partial class Weapon {
     // Where the spike may be planted on each map this app has: the volumes of the game mode, a box from their corner.
     void WriteSites(BinaryWriter w) {
         var sites = new List<(string Map, string Name, FVector From, FVector To)>();
-        foreach (var map in new[] { "Ascent" }) {
-            var parts = game.LoadPackage($"/Game/Maps/{map}/{map}_Mode_BombMode").GetExports().ToArray();
+        foreach (var map in Map.All) {
+            // each map keeps them in a sublevel with another name
+            var parts = new[] { "_Mode_BombMode", "_Modes_BombMode", "_BombGameMode_Only", "_Gameplay" }
+                .Where(l => game.Files.ContainsKey($"ShooterGame/Content/Maps/{map}/{map}{l}.umap"))
+                .Select(l => game.LoadPackage($"/Game/Maps/{map}/{map}{l}").GetExports().ToArray())
+                .FirstOrDefault(l => l.Any(e => e.ExportType == "BP_BombDestinationVolume_C")) ?? [];
+            var groups = new List<(char Letter, FVector Middle)>();
             foreach (var volume in parts.Where(e => e.ExportType == "BP_BombDestinationVolume_C" && !e.Name.StartsWith("Default__"))) {
                 var root = parts.First(e => e.Name == "TheScene" && e.Outer?.Name == volume.Name);
                 var trigger = parts.First(e => e.Name == "TriggerBox" && e.Outer?.Name == volume.Name);
-                if (root.GetOrDefault("RelativeRotation", new FRotator(0, 0, 0)) is var turn && Math.Abs(turn.Pitch) + Math.Abs(turn.Yaw) + Math.Abs(turn.Roll) > .01) throw new InvalidDataException("bomb site that is turned");
-                var at = root.GetOrDefault("RelativeLocation", FVector.ZeroVector) + trigger.GetOrDefault("RelativeLocation", FVector.ZeroVector);
-                var side = root.GetOrDefault("RelativeScale3D", FVector.OneVector) * trigger.GetOrDefault("RelativeScale3D", FVector.OneVector) * 100;
-                sites.Add((map, volume.Name[(volume.Name.LastIndexOf('_') + 1)..], at, at + side));
+                var turn = root.GetOrDefault("RelativeRotation", new FRotator(0, 0, 0)).Quaternion();
+                var at = root.GetOrDefault("RelativeLocation", FVector.ZeroVector);
+                FVector near = trigger.GetOrDefault("RelativeLocation", FVector.ZeroVector), side = trigger.GetOrDefault("RelativeScale3D", FVector.OneVector) * 100,
+                    scale = root.GetOrDefault("RelativeScale3D", FVector.OneVector);
+                FVector from = new(1e9, 1e9, 1e9), to = new(-1e9, -1e9, -1e9);
+                for (var k = 0; k < 8; k++) {
+                    var p = at + turn.RotateVector(scale * (near + side * new FVector(k & 1, k >> 1 & 1, k >> 2 & 1)));
+                    from = new(Math.Min(from.X, p.X), Math.Min(from.Y, p.Y), Math.Min(from.Z, p.Z));
+                    to = new(Math.Max(to.X, p.X), Math.Max(to.Y, p.Y), Math.Max(to.Z, p.Z));
+                }
+                // a site may be made of some boxes; few of them have their letter in the name, and A always comes first
+                var middle = (from + to) * .5f;
+                var letter = groups.Where(g => (g.Middle - middle).Size() < 2500).Select(g => g.Letter).FirstOrDefault();
+                if (letter == 0) letter = (char)('A' + groups.Select(g => g.Letter).Distinct().Count());
+                groups.Add((letter, middle));
+                sites.Add((map, letter.ToString(), from, to));
             }
         }
         if (sites.Count == 0) throw new InvalidDataException("no bomb sites");

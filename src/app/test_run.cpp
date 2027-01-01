@@ -279,7 +279,7 @@ void App::testFinish() {
         std::ofstream f(test.folder / L"parts.txt");
         for (size_t k = 0; k < parts.count(); k++) {
             const Box b = parts.box(int(k));
-            f << level.map.parts[k].name << " up " << parts.up(int(k)) << (parts.broken(int(k)) ? " broken" : " whole") << " from " << b.min.x << ' ' << b.min.y
+            f << level.map.parts[k].name << " up " << parts.moved(int(k)).z << (parts.broken(int(k)) ? " broken" : " whole") << " from " << b.min.x << ' ' << b.min.y
               << ' ' << b.min.z << " to " << b.max.x << ' ' << b.max.y << ' ' << b.max.z << '\n';
         }
     }

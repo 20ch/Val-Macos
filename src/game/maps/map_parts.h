@@ -1,5 +1,5 @@
-// The doors, the glass and the plates of a map: what opens with a switch and what breaks. Each round starts with the doors open, as in
-// the game. Only rules and collision: whoever draws and plays reads the places and the news.
+// The doors, the glass and the plates of a map: what opens with a switch, alone or when its target breaks, and what breaks. Each round starts
+// with them as the game leaves them. Only rules and collision: whoever draws and plays reads the places and the news.
 #pragma once
 #include "engine/assets/map_file.h"
 #include <vector>
@@ -11,21 +11,29 @@ public:
     struct News {
         What what;
         int part;
+        bool opening = true;
     };
 
     struct State {
-        float open = 1, life = 0, wait = 0;  // open: 0 closed, 1 open; wait: seconds until the switch works
-        float lever = 0;  // of the switch, from 0 to 1
+        float open = 1, life = 0, wait = 0;  // open: 0 as in the file, 1 at the other end; wait: seconds until the switch works
+        float lever = 0;  // of the switches, from 0 to 1
+        float alone = 0;  // seconds until it closes alone
         bool opening = true, gone = false, pulled = false;
+    };
+
+    struct Hand {
+        int part = -1, which = 0;  // one of the switches of the part
+        explicit operator bool() const { return part >= 0; }
     };
 
     void init(MapCpu& map);
     void reset();
     void step(float dt, const Vec3& feet, float radius, float height);  // the player
-    int atHand(const Vec3& eye) const;  // the part whose switch is at hand; -1: none
+    Hand atHand(const Vec3& eye) const;  // the switch at hand
     void use(int part);
     void damage(int part, float amount);
-    float up(int part) const;
+    Vec3 moved(int part) const;
+    float turned(int part) const;
     Box box(int part) const;  // where it is now, with some room
     bool broken(int part) const { return states_[size_t(part)].gone; }
     float lever(int part) const { return states_[size_t(part)].lever; }
@@ -36,6 +44,8 @@ public:
     std::vector<News> takeNews() { return std::exchange(news_, {}); }
 private:
     void place(size_t k);
+    void go(size_t k, bool opening);
+    bool inZone(const PartCpu& p, const Vec3& feet, float radius, float height) const;
     MapCpu* map_ = nullptr;
     std::vector<State> states_;
     std::vector<News> news_;

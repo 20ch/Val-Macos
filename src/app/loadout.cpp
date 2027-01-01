@@ -279,6 +279,7 @@ void App::readStatsFile() {
 
 void App::connectImpacts() {
     if (!impactsRead && !impacts.init(renderer, impactsFile.wstring(), impactsError)) return;
+    if (!impactsRead) showLasting();
     weapon.crosses = [this](const World& world, const Vec3& from, const Vec3& dir, float range) {
         return crossWalls(world, from, dir, range, impacts.walls(), impacts.force(weapon.name()));
     };
@@ -314,6 +315,7 @@ void App::startReaders() {
     }
     if (level.isMenu && refreshes() && !isCurrent(MenuMusic::fileOf(dataFolder, MenuMusic::Home), MenuMusic::kVersion))
         readingMusic = musicReader.init({"music", textOf(dataFolder / L"music")});
+    if (level.isMenu && refreshes() && mapsMissing()) readingMaps = mapsReader.init({"maps", textOf(dataFolder), kMapVersion});
     banner.skull(settings.skull > 0);
     // the banners are there but the skull is not: reads only it
     if (hasWeapons && !readingBanners && !std::filesystem::exists(bannersFolder / L"tex" / L"Base_Emblem.mature.tex", e))
@@ -393,6 +395,8 @@ void App::pollReaders() {
         if (r) readingMusic = false;
         if (r == 1 && program.music) program.music->again();
     }
+    if (static double checked = 0; readingMaps && isTime(checked, time))
+        if (mapsReader.check()) readingMaps = false;
     if (static double checked = 0; readingSurfaces && isTime(checked, time)) {
         const int r = surfacesReader.check();
         if (r) readingSurfaces = false;

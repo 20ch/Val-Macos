@@ -123,6 +123,7 @@ void App::simulate() {
     bots.rules = mode->botRules(settings, alive);
     if (test.on) rhythm ? testRhythm() : testHunt();
     c.yaw = yaw;
+    c.pitch = pitch;
     if (drill) c = drill->steer(c);
     stepTime += dt;
     abilityKeys();
@@ -141,7 +142,11 @@ void App::simulate() {
         holdDefuse(c);
         Command pushed = c;
         pushAbilities(pushed, kStep);
-        stepMovement(player, pushed, mov, world, kStep, &others);
+        pushed.use = std::exchange(useRequested, false);
+        const int held = player.rope;
+        if (!stepRope(player, pushed, level.map.ropes, kStep)) stepMovement(player, pushed, mov, world, kStep, &others);
+        if (held != player.rope) partSound(held < 0 ? "Play_MVT_Ascender_Attach" : "Play_MVT_Ascender_Detach", player.pos, false);
+        goThroughPortals(kStep);
         stepAbilities(pushed);
         if (drill) drill->confine(player);
         playSteps(mov);
@@ -153,6 +158,29 @@ void App::simulate() {
     lookAhead(c, mov);
     if (steps) measures.stepMs = (now() - before) * 1000 / steps;
     measures.peakSpeed = std::max(measures.peakSpeed, horizontalSpeed(player));
+}
+
+// The doors of light of Bind: whoever goes in comes out at the other place, as fast and turned the same way from its sheet.
+void App::goThroughPortals(float dt) {
+    portalWait = std::max(0.f, portalWait - dt);
+    if (portalWait > 0 || !alive) return;
+    for (const PortalCpu& p : level.map.portals) {
+        const Vec3 d = player.pos + Vec3{0, 0, player.height / 2} - p.at;
+        const float c = std::cos(p.yaw), s = std::sin(p.yaw), side = d.x * c + d.y * s;
+        // the body only has to touch it: behind the sheet there is a wall
+        if (std::fabs(side) > p.half.x || std::fabs(d.y * c - d.x * s) > p.half.y + settings.mov.radius + 2 || std::fabs(d.z) > p.half.z) continue;
+        constexpr float kSqueezes = .5f, kAgain = 1;  // DestinationDistanceCompression, PostTeleportTimeout
+        const float turn = p.toYaw - p.yaw - 1.5707963f, tc = std::cos(turn), ts = std::sin(turn);
+        const Vec3 aside{side * kSqueezes * std::cos(p.toYaw - 1.5707963f), side * kSqueezes * std::sin(p.toYaw - 1.5707963f), 0};
+        player.pos = p.to + aside - Vec3{0, 0, settings.mov.height / 2};
+        player.vel = {player.vel.x * tc - player.vel.y * ts, player.vel.y * tc + player.vel.x * ts, player.vel.z};
+        player.smooth = player.smoothSpeed = player.climb = 0;
+        yaw = std::remainder(yaw + turn, 6.28318531f);
+        previousPlayer = player;
+        portalWait = kAgain;
+        partSound("Play_Teleporter_CharacterTeleport_1P", player.pos, false);
+        return;
+    }
 }
 
 // The camera does not wait for the next step: it follows the player moved by the time that is still to simulate.
@@ -167,7 +195,7 @@ void App::lookAhead(Command c, const MovementSettings& mov) {
     }
     const auto others = botsActive() ? bots.bodies() : std::vector<OtherBody>{};
     pushAbilities(c, float(stepTime));
-    stepMovement(shown, c, mov, level.world(), float(stepTime), &others);
+    if (!stepRope(shown, c, level.map.ropes, float(stepTime))) stepMovement(shown, c, mov, level.world(), float(stepTime), &others);
 }
 
 // otherwise: when there is no ground below
@@ -278,7 +306,7 @@ void App::updateWeapons() {
     if (!fire) triggerReleased = true;
     const WeaponButtons buttons = test.on && test.keys.empty() ? testButtons(fire) : handsButtons(fire);
     const auto state = [&](float weaponSpeed) {
-        return ShotState{horizontalSpeed(player) / (settings.mov.maxSpeed * weaponSpeed), player.onGround,
+        return ShotState{(player.rope < 0 ? horizontalSpeed(player) : std::fabs(player.ride)) / (settings.mov.maxSpeed * weaponSpeed), player.onGround || player.rope >= 0,
             player.height < settings.mov.height - 1, false};
     };
     weapon.walking = shown.vel;

@@ -184,8 +184,9 @@ bool Scene::init(Renderer& v, const MapCpu& m, std::string& error) {
     for (const PartCpu& p : m.parts)
     {
         for (const PartCpu::Piece& i : p.pieces) moves[size_t(i.index)] = true;
-        for (int i : {p.lamp, p.lever})
-            if (i >= 0) moves[size_t(i)] = true;
+        for (const PartCpu::Switch& q : p.switches)
+            for (int i : {q.lamp, q.lever})
+                if (i >= 0) moves[size_t(i)] = true;
     }
     for (const auto& p : m.pieces) {
         Piece q;
@@ -295,7 +296,7 @@ static bool same(const Vec3& a, const Vec3& b) { return a.x == b.x && a.y == b.y
 void Scene::changePiece(Renderer& v, int piece, const Change& now) {
     Moving& m = moving_.at(piece);
     const Change before = m.now;
-    const bool stays = before.up == now.up && before.turn == now.turn && before.gone == now.gone;
+    const bool stays = same(before.move, now.move) && before.turn == now.turn && before.gone == now.gone;
     if (stays && before.glows == now.glows && same(before.glow, now.glow)) return;
     m.now = now;
     PieceGpu g = m.loaded;
@@ -305,7 +306,7 @@ void Scene::changePiece(Renderer& v, int piece, const Change& now) {
     }
     const float c = std::cos(now.turn), s = std::sin(now.turn);
     const auto turned = [&](const Vec3& p) { return p * c + cross(now.axis, p) * s + now.axis * (dot(now.axis, p) * (1 - c)); };
-    const auto placed = [&](const Vec3& p) { return (now.turn ? turned(p - now.pivot) + now.pivot : p) + Vec3{0, 0, now.up}; };
+    const auto placed = [&](const Vec3& p) { return (now.turn ? turned(p - now.pivot) + now.pivot : p) + now.move; };
     for (int k = 0; k < 4; k++) {
         const Vec3 column{g.m[k], g.m[4 + k], g.m[8 + k]}, q = k == 3 ? placed(column) : now.turn ? turned(column) : column;
         g.m[k] = q.x;

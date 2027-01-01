@@ -24,6 +24,7 @@
 #include "game/deathmatch/deathmatch.h"
 #include "game/drills/drill.h"
 #include "game/modes/scoreboard.h"
+#include "game/player/rope.h"
 #include "game/maps/level.h"
 #include "game/maps/map_parts.h"
 #include "game/maps/ways.h"
@@ -49,10 +50,12 @@
 #include <vector>
 #include <imgui.h>
 
+inline constexpr int kMapCount = 13;
 std::string mapTitle(const std::wstring& map);  // the name people know it by, and not the one of its file
 
 class App {
 public:
+    static bool isCurrent(const std::filesystem::path& file, const char* version = "TRAm");  // false for a file of another version
     App(Options options, Program& program);
     int run(HINSTANCE instance);
 
@@ -113,7 +116,6 @@ private:
     std::string reading() const;  // what is still being read; empty: nothing
     std::string readingLine() const;  // the two things that may be going on, as the screen says them
     void drawReading();
-    static bool isCurrent(const std::filesystem::path& file, const char* version = "TRAm");  // false for a file of another version
     static int slotOf(const std::string& name);
 
     // combat.cpp: who hits whom
@@ -201,9 +203,12 @@ private:
     void resetParts();
     void placeParts();
     void stepParts();
+    void showLasting();
     void partSound(const std::string& name, const Vec3& at, bool stops);
     void hitParts(const std::vector<Bullet>& bullets, const Damage& damage);
     void hudUse();
+    void hangWords(const float (&m)[16], const std::string& words, bool works);  // on a panel next to what the key works on
+    void goThroughPortals(float dt);
 
     // drawing.cpp
     void renderWorld(bool advance);  // advance: effects only move while playing
@@ -517,6 +522,9 @@ private:
     GameReader skyReader;  // of the skins map
     bool readingSky = false, skyRead = false;
     GameReader musicReader;  // of the menus
+    GameReader mapsReader;  // all but Ascent, which the setup reads
+    bool readingMaps = false;
+    bool mapsMissing() const;
     bool readingMusic = false;
 
     // The spike of the drills that have one, and the player defusing it.
@@ -619,7 +627,8 @@ private:
     int deaths = 0;
     double diedAt = 0;
     double matchTime = 0;  // seconds played since the match began
-    bool triggerReleased = true, jumpRequested = false;
+    bool triggerReleased = true, jumpRequested = false, useRequested = false;
+    float portalWait = 0;  // seconds until a door of light takes the player again
 
     // Keys: the current state, with the wheel valid for one frame.
     std::array<bool, kKeyCount> pressed{};

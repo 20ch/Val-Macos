@@ -26,6 +26,8 @@ struct Command {
     // of the abilities: added to the speed after everything else (uu/s2), and times the gravity and the most speed
     Vec3 force;
     float gravity = 1, top = 1;
+    float pitch = 0;  // radians; only the ropes look at it
+    bool use = false;  // takes a rope or lets it go
 };
 
 // What a bullet that hits does to the speed. Each kind has its own strength and time; with several at once the slowest wins.
@@ -42,6 +44,9 @@ struct Player {
     float peakFeet = -1e30f;  // greatest feet height since leaving the ground
     float tLanded = 9, landingForce = 0;  // seconds since landing
     Vec3 wall;  // speed that the wall touched in this step took; zero without one
+    int rope = -1;  // the one it holds (game/player/rope)
+    float along = 0, ride = 0, ropeWait = 0;  // where on it, how fast, and seconds until the key works again
+    Vec3 aside;  // from the rope, right after taking it
     std::array<float, 3> tTagged{9, 9, 9};  // seconds since the last hit of each kind of Tag
     void tag(Tag t) { tTagged[size_t(t)] = 0; }
 };

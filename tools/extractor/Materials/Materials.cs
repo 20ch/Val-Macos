@@ -200,6 +200,15 @@ sealed class Materials(DefaultFileProvider game) {
         return r;
     }
 
+    static (float R, float G, float B)? Flat(string name, string root) {
+        bool Is(params string[] parts) => parts.Any(p => root.Contains(p) || name.Contains(p));
+        return Is("UnderwaterSand") ? (.5f, .42f, .29f) : Is("WindSway_Cable") ? (.03f, .03f, .035f)
+            : root is "M_LightBlocker_Black" or "M_Env_FlatColor" ? (0, 0, 0) : root == "EnvOcean_MAT" ? (.02f, .2f, .27f)
+            : Is("Radianite_Emerald", "RadianiteGem", "SageOrb") ? (.04f, .55f, .38f) : Is("TankWindow", "SuperCell_Saucer") ? (.3f, .1f, .5f)
+            : Is("BlueGlow", "LightBlue") ? (.3f, .7f, 1) : Is("RedGlow") ? (1, .12f, .08f) : Is("Emissive", "Emissive_Yello", "Lantern") ? (1, .72f, .42f)
+            : root.StartsWith("M_") && Is("_Water", "_River") ? (.05f, .2f, .24f) : null;
+    }
+
     public Material Read(string name) {
         if (name == "") {
             Notify("surface without material, invisible");
@@ -260,6 +269,15 @@ sealed class Materials(DefaultFileProvider game) {
                 if (nor < 0 && OfWeapon) nor = R("_NM");
                 if (mra < 0 && OfWeapon) mra = R("_MRA");
             }
+        // the doors of light of Bind: a picture of the other place, in the color of the door
+        if (!OfWeapon && u is UMaterial { Name: "0_Telep_Portal" } door) {
+            var seen = tx.GetValueOrDefault("Texture") ?? door.ReferencedTextures.Select(t => t?.Load()).OfType<UTexture2D>().FirstOrDefault(t => t.Name == "LaboratoryB_TFX");
+            CUE4Parse.UE4.Objects.Core.Math.FLinearColor light = colors.GetValueOrDefault("LightColor", new(1, 1, 1, 1)), dark = colors.GetValueOrDefault("DarkColor", new(0, 0, 0, 1));
+            return new Material(name, Mode.Opaque, Tex(seen), -1, -1, light.R, light.G, light.B) { Options = 262144 | 1 << 23, R2 = dark.R, G2 = dark.G, B2 = dark.B };
+        }
+        // Water and cables whose color is only in the math of their shader: one flat color, near the one of the game.
+        if (!OfWeapon && (blend is (null or EBlendMode.BLEND_Opaque) && color < 0 || u?.Name == "EnvOcean_MAT") && Flat(name.Split('.')[^1], u?.Name ?? "") is var (fr, fg, fb))
+            return new Material(name, Mode.Opaque, -1, -1, -1, fr, fg, fb);
         if (u?.Name is "WorldGridMaterial" or "Callout_Volume_Material") {
             Notify("invisible test volume");
             return new Material(name, Mode.Hidden, -1, -1, -1, 1, 1, 1);
@@ -330,6 +348,11 @@ sealed class Materials(DefaultFileProvider game) {
         if (u?.Name.Contains("_Blend_") == true) {
             end.Options |= 2;
             end.Color2 = P("Diffuse B");
+            // the second layer is the first one in another tint
+            if (!OfWeapon && (TurnsOn("Blend Tint Only") || end.Color2 < 0) && color >= 0) {
+                end.Color2 = color;
+                end.X[3] = 1;
+            }
             if (OfWeapon) (end.Normal2, end.Mra2) = (P("Texture B Normal"), P("MRA B"));
             if (colors.TryGetValue("Layer B Tint", out k)) (end.R2, end.G2, end.B2) = (k.R, k.G, k.B);
         }

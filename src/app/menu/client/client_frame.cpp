@@ -355,10 +355,10 @@ void App::clientNews() {
     art.rect({m - 420, y}, {5, 600}, hex(0xFF4655));
     b.label(HudArt::Title, 34, {m - 376, y + 58}, std::string("PATCH NOTES ") + kNews, kCream);
     static constexpr std::pair<const char*, const char*> kLines[]{
-        {"A NEW MENU", "The one of the game now: progression, agents, career, ranks, map rating, accolades, collection and store."},
-        {"RANKS", "Five placement matches, and then every match moves your rating. Better bots give more: choose how good they are in the options of a match."},
-        {"BUDDIES", "Every buddy of the game can hang from your weapons, and swings with them. They are in the Collection, next to the skins of each weapon."},
-        {"MUSIC", "Each page of the menu has its own music, and one more layer while a match is looked for. Its volume is in Settings, Audio."}};
+        {"EVERY MAP", "Split, Haven, Bind, Icebox, Breeze, Fracture, Pearl, Lotus, Sunset, Abyss, Corrode and Summit join Ascent. They are read from your VALORANT while this menu is open."},
+        {"ROPES AND ZIPLINES", "The use key takes one. Look up or down to choose the way; the same key or a jump lets go. The cables of Fracture carry you to the other end."},
+        {"DOORS", "The teleporters of Bind, the stone doors of Lotus, the sliding ones of Bind, Breeze and Fracture, and the ones of Summit, that fall when their target breaks."},
+        {"DEATHMATCH", "A match found from the lobby is on any of the maps, and a custom game on the one you choose."}};
     float at = y + 122;
     for (const auto& [name, text] : kLines) {
         b.label(HudArt::Medium, 13, {m - 376, at}, name, hex(0x24FFC8), Brush::Left, .5f);

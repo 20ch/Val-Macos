@@ -18,8 +18,21 @@ void World::add(const Vec3& a, const Vec3& b, const Vec3& c, int who, int surfac
     if (size_t(part + 1) >= parts_.size()) parts_.resize(size_t(part + 2));
 }
 
-void World::movePart(int part, float up, bool gone) {
-    if (size_t(part + 1) < parts_.size()) parts_[size_t(part + 1)] = {up, gone};
+void World::reach(int part, const Vec3& move, float turn, const Vec3& hinge) {
+    if (size_t(part + 1) >= parts_.size()) parts_.resize(size_t(part + 2));
+    Part& p = parts_[size_t(part + 1)];
+    p.most = move;
+    p.hinge = hinge;
+    p.turns = turn != 0;
+}
+
+void World::movePart(int part, const Vec3& move, float turn, bool gone) {
+    if (size_t(part + 1) >= parts_.size()) return;
+    Part& p = parts_[size_t(part + 1)];
+    p.move = move;
+    p.c = std::cos(turn);
+    p.s = std::sin(turn);
+    p.gone = gone;
 }
 
 void World::add(const Box& c, int who, int surface) {
@@ -71,13 +84,40 @@ void World::prepare() {
             x1 = std::max(x1, p->x);
             y1 = std::max(y1, p->y);
         }
+    // Some maps have an island or a mountain kilometers away: the grid is for where almost everything is, and what is out of it goes to its
+    // edges. Otherwise the whole place where one plays falls in a few cells.
+    if (constexpr size_t kFew = 1000; tri_.size() > kFew) {
+        constexpr float kAround = 15000;  // cm
+        std::vector<float> at;
+        const auto settle = [&](auto of, float& low, float& high) {
+            at.clear();
+            for (size_t i = 0; i < tri_.size(); i += std::max<size_t>(1, tri_.size() / 100000)) at.push_back(of(tri_[i]));
+            const auto part = [&](size_t of100) {
+                const auto k = at.begin() + ptrdiff_t((at.size() - 1) * of100 / 100);
+                std::nth_element(at.begin(), k, at.end());
+                return *k;
+            };
+            low = std::max(low, part(2) - kAround);
+            high = std::min(high, part(98) + kAround);
+        };
+        settle([](const Tri& t) { return t.a.x; }, x0_, x1);
+        settle([](const Tri& t) { return t.a.y; }, y0_, y1);
+    }
     nx_ = std::clamp(int((x1 - x0_) / kCell) + 1, 1, 2000);
     ny_ = std::clamp(int((y1 - y0_) / kCell) + 1, 1, 2000);
     auto each = [&](auto f) {
         for (uint32_t i = 0; i < tri_.size(); i++) {
             const Tri& t = tri_[i];
-            const int ax = cell(std::min({t.a.x, t.b.x, t.c.x}), x0_, nx_), bx = cell(std::max({t.a.x, t.b.x, t.c.x}), x0_, nx_);
-            const int ay = cell(std::min({t.a.y, t.b.y, t.c.y}), y0_, ny_), by = cell(std::max({t.a.y, t.b.y, t.c.y}), y0_, ny_);
+            float x0 = t.xmin, x1 = t.xmax, y0 = t.ymin, y1 = t.ymax;
+            if (const Part& p = parts_[t.part]; p.turns) {
+                // a circle around the hinge
+                float r = 0;
+                for (const Vec3* v : {&t.a, &t.b, &t.c}) r = std::max(r, std::hypot(v->x - p.hinge.x, v->y - p.hinge.y));
+                x0 = p.hinge.x - r, x1 = p.hinge.x + r, y0 = p.hinge.y - r, y1 = p.hinge.y + r;
+            } else {
+                x0 += std::min(0.f, p.most.x), x1 += std::max(0.f, p.most.x), y0 += std::min(0.f, p.most.y), y1 += std::max(0.f, p.most.y);
+            }
+            const int ax = cell(x0, x0_, nx_), bx = cell(x1, x0_, nx_), ay = cell(y0, y0_, ny_), by = cell(y1, y0_, ny_);
             for (int y = ay; y <= by; y++)
                 for (int x = ax; x <= bx; x++) f(size_t(y) * nx_ + x, i);
         }
@@ -138,7 +178,7 @@ GroundContact World::deeper(Vec3 pes, float radius, float height) const {
                 const Tri& t = tri_[items_[i]];
                 const Part& part = parts_[t.part];
                 if (part.gone) continue;
-                const Vec3 p{pes.x, pes.y, pes.z - part.up};  // the capsule moves instead of the part
+                const Vec3 p = part.back(pes);  // the capsule moves instead of the part
                 if (t.who == 2 || t.zmin > p.z + height || t.zmax < p.z || t.xmin > p.x + radius || t.xmax < p.x - radius
                     || t.ymin > p.y + radius || t.ymax < p.y - radius)
                     continue;
@@ -153,7 +193,7 @@ GroundContact World::deeper(Vec3 pes, float radius, float height) const {
                 Vec3 f = cross(t.b - t.a, t.c - t.a);
                 f = f * (1 / std::sqrt(dot(f, f)));
                 // the edge of a floor also belongs to its side: the flattest of the two says what is touched
-                const Vec3 touched = q + Vec3{0, 0, part.up}, apart = touched - r.point;
+                const Vec3 touched = part.now(q), apart = touched - r.point;
                 if (r.found && dot(apart, apart) < kTie) {
                     r.faceZ = std::max(r.faceZ, std::fabs(f.z));
                     continue;
@@ -164,7 +204,7 @@ GroundContact World::deeper(Vec3 pes, float radius, float height) const {
                     f = dot(f, d) < 0 ? f * -1 : f;
                     d = f;
                 } else d = d * (1 / dist);
-                r = {background, d, q + Vec3{0, 0, part.up}, std::fabs(f.z), true};
+                r = {background, part.turned(d, 1), touched, std::fabs(f.z), true};
             }
         }
     return r;
@@ -198,20 +238,20 @@ template <class Visit> void World::along(const Vec3& from, const Vec3& d, bool w
             for (uint32_t i = start_[c]; i < start_[c + 1]; i++) {
                 const Tri& t = tri_[items_[i]];
                 const Part& part = parts_[t.part];
-                if (t.zmax + part.up < low || t.zmin + part.up > high || t.who == (withInvisible ? 2 : 1) || part.gone) continue;
-                const Vec3 e1 = t.b - t.a, e2 = t.c - t.a, p = cross(d, e2);
+                if (t.zmax + part.move.z < low || t.zmin + part.move.z > high || t.who == (withInvisible ? 2 : 1) || part.gone) continue;
+                const Vec3 to = part.turned(d, -1), e1 = t.b - t.a, e2 = t.c - t.a, p = cross(to, e2);
                 const float det = dot(e1, p);
                 if (std::fabs(det) < 1e-6f) continue;
-                const Vec3 v = from - t.a - Vec3{0, 0, part.up};
+                const Vec3 v = part.back(from) - t.a;
                 const float a = dot(v, p) / det;
                 if (a < 0 || a > 1) continue;
                 const Vec3 q = cross(v, e1);
-                const float b = dot(d, q) / det;
+                const float b = dot(to, q) / det;
                 if (b < 0 || a + b > 1) continue;
                 const float h = dot(e2, q) / det;
                 if (h < 0 || h >= until) continue;
                 const Vec3 n = cross(e1, e2);
-                visit(t, h, n * (1 / std::sqrt(dot(n, n))));
+                visit(t, h, part.turned(n * (1 / std::sqrt(dot(n, n))), 1));
             }
         }
         if (k == last) break;

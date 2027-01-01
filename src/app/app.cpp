@@ -26,7 +26,7 @@ App::App(Options o, Program& p)
       abilitiesReader(dataFolder, L"abilities.log"),
       surfacesFolder(dataFolder / L"surfaces"), surfacesReader(dataFolder, L"surfaces.log"),
       narrator(dataFolder / L"voices"), voicesReader(dataFolder, L"voices.log"),
-      skyReader(dataFolder, L"sky.log"), musicReader(dataFolder, L"music.log"), buddyReader(dataFolder, L"buddies.log"),
+      skyReader(dataFolder, L"sky.log"), musicReader(dataFolder, L"music.log"), mapsReader(dataFolder, L"maps.log"), buddyReader(dataFolder, L"buddies.log"),
       statsFile(dataFolder / L"WeaponStats.txt"), statsReader(dataFolder, L"stats.log"), bannersFolder(dataFolder / L"banners"),
       bannerReader(dataFolder, L"banners.log"), hudFile(dataFolder / L"Game.hud"), hudReader(dataFolder, L"hud.log"),
       handsFolder(dataFolder / L"hands"), handsReader(dataFolder, L"hands.log"),
@@ -189,6 +189,7 @@ void App::startGear() {
     startHands();
     loadingDone = loadingDone + .15f;
     if (hasWeapons && isCurrent(impactsFile, "TRIA")) impactsRead = impacts.init(renderer, impactsFile.wstring(), impactsError);
+    showLasting();
     if (!level.isMenu) readBots();
     loadingDone = loadingDone + .2f;
 }

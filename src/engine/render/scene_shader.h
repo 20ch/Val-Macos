@@ -154,7 +154,8 @@ float4 ps(V i, bool front : SV_IsFrontFace) : SV_Target {
     }
     float3 c;
     if (op.x & 262144)
-        c = color;  // unlit material
+        // unlit material; the doors of light go from a dark color to a bright one, by the red of their picture, with what is closer in the green
+        c = op.x & 8388608 ? lerp(tint2.rgb, tint.rgb, t.r) + tint.rgb * t.g * .25 : color;
     else {
         if (xb.w > 0 && xb.w <= .99) l += saturate(xb.w - dot(l, float3(.3, .59, .11))) * xl.rgb;
         c = color * (1 - saturate(xn.y)) * l * saturate(xn.w);

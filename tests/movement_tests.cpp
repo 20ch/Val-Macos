@@ -1,3 +1,4 @@
+#include "game/player/rope.h"
 #include "game/settings/settings.h"
 #include <cmath>
 #include <cstdio>
@@ -25,8 +26,79 @@ static Player onGround(const MovementSettings& a, const World& m) {
     return j;
 }
 
+// A rope like the ones of the sewers of Split, from 90 cm over the floor to a ledge 3 m up, and a cable that carries.
+static void ropes(const MovementSettings& a) {
+    const World place = create({{{-9000, -9000, -50}, {9000, 9000, 0}}, {{60, -500, 0}, {900, 500, 300}}});
+    RopeCpu rope{{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 200, 1}, {128, 128, 500}, 675, 345, false, {{110, 0, 420}, {30, 0, 380}, {0, 0, 300}, {0, 0, 98}}, {}};
+    RopeCpu cable{{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 3000, 200, 1}, {150, 150, 300}, 1800, 600, true, {{0, 3000, 300}, {-6000, 3000, 300}}, {}};
+    for (RopeCpu* r : {&rope, &cable}) {
+        r->lengths = {0};
+        for (size_t i = 1; i < r->way.size(); i++) {
+            const Vec3 d = r->way[i] - r->way[i - 1];
+            r->lengths.push_back(r->lengths.back() + std::sqrt(dot(d, d)));
+        }
+    }
+    const std::vector<RopeCpu> all{rope, cable};
+    const auto go = [&](Player& j, Command c, float time) {
+        for (float t = 0; t < time; t += kStep, c.use = c.jump = false)
+            if (!stepRope(j, c, all, kStep)) stepMovement(j, c, a, place);
+    };
+    Player j = onGround(a, place);
+    j.pos = {-60, 0, 0};
+    verifies("the rope is at hand", float(ropeAtHand(j, all)), 0, 0);
+    Player distant = j;
+    distant.pos.x = -900;
+    verifies("   and not from afar", float(ropeAtHand(distant, all)), -1, -1);
+    Command up;
+    up.forward = 1;
+    go(j, up, .05f);
+    verifies("nobody takes it without the key", float(j.rope), -1, -1);
+    j.pos = {-60, 0, 0};
+    j.vel = {};
+    Command take;
+    take.use = true;
+    go(j, take, .3f);
+    verifies("the key takes it", float(j.rope), 0, 0);
+    verifies("   and the body goes to it", std::hypot(j.pos.x, j.pos.y), 0, 1);
+    Player still = j;
+    go(still, {}, 1);
+    verifies("without keys it stays", std::fabs(still.pos.z - j.pos.z), 0, .1f);
+    Command walk = up;
+    walk.walk = true;
+    Player slow = j;
+    go(slow, walk, .4f);
+    verifies("walking is slower", slow.pos.z - j.pos.z, 90, 138);
+    Player lets = j;
+    go(lets, up, .35f);
+    verifies("running up it", lets.pos.z - j.pos.z, 120, 236);
+    Command jump;
+    jump.jump = true;
+    go(lets, jump, .1f);
+    verifies("a jump lets go", float(lets.rope), -1, -1);
+    Player top = j;
+    go(top, up, 1.5f);
+    verifies("the top leaves it on the ledge", float(top.onGround), 1, 1);
+    verifies("   three meters up", top.pos.z, 299, 301);
+    Command down = up;
+    down.pitch = -1.2f;
+    Player low = lets = j;
+    go(low, up, .35f);
+    go(low, down, 1);
+    verifies("looking down goes down to the floor", low.pos.z, -1, 1);
+    Player rides = onGround(a, place);
+    rides.pos = {0, 3000, 200};
+    go(rides, take, .8f);
+    Command off = jump;
+    go(rides, off, .2f);
+    verifies("the cable does not let go", float(rides.rope), 1, 1);
+    go(rides, {}, 4);
+    verifies("   and carries to the other end", rides.pos.x, -8000, -5990);
+    verifies("   where it ends", float(rides.rope), -1, -1);
+}
+
 int main() {
     const MovementSettings a;
+    ropes(a);
     const Box surface{{-9000, -9000, -50}, {9000, 9000, 0}};
     const World ground = create({surface});
     Command w;

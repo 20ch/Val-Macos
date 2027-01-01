@@ -43,9 +43,10 @@ The game is a Windows program that runs under Wine, where the Game Porting Toolk
 - **Object:** `Model` draws and `World` collides; the list of objects belongs in `Level`, which does not have one yet.
 - **Rhythm mode:** the rules and the beatmap file are in `src/game/rhythm`; the songs and the editor, in
   `src/app/rhythm`. The editor (`rhythm_editor.cpp`) is a screen of `MenuKit` with a layout of its own. The place and the 3D orbs are formulas in `space_shader.h`; the flat orbs of the editor are in `rhythm_view.cpp`. A new kind of orb starts in `OrbType`; a new hit sound is a line in `hit_sounds.cpp`.
-- **Doors, glass and plates of a map:** `Map.Parts.cs` reads them, with their life, times, switch, sounds and particles; a new kind is a
-  line in `PartOf`, and its particles one in `Weapon.Impacts.cs`. `MapParts` has the rules, `World::movePart` moves or removes their
-  triangles (only up and down: the grid of the collision is flat), `Scene::changePiece` what is drawn (place, turn, glow), and `app/map_parts.cpp`
+- **Doors, glass and plates of a map:** `Map.Parts.cs` reads them, with their life, times, switches, sounds and particles; a new kind is a
+  line in `PartOf`, and its particles one in `Weapon.Impacts.cs`. They move or turn around a hinge; what starts them is a switch, a box that
+  feels who is there (`ZoneAt`), or another part that breaks (`Starter`). `MapParts` has the rules, `World::movePart` moves or removes their
+  triangles (`World::reach` says before how far they go, for the grid of the collision), `Scene::changePiece` what is drawn (place, turn, glow), and `app/map_parts.cpp`
   ties them. What glows red as it is hit and the lamp of the switch use the `Emissive Mult` the game writes; the words next to a switch hang in
   the world (`App::hudUse`, `GameHud::drawUse`).
 - **Drill:** every drill is made in the editor and saved as a `DrillPlan` (a text file in `drills`, next to `data`: the side, the start,
@@ -148,6 +149,11 @@ The game is a Windows program that runs under Wine, where the Game Porting Toolk
   drawings of the interface and the reading of all the skins).
 - **New map:** its `.map` in the data folder is enough for the main menu to show it, by the name and with the picture the game gives it
   (`mapsIn`, in `main_menu.cpp`, and `Maps`, in `Hud.cs`). `Setup` reads it when it is missing.
+- **Every map:** `Setup` reads only Ascent before the game opens; the `maps` command of the extractor reads the others behind the main menu
+  (`readingMaps`). What a sublevel is called changes from map to map: `AcceptedDynamics`, in `Map.cs`. A color that is only in the math of a
+  shader goes in `Flat`, in `Materials.cs`.
+- **Ropes and doors of light:** `ReadWays`, in `Map.Parts.cs`, and then `src/game/player/rope.{h,cpp}` (no video or sound; `stepRope` comes before
+  `stepMovement`) and `App::goThroughPortals`.
 - **Setting:** a field in `Settings`, a line in `fields()` and a row in its page, in `menu/settings_tabs.cpp`.
 
 ## Data

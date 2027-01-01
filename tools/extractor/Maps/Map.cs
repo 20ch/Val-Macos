@@ -54,7 +54,10 @@ sealed partial class Map(DefaultFileProvider game, string code) {
     readonly SortedDictionary<string, int> ignored = [];
 
     // Dynamic sublevels of other modes or of production stay out.
-    static readonly string[] AcceptedDynamics = ["_Mode_BombMode", "_LightingBlockers"];
+    static readonly string[] AcceptedDynamics = ["_Mode_BombMode", "_Modes_BombMode", "_BombGameMode_Only", "_LightingBlockers"];
+
+    // As the files of the game call them: Ascent, Split, Haven, Bind, Icebox, Breeze, Fracture, Pearl, Lotus, Sunset, Abyss, Corrode and Summit.
+    public static readonly string[] All = ["Ascent", "Bonsai", "Triad", "Duality", "Port", "Foxtrot", "Canyon", "Pitt", "Jam", "Juliett", "Infinity", "Rook", "Plummet"];
 
     readonly List<byte> collisionSurface = [], playerSurface = [], bulletSurface = [];  // surface type (EAresSurfaceType) of each triangle
     readonly Dictionary<string, List<(int Vertices, int Material)>> segments = [];
@@ -81,6 +84,8 @@ sealed partial class Map(DefaultFileProvider game, string code) {
         for (USceneComponent? a = c; a != null; a = a.TryGetValue(out FPackageIndex parent, "AttachParent")
             ? parent.Load<USceneComponent>() : null) {
             var loc = a.GetOrDefault("RelativeLocation", FVector.ZeroVector);
+            // the doors of Lotus and of Summit wait far below until their logic puts them where they start
+            if ((a.Name is "DoorPiece1" or "GameObjectMesh") && a.Outer?.Load()?.ExportType is "Drawbridge_C" or "DescentBox_v5_C") loc = FVector.ZeroVector;
             var rot = a.GetOrDefault("RelativeRotation", FRotator.ZeroRotator);
             m *= Matrix(new FTransform(rot, loc, a.GetOrDefault("RelativeScale3D", FVector.OneVector)));
         }
@@ -331,7 +336,10 @@ sealed partial class Map(DefaultFileProvider game, string code) {
                 Log.Step("Reading the sun", $"direction {sun}, game intensity {o.GetOrDefault("Intensity", 0f)}");
             }
             if (startsOnly) continue;
-            if (!skyOnly) ReadSwitch(o);
+            if (!skyOnly) {
+                ReadSwitch(o);
+                ReadWays(o);
+            }
             if (o.ExportType == "ExponentialHeightFogComponent" && o is USceneComponent nv) {
                 var c1 = o.GetOrDefault("FogInscatteringLuminance", new FLinearColor(.447f, .638f, 1, 1));
                 var c2 = o.GetOrDefault("DirectionalInscatteringLuminance", new FLinearColor(.25f, .25f, .125f, 1));
@@ -386,6 +394,10 @@ sealed partial class Map(DefaultFileProvider game, string code) {
                 Ignore("component without mesh");
                 continue;
             }
+            if (sm.GetPathName().Contains("/MapMarkup/")) {
+                Ignore("ability area, only appears in use");
+                continue;
+            }
             if (skyOnly && !sm.Name.StartsWith("Vista_") && !sm.Name.Contains("SkyDome")) continue;
             var mi = LoadMesh(sm);
             if (mi < 0) continue;
@@ -438,6 +450,8 @@ sealed partial class Map(DefaultFileProvider game, string code) {
             var c = o.GetOrDefault<FSoftObjectPath>("WorldAsset").AssetPathName.Text;
             if (o.ExportType == "LevelStreamingAlwaysLoaded" || AcceptedDynamics.Any(d => c.Split('.')[0].EndsWith(d)))
                 levels.Add(c);
+            // Icebox chooses its light while loading: the one of every day, or the one of an event
+            else if (code == "Port" && c.Split('.')[0].EndsWith("/Port_Lighting")) levels.Add(c);
             else Log.Step("Sublevel of another mode, not read", c.Split('.')[0]);
         }
         return levels;
@@ -465,8 +479,8 @@ sealed partial class Map(DefaultFileProvider game, string code) {
 
     public void ConvertAsset(string output) {
         var levels = Levels();
-        if (!skyOnly && game.Files.ContainsKey($"ShooterGame/Content/Maps/{code}/{code}_TeamSpawnPoints.umap"))
-            ReadLevel($"/Game/Maps/{code}/{code}_TeamSpawnPoints", true);
+        foreach (var starts in new[] { "_TeamSpawnPoints", "_Mode_TeamSpawnPoints" })
+            if (!skyOnly && game.Files.ContainsKey($"ShooterGame/Content/Maps/{code}/{code}{starts}.umap")) ReadLevel($"/Game/Maps/{code}/{code}{starts}", true);
         foreach (var n in levels)
             foreach (var r in BuiltData(n)) {
                 foreach (var (g, d) in r.MeshBuildData ?? []) lights[g] = d;
@@ -506,7 +520,9 @@ sealed partial class Map(DefaultFileProvider game, string code) {
                     return $"{"RGBA"[c]} media={q.Average():0} zero={q.Count(z => z < 5) * 100 / q.Length}% full={q.Count(z => z > 250) * 100 / q.Length}%";
                 })));
             }
-        foreach (var q in parts) Log.Step("Part of the map", $"{q.Name}: {(q.Life > 0 ? q.Life : "never")} of life, {q.Faces.Count / 3} triangles");
+        foreach (var q in parts) Log.Step("Part of the map", $"{q.Name}: {(q.Life > 0 ? q.Life : "never")} of life, {q.Faces.Count / 3} triangles, {q.Switches.Count} switches");
+        foreach (var q in ropes) Log.Step("Rope", $"{q.Way[0]} to {q.Way[^1]}");
+        foreach (var q in portals) Log.Step("Door of light", $"{q.At} to {q.To}");
         long tri = pieces.Sum(p => (long)meshes[p.Mesh].Idx.Length / 3);
         Log.Step("Map ready",
             $"{meshes.Count} meshes, {pieces.Count} pieces, {materials.Count} materials, {tri} triangles, {new FileInfo(output).Length / 1048576.0:0.0} MB in {output}");
@@ -555,7 +571,7 @@ sealed partial class Map(DefaultFileProvider game, string code) {
         }
     }
 
-    // "TRMa"; sun; indirect light; fog; filtered reflection (128, 8 levels, 6 half precision RGBA faces); spawns; textures
+    // "TRMb"; sun; indirect light; fog; filtered reflection (128, 8 levels, 6 half precision RGBA faces); spawns; textures
     // (BC1/BC3/BC5 as in the game); materials; meshes (40-byte vertices, indices, sections); vertex colors; pieces (4x4 row
     // matrix, materials and the surface of each, colors and baked light); world collision triangles and the surface of each; the same for those that only
     // block the player and for those that only block bullets; fall zone boxes; the parts that move or break (Map.Parts).
@@ -573,7 +589,7 @@ sealed partial class Map(DefaultFileProvider game, string code) {
                 w.Write(v.Y);
                 w.Write(v.Z);
             }
-            w.Write("TRMa"u8);
+            w.Write("TRMb"u8);
             V3(sun);
             V3(sunColor);
             V3(indirectLight);
