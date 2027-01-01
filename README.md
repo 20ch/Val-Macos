@@ -16,7 +16,7 @@ No Windows, no Vanguard, and VALORANT does not have to be installed.
 
 [Install](#install) · [Play](#play) · [Update](#update) · [How it works](#how-it-works) · [Problems](#problems) · [Credits](#credits)
 
-<img src="assets/screenshot.jpg" width="900" alt="A Vandal with a skin on Ascent, with an enemy ahead">
+<img src="assets/screenshot.jpg" width="900" alt="Jett with the gold Prime Vandal on Ascent, thirteen kills in, in front of Raze">
 
 </div>
 
@@ -69,7 +69,8 @@ The script can be stopped and run again at any time, and goes on from where it w
 
 They can be changed in the Controls page.
 
-- **Skins:** Collection, in the main menu or with `Esc`. A new skin takes a few seconds the first time.
+- **Skins:** Collection, in the main menu or with `Esc`. A new skin takes a few seconds the first time. All of them at once take about
+  20 GB: what the variants of a skin have in common is kept only once, compressed.
 - **Your own drill:** choose *Walk the map*, press `Esc` and open the editor in the Match page. Place the bots, say where they look and where they
   come out, and mark where you start.
 - **If it stutters:** lower the resolution in the Video page.
