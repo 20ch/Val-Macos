@@ -104,7 +104,10 @@ if (args[0] == "impacts") {
 }
 if (args[0] == "skins") new Weapon(p, args.ElementAtOrDefault(2) ?? "Vandal").Catalog(args[1]);
 if (args[0] == "skin") {
-    Weapon.ConvertSkin(p, args[1], args[2], args[3]);
+    var made = Weapon.ConvertSkin(p, args[1], args[2], args[3]);
+    // one skin takes the place of its own chunks only, as when all of them are read
+    if (Path.GetDirectoryName(Path.GetFullPath(args[1])) is { } folder && Path.GetFileName(folder) == "skins")
+        foreach (var file in made) Chunks.Split(file, Path.GetDirectoryName(folder)!);
     return Keep(args[1]);
 }
 return StudyCommands.Run(p, args);
