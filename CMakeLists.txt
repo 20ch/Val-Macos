@@ -185,6 +185,7 @@ foreach(name lz4 abilities chat movement recoil bots crosshair rhythm light atta
   add_test(NAME ${name} COMMAND ${name}_tests)
   target_link_options(${name}_tests PRIVATE /STACK:8388608)  # they keep whole matches in main
 endforeach()
+add_test(NAME ready_drills COMMAND drill_code_tests ${CMAKE_SOURCE_DIR}/assets/drills)
 add_executable(kill_banner_tests tests/kill_banner_tests.cpp)
 target_link_libraries(kill_banner_tests PRIVATE val_game)
 add_test(NAME kill_banner COMMAND kill_banner_tests ${CMAKE_BINARY_DIR}/data/banners -)

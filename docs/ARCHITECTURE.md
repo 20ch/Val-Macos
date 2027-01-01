@@ -26,6 +26,10 @@ The game is a Windows program that runs under Wine, where the Game Porting Toolk
 - **Songs** are decoded by macOS: the Media Engine of Windows is empty in this Wine. `mac/media.swift` sends the whole sound and then the images, one by
   one, through a local connection (`src/engine/video/mac_media.cpp`), and `VideoPlayer` plays them: the sound says what time it is. It also opens the
   window that chooses a file. A slower song in the editor sounds lower too.
+- **The cursor** goes back to the middle of the window while one plays (`App::keepCursorInside`), because macOS says nothing of a mouse whose cursor is
+  against the edge of the screen, and this Wine cannot hold it with `ClipCursor`.
+- **Ready drills** are in `assets/drills`, and `mac/install.sh` copies them to `drills/`. Their places were searched on the collision of the map: out of sight
+  until the player gets there, beside a cover, with a clear way to come out, and each one tried by walking the route of the drill.
 - **VALORANT is not installed.** `mac/manifest.py` downloads only its packages, from the servers the Riot Client uses, and after a
   game update only what changed.
 - The programs are built by GitHub (`.github/workflows/build.yml`), with the runtime of Visual C++ inside. `mac/install.sh` takes the latest release.

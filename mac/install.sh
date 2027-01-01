@@ -1,7 +1,7 @@
 #!/bin/zsh
 # Installs Val-Macos in this folder, or brings it up to date. What is already there is not done again, so it can be stopped and called again.
 #   mac/install.sh              everything
-#   mac/install.sh game app     only these steps, in this order: tools wine programs media extractor settings game app
+#   mac/install.sh game app     only these steps, in this order: tools wine programs media extractor drills settings game app
 # Nothing is written outside this folder, except /Applications/Val-Macos.app.
 set -e -u -o pipefail
 root=${0:A:h:h}
@@ -93,6 +93,20 @@ step_extractor() {
     print $code > build/extractor.txt
 }
 
+# The drills that come with the game. What was changed or deleted in the game stays as the player left it.
+step_drills() {
+    mkdir -p drills
+    touch build/drills.txt
+    local f name sum old fresh=$(mktemp)
+    for f in assets/drills/*.drill; do
+        name=${f:t} sum=$(shasum $f | cut -d' ' -f1)
+        old=$(grep "^$name " build/drills.txt | cut -d' ' -f2 || true)
+        if [[ -z $old && ! -f drills/$name ]] || [[ -f drills/$name && $(shasum drills/$name | cut -d' ' -f1) == $old ]]; then cp $f drills/$name; fi
+        print "$name $sum" >> $fresh
+    done
+    mv $fresh build/drills.txt
+}
+
 # The version of VALORANT, its type mappings and the key
 step_settings() {
     local version=$(curl -fsS https://valorant-api.com/v1/version)
@@ -135,7 +149,7 @@ exec ${(q)root}/mac/launch.sh" > $new/Contents/MacOS/Val-Macos
 
 manifest= branch=
 steps=($@)
-(( $#steps )) || steps=(tools wine programs media extractor settings game app)
+(( $#steps )) || steps=(tools wine programs media extractor drills settings game app)
 ps -axo command= | grep "Val-Macos\.exe" | grep -vqE "grep|zsh|bash" && die "Close Val-Macos first."
 for s in $steps; do
     (( $+functions[step_$s] )) || die "There is no step called $s. See the top of this file."

@@ -8,13 +8,20 @@ namespace {
     constexpr float kRad = .0174532925f;
 }
 
+// The cursor, unseen while one plays, goes back to the middle long before the edge of the screen. macOS stops telling how much the mouse moves once
+// the cursor is against an edge, and the view would stop turning there. ClipCursor is not enough: Wine needs a permission for it that nobody gives.
+// Going back is not a movement: no WM_INPUT comes from it.
+void App::keepCursorInside() const {
+    RECT r;
+    POINT at;
+    if (!GetClientRect(window, &r) || !GetCursorPos(&at)) return;
+    POINT middle{r.right / 2, r.bottom / 2};
+    ClientToScreen(window, &middle);
+    if (std::abs(at.x - middle.x) > r.right / 5 || std::abs(at.y - middle.y) > r.bottom / 5) SetCursorPos(middle.x, middle.y);
+}
+
 void App::readKeys() {
-    if (playing() && !test.on && !ui.shopOpen) {
-        RECT r;
-        GetClientRect(window, &r);
-        MapWindowPoints(window, nullptr, reinterpret_cast<POINT*>(&r), 2);
-        ClipCursor(&r);
-    } else if (!ui.unattended) ClipCursor(nullptr);
+    if (playing() && !test.on && !ui.shopOpen) keepCursorInside();
 
     mouseX = std::exchange(ui.mouseX, 0);
     mouseY = std::exchange(ui.mouseY, 0);

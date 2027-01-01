@@ -24,7 +24,7 @@ No Windows, no Vanguard, and VALORANT does not have to be installed.
 
 - **Ascent**, with its doors, its glass and its light, to walk or to train in
 - **Every weapon and skin**, with its animations, sounds, effects and kill banners
-- **Drills** you make yourself: attack or defense, with or without the spike, and a code to share them
+- **23 attack drills** on Ascent, ready to play, and an editor to make your own: attack or defense, with or without the spike, and a code to share them
 - **Bots** that peek, sidestep, listen and trade
 - **Jett**, with her four abilities
 - **Rhythm mode**: orbs to shoot, to the music of a video.
@@ -71,6 +71,8 @@ They can be changed in the Controls page.
 
 - **Skins:** Collection, in the main menu or with `Esc`. A new skin takes a few seconds the first time. All of them at once take about
   20 GB: what the variants of a skin have in common is kept only once, compressed.
+- **Ready drills:** in the main menu, by site. *Main take*, *Site execute*, *Through Tree*, *Post plant*, *Operators*, *Pistol round*... The bots hold real
+  angles, and each round draws some of them: they peek, walk out, jump or crouch, hear your steps, fall back and, after the plant, come to defuse.
 - **Your own drill:** choose *Walk the map*, press `Esc` and open the editor in the Match page. Place the bots, say where they look and where they
   come out, and mark where you start.
 - **Your own song:** in the Rhythm mode, press *New song from a video* and choose an MP4 with music, such as a music video. The orbs are placed by
@@ -118,6 +120,7 @@ More in [Architecture](docs/ARCHITECTURE.md), [Testing](docs/TESTING.md), [Addin
 | The key does not open the files | It is from another version of VALORANT |
 | It does not open at all | Look at `build/last-run.log`. Some antivirus programs put files of Wine in quarantine |
 | *macOS cannot read this video* | Songs play what QuickTime plays: MP4, M4V and MOV. Convert MKV, WebM or AVI first |
+| The view stops turning at the edge of the screen | Fixed in 1.02.00: the cursor stays in the middle while you play |
 | The orbs are late or early | *Timing Offset*, in the settings of the `Esc` menu: a few milliseconds, or more with Bluetooth headphones |
 
 ## What never goes here

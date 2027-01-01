@@ -377,7 +377,6 @@ bool App::frame() {
 void App::close() {
     if (ui.ready) chatMatch();
     sound.muteAll();
-    if (!ui.unattended) ClipCursor(nullptr);
     const bool saved = test.on || saveSettings(settings, settingsFile);
     if (!saved) MessageBoxW(window, L"Could not save the settings.", L"Val-Macos", MB_ICONWARNING);
     ui.ready = false;

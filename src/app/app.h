@@ -142,6 +142,7 @@ private:
     void feedKill(const Hit& hit, const std::string& weaponName, bool wall);
 
     // simulation.cpp: keys, movement and weapon
+    void keepCursorInside() const;
     void readKeys();
     void captureKey();
     Command handsCommand();
