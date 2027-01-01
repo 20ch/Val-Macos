@@ -14,7 +14,7 @@ sealed record Material(string Name, Mode Mode, int Color, int Normal, int Mra, f
     public int Color2 = -1, Normal2 = -1, Mra2 = -1, Options;
     public float R2 = 1, G2 = 1, B2 = 1, OnR, OnG, OnB, Power = 1, Glow = 1;
     // Map only: numbers and switches of the scenery's base material, in the order of WriteExtras in Map.
-    public float[] X = [1, 10, 1, 1, 1, 1, .6f, .17f, 1, .1f, .75f, 1, 1, .1f, .75f, 0, 1, 1, 1, 0];
+    public float[] X = [1, 10, 1, 1, 1, 0, .6f, 1, 1, .1f, .75f, 1, 1, .1f, .75f, 0, 1, 1, 1, 0];
 }
 
 // Resolves each material climbing the parent chain; the value closest to the instance wins.
@@ -202,11 +202,11 @@ sealed class Materials(DefaultFileProvider game) {
 
     static (float R, float G, float B)? Flat(string name, string root) {
         bool Is(params string[] parts) => parts.Any(p => root.Contains(p) || name.Contains(p));
-        return Is("UnderwaterSand") ? (.5f, .42f, .29f) : Is("WindSway_Cable") ? (.03f, .03f, .035f)
-            : root is "M_LightBlocker_Black" or "M_Env_FlatColor" ? (0, 0, 0) : root == "EnvOcean_MAT" ? (.02f, .2f, .27f)
-            : Is("Radianite_Emerald", "RadianiteGem", "SageOrb") ? (.04f, .55f, .38f) : Is("TankWindow", "SuperCell_Saucer") ? (.3f, .1f, .5f)
+        return Is("UnderwaterSand") ? (.3f, .25f, .17f) : Is("WindSway_Cable") ? (.03f, .03f, .035f)
+            : root is "M_LightBlocker_Black" or "M_Env_FlatColor" ? (0, 0, 0) : root == "EnvOcean_MAT" ? (.02f, .11f, .145f)
+            : Is("Radianite_Emerald", "RadianiteGem", "SageOrb") ? (.02f, .28f, .2f) : Is("TankWindow", "SuperCell_Saucer") ? (.15f, .05f, .25f)
             : Is("BlueGlow", "LightBlue") ? (.3f, .7f, 1) : Is("RedGlow") ? (1, .12f, .08f) : Is("Emissive", "Emissive_Yello", "Lantern") ? (1, .72f, .42f)
-            : root.StartsWith("M_") && Is("_Water", "_River") ? (.05f, .2f, .24f) : null;
+            : root.StartsWith("M_") && Is("_Water", "_River") ? (.03f, .11f, .13f) : null;
     }
 
     public Material Read(string name) {
