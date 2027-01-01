@@ -2,7 +2,7 @@
 #   manifest.py <manifest id> list [regex]
 #   manifest.py <manifest id> get <folder> [regex]     only what is missing or changed since the last time; can be stopped and called again
 # Only the Python of macOS and libzstd (brew install zstd) are needed.
-import ctypes, glob, hashlib, os, re, struct, sys, threading, time, urllib.request
+import ctypes, glob, hashlib, http.client, os, re, struct, sys, threading, time, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
 CDN = 'https://valorant.dyn.riotcdn.net/channels/public'
@@ -34,7 +34,7 @@ def fetch(url, first=None, last=None):
                 if first is not None and r.status == 200: data = data[first:last]
             if first is not None and len(data) != last - first: raise IOError('cut short')
             return data
-        except OSError:
+        except (OSError, http.client.HTTPException):  # the second one: the connection was cut halfway
             if turn == 7: raise
             time.sleep(2 ** turn)
 
