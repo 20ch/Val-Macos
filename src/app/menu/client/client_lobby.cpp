@@ -102,7 +102,7 @@ void App::clientLobby() {
     b.line({{59 - 4 * w, 30}, {31 - 4 * w, 58.5f}, {59 - 4 * w, 87}}, hex(0xFFFFFF), 4.2f);
     b.diamond({50, 58.5f}, 3.5f, hex(0xFFFFFF));
     art.rect({84, 33}, {1, 52}, hex(0xFFFFFF, .35f));
-    b.label(HudArt::Title, 33, {98, 58}, Client::kMode, hex(0xDCD9D2));
+    b.label(HudArt::Title, 33, {98, 58}, c.mode().name, hex(0xDCD9D2));
 
     if (c.searches()) {
         const long gone = long(time - c.since);
@@ -168,7 +168,7 @@ void App::clientLobby() {
 
     // the button
     const bool busy = c.searches();
-    b.label(HudArt::Medium, 10.6f, {m, 957}, busy ? "CURRENTLY IN QUEUE" : chosenDrill(), hex(0xE8EEF2, .9f), Brush::Middle, .6f);
+    b.label(HudArt::Medium, 10.6f, {m, 957}, busy ? "CURRENTLY IN QUEUE" : c.isDeathmatch() ? c.mode().details : chosenDrill(), hex(0xE8EEF2, .9f), Brush::Middle, .6f);
     const bool starts = kit.zone("start", {m - 135, 969}, {270, 69}, nullptr, HudArt::Silent, HudArt::Silent);
     const float over = busy ? 0 : kit.warm(), held = kit.held();
     kit.border({m - 135, 969}, {270, 69}, hex(0xFFFFFF, busy ? .28f : .55f + .4f * over));
@@ -180,11 +180,16 @@ void App::clientLobby() {
     b.label(HudArt::Title, 39, {m, 1005}, "START", busy ? hex(0xB9C7D2, .42f) : hex(0xFFFBF5), Brush::Middle, 2.2f);
     if (starts && !busy) startSearch();
     if (!busy) {
-        if (kit.zone("change", {m + 158, 976}, {190, 56}, nullptr, HudArt::MenuHover, HudArt::MenuClick)) c.go(Client::Custom, time);
-        kit.border({m + 158, 976}, {190, 56}, hex(0xFFFFFF, .25f + .5f * kit.warm()));
-        art.rect({m + 158, 976}, {190, 56}, hex(0xFFFFFF, .05f + .08f * kit.warm()));
-        b.picture(Client::kIcon, {m + 172, 991}, {26, 26});
-        b.label(HudArt::Medium, 11, {m + 210, 1004}, "CHANGE DRILL", hex(0xFFFFFF), Brush::Left, .9f);
+        const auto button = [&](const char* name, const std::string& icon, float x) {
+            const bool pressed = kit.zone(name, {x, 976}, {190, 56}, nullptr, HudArt::MenuHover, HudArt::MenuClick);
+            kit.border({x, 976}, {190, 56}, hex(0xFFFFFF, .25f + .5f * kit.warm()));
+            art.rect({x, 976}, {190, 56}, hex(0xFFFFFF, .05f + .08f * kit.warm()));
+            b.picture(icon, {x + 14, 991}, {26, 26});
+            b.label(HudArt::Medium, 11, {x + 52, 1004}, name, hex(0xFFFFFF), Brush::Left, .9f);
+            return pressed;
+        };
+        if (button("CHANGE MODE", std::string("mode:") + c.mode().id, m + 158)) c.choosing = true, c.openedAt = time;
+        if (!c.isDeathmatch() && button("CHANGE DRILL", "icon:search", m + 358)) c.go(Client::Custom, time);
     }
 
     // the chat of the party
@@ -212,6 +217,54 @@ void App::clientLobby() {
     if (kit.zone("career", {right - 155, 1010}, {56, 52})) c.go(Client::Career, time);
     if (kit.zone("settings", {right - 70, 1010}, {50, 50})) page = GeneralPage;
     b.picture("icon:settings", {right - 64, 1016}, {33, 33}, hex(0xFFFFFF, .9f + .1f * kit.warm()));
+}
+
+// Every mode, over the lobby.
+void App::clientModes() {
+    Client& c = *program.client;
+    const Brush b{kit, kit.art, c.art};
+    HudArt& art = kit.art;
+    const float wide = kit.width(), m = kit.center(), part = std::clamp(float(time - c.openedAt) / .18f, 0.f, 1.f), in = 1 - (1 - part) * (1 - part);
+    b.glass({0, 0}, {wide, 1080}, hex(0x05080C, .82f * in));
+    art.rect({0, 540 - 444 * in}, {wide, 888 * in}, hex(0x0F1B26, .985f));
+    if (in < .9f) return;
+    b.label(HudArt::Title, 34, {m + 3, 145}, "CHOOSE A MODE", hex(0xECE8E1), Brush::Middle);
+    for (const float s : {-1.f, 1.f}) {
+        const ImVec2 inner{m + 3 + s * 128, 143}, outer{m + 3 + s * 318, 143};
+        s < 0 ? b.across({outer.x, 142.5f}, {190, 1.4f}, hex(0xECE8E1, .2f), hex(0xECE8E1, .5f)) : b.across({inner.x, 142.5f}, {190, 1.4f}, hex(0xECE8E1, .5f), hex(0xECE8E1, .2f));
+        b.diamond(outer, 3, hex(0xECE8E1, .5f));
+    }
+    const ImVec2 cross{m + 820, 143};
+    const bool closes = kit.zone("close", {cross.x - 26, cross.y - 26}, {52, 52});
+    for (const float s : {-1.f, 1.f})
+        for (const float t : {-1.f, 1.f}) b.line({{cross.x + 3 * t, cross.y + 3 * t * s}, {cross.x + (15 + 2 * kit.warm()) * t, cross.y + (15 + 2 * kit.warm()) * t * s}}, hex(0xECE8E1), 3);
+    if (closes) c.choosing = false;
+
+    constexpr ImVec2 kSize{816, 520};
+    for (int k = 0; k < int(Client::kModes.size()); k++) {
+        const Client::Mode& q = Client::kModes[size_t(k)];
+        const ImVec2 at{m - 828 + (kSize.x + 24) * float(k), 300};
+        ImGui::PushID(k);
+        const bool chosen = kit.zone("mode", at, kSize, nullptr, HudArt::MenuHover, HudArt::MenuClick);
+        ImGui::PopID();
+        const float w = kit.warm();
+        art.cover(c.art.find(std::string("tile:") + q.id), at, kSize, {1, 1, 1}, 1 + .04f * w);
+        b.shade({at.x, at.y + kSize.y * .5f}, {kSize.x, kSize.y * .5f}, hex(0x0B141D, 0), hex(0x0B141D, .92f));
+        if (k == c.me.mode) {
+            art.image(c.art.find("tile_selected"), at, kSize, hex(0x1FF0B4, .78f));
+            b.fill({at, {at.x + 56, at.y}, {at.x, at.y + 56}}, hex(0x1FF0B4));
+            b.fill({{at.x + kSize.x, at.y + kSize.y}, {at.x + kSize.x - 92, at.y + kSize.y}, {at.x + kSize.x, at.y + kSize.y - 92}}, hex(0x1FF0B4));
+        }
+        kit.border(at, kSize, hex(0x8FA3AD, .55f + .45f * w));
+        art.rect({at.x + kSize.x * .28f, at.y + kSize.y - 2.5f}, {kSize.x * .44f, 3}, hex(0xC9D3D8, .75f + .25f * w));
+        const float ty = at.y + kSize.y - 76, name = b.label(HudArt::Title, 36, {at.x + 30, ty}, q.name, hex(0xECE8E1));
+        b.picture(std::string("mode:") + q.id, {at.x + 52 + name, ty - 20}, {40, 40}, hex(0xECE8E1));
+        b.label(HudArt::Regular, 12, {at.x + 31, ty + 38}, kit.shortened(HudArt::Regular, 12, q.about, kSize.x - 150), hex(0xECE8E1, .8f));
+        if (!chosen) continue;
+        c.me.mode = k;
+        c.choosing = false;
+        saveProfile();
+    }
 }
 
 // What START plays: the drill chosen, or that it is any of them.

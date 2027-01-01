@@ -27,7 +27,7 @@ void App::clientFound() {
     // the letters open from the middle
     const float spread = 7 + 5 * done;
     b.label(HudArt::Title, 96, {m, 520}, "MATCH FOUND", hex(0xF3F1EC), Brush::Middle, spread);
-    const std::string what = c.going ? upper(mapTitle(c.going->map) + "  -  " + c.going->title) : "";
+    const std::string what = c.going ? upper(mapTitle(c.going->map) + "  -  " + (c.going->title.empty() ? c.going->mode : c.going->title)) : "";
     b.label(HudArt::Medium, 15, {m, 618}, what, hex(0x1FF0B4), Brush::Middle, 3);
     art.rect({m - 300, 660}, {600, 3}, hex(0xFFFFFF, .18f));
     art.rect({m - 300 * done, 660}, {600 * done, 3}, hex(0x1FF0B4));
@@ -133,7 +133,6 @@ void App::clientResult() {
     b.label(HudArt::Title, 66, {m - 768, 124}, std::to_string(r.won), hex(0x6FE3C6, eased(.3f, .4f)), Brush::Middle);
     b.label(HudArt::Title, 66, {m + 718, 124}, std::to_string(r.lost), hex(0xF0384F, eased(.3f, .4f)), Brush::Middle);
 
-    const int rounds = std::max(r.won + r.lost, 1);
     const float in = eased(.15f, .45f), x = m - 27, tall = 931, size = tall * 2048 / 1860, y = 38 + 50 * (1 - in);
     // the shadow behind its feet
     b.fill({{x - 50, y + tall - 50}, {x + 60, y + tall - 50}, {x - 150, y + tall + 130}, {x - 310, y + tall + 130}}, hex(0x030C10, .32f * in));
@@ -158,7 +157,7 @@ void App::clientResult() {
     art.rect({m - 178, 944}, {302, 70}, hex(0xC4CBC8, (.55f + .35f * kit.warm()) * last));
     kit.border({m - 181, 941}, {308, 76}, hex(0xFFFFFF, .35f * last));
     b.label(HudArt::Medium, 18, {m - 27, 980}, "SKIP", hex(0x1B2A30, last), Brush::Middle, 1.2f);
-    const int earned = rounds * 100 + r.kills * 20;
+    const long earned = r.xp() + r.kills * 20;
     b.label(HudArt::Medium, 12, {m - 27, 1046}, "+" + std::to_string(earned) + " XP   -   " + r.mode + "   -   " + upper(mapTitle(std::wstring(r.map.begin(), r.map.end()))), hex(0xFFFFFF, .7f * last), Brush::Middle, 1);
     if (!skips) return;
     c.result.reset();

@@ -123,10 +123,13 @@ void Bots::dress(Bot& b) {
     for (int i = 0; i < int(agents.size()); i++) {
         if (agents[size_t(i)] < 0) continue;
         all.push_back(i);
-        if (std::none_of(list.begin(), list.end(), [&](const Bot& o) { return &o != &b && o.exists && o.agent == i; })) free.push_back(i);
+        // in a deathmatch the one of a dead bot comes back with it
+        if (std::none_of(list.begin(), list.end(), [&](const Bot& o) { return &o != &b && (o.exists || rules.everyone) && o.agent == i; })) free.push_back(i);
     }
     const auto& from = free.empty() ? all : free;
-    b.agent = from.empty() ? -1 : from[rng_() % from.size()];
+    const int kept = pilot ? pilot->agentOf(size_t(&b - list.data())) : -1;
+    if (kept >= 0 && size_t(kept) < agents.size() && agents[size_t(kept)] >= 0) b.agent = kept;
+    else b.agent = from.empty() ? -1 : from[rng_() % from.size()];
     b.body = b.agent < 0 ? 0 : agents[size_t(b.agent)];
 }
 
@@ -231,10 +234,87 @@ bool Bots::spawn(Bot& b, const World& m, const Player& player) {
 // reference measurement for automatic weapons.
 static constexpr float kContinuous[3][4] = {{.88f, .83f, .89f, .91f}, {.84f, .69f, .85f, .88f}, {.71f, .46f, .72f, .83f}};
 
+namespace {
+    struct Piece {
+        Vec3 a, b;
+        float r;
+        int reg;
+    };
+    std::array<Piece, 3> piecesOf(const Player& p) {
+        const Vec3 eye = p.pos + Vec3{0, 0, p.eye};
+        return {Piece{eye, eye, 13, Head}, Piece{p.pos + Vec3{0, 0, p.height * .5f}, eye - Vec3{0, 0, 38}, 19, Body},
+            Piece{p.pos + Vec3{0, 0, 14}, p.pos + Vec3{0, 0, p.height * .42f}, 14, Leg}};
+    }
+}
+
+Player Bots::asPlayer(const Bot& b) const {
+    Player p = b.j;
+    p.eye = head(b);
+    return p;
+}
+
+// A deathmatch: each pellet stops at the first one in its way, whoever it was shot at.
+void Bots::hitOthers(Bot& b, const World& m, BotShot& t, const std::vector<Vec3>& ways) {
+    struct Target {
+        int who;  // -1: the player
+        Player p;
+        float damage = 0, most = 0, dist = 0;
+        int region = Body;
+        bool wall = false;
+    };
+    std::vector<Target> all;
+    const auto add = [&](int who, const Player& p) {
+        const Vec3 v = p.pos + Vec3{0, 0, 90} - t.from;
+        const float along = dot(v, t.dir);
+        if (along > 0 && norm(v - t.dir * along) < 120 + along * .12f) all.push_back({who, p});
+    };
+    if (!rules.playerOut) add(-1, player_);
+    for (const Bot& o : list)
+        if (o.alive && &o != &b) add(int(&o - list.data()), asPlayer(o));
+    const WeaponStats& w = guns_[size_t(b.gun)];
+    for (const Vec3& way : ways) {
+        float nearby = 1e9f;
+        int region = Body;
+        Target* hit = nullptr;
+        for (Target& o : all)
+            for (const Piece& q : piecesOf(o.p))
+                if (const float d = capsuleRadius(t.from, way, q.a, q.b, q.r); d >= 0 && d < nearby) nearby = d, region = q.reg, hit = &o;
+        if (!hit) continue;
+        float left = 1;
+        if (m.raycast(t.from, t.from + way * nearby).found) {
+            if (!crosses) continue;
+            const BulletPath path = crosses(m, t.from, way, nearby + 1, b.gun);
+            left = path.until < nearby ? 0 : path.left(nearby);
+            if (left <= 0) continue;
+        }
+        const float damage = w.shot.damage.at(nearby, region) * left;
+        hit->wall |= left < 1;
+        hit->damage += damage;
+        if (damage > hit->most) hit->most = damage, hit->region = region, hit->dist = nearby;
+    }
+    for (const Target& o : all) {
+        if (o.damage <= 0) continue;
+        if (o.who < 0) {
+            t.damage = o.damage;
+            t.region = o.region;
+            t.wall = o.wall;
+            continue;
+        }
+        Bot& target = list[size_t(o.who)];
+        Hit h;
+        h.found = true;
+        h.region = o.region;
+        h.damage = o.damage;
+        h.dist = o.dist;
+        target.j.tag(o.wall ? Tag::ThroughWall : Tag::Bullet);
+        hurt(target, h, t.dir, t.who);
+        wounds.push_back({t.from + t.dir * o.dist, t.dir, t.who, o.who, b.agent, target.agent, o.region, h.killed, o.wall, o.dist, b.gun});
+    }
+}
+
 // One shot, straight along dir, with all its pellets. The body of the player is three capsules.
 void Bots::fire(Bot& b, const World& m, const Player& player, const Vec3& from, const Vec3& dir, float away) {
     const WeaponStats& w = guns_[size_t(b.gun)];
-    const Vec3 eye = player.pos + Vec3{0, 0, player.eye};
     BotShot t;
     t.from = from;
     t.who = int(&b - list.data());
@@ -243,15 +323,12 @@ void Bots::fire(Bot& b, const World& m, const Player& player, const Vec3& from, 
     t.dist = away;
     t.dir = dir;
     t.blind = !b.seesPlayer;
-    const struct {
-        Vec3 a, b;
-        float r;
-        int reg;
-    } c[] = {{eye, eye, 13, Head}, {player.pos + Vec3{0, 0, player.height * .5f}, eye - Vec3{0, 0, 38}, 19, Body},
-        {player.pos + Vec3{0, 0, 14}, player.pos + Vec3{0, 0, player.height * .42f}, 14, Leg}};
+    t.at = rules.everyone ? b.foe : -1;
+    const std::array<Piece, 3> c = piecesOf(player);
     const float spread = w.shot.pellets > 1 ? curveValue(w.released.error, 0, 3) * kDegrees : 0;
     std::uniform_real_distribution<float> u(0, 1);
     float most = 0;
+    std::vector<Vec3> ways;  // of each pellet, in a deathmatch
     for (int k = 0; k < w.shot.pellets; k++) {
         Vec3 way = dir;
         if (spread > 0) {
@@ -259,6 +336,10 @@ void Bots::fire(Bot& b, const World& m, const Player& player, const Vec3& from, 
             const Vec3 right{-dir.y / side, dir.x / side, 0}, up{-dir.x * dir.z / side, -dir.y * dir.z / side, side};
             way = dir + right * (std::cos(ang) * r) + up * (std::sin(ang) * r);
             way = way * (1 / norm(way));
+        }
+        if (rules.everyone) {
+            ways.push_back(way);
+            continue;
         }
         float nearby = 1e9f;
         int region = Body;
@@ -283,6 +364,8 @@ void Bots::fire(Bot& b, const World& m, const Player& player, const Vec3& from, 
             t.region = region;
         }
     }
+    if (rules.everyone) hitOthers(b, m, t, ways);
+    if (pilot) pilot->fired(size_t(t.who), b.gun, from);
     shots.push_back(t);
     b.tFlash = 0;
     b.nShot++;
@@ -377,6 +460,7 @@ void Bots::aim(Bot& b, const World& m, const Player& player, float dt) {
         b.shooting = false;
         b.error = rules.error;
         b.ready = 1;
+        if (rules.everyone) b.wait = std::max(0.f, b.wait - dt);  // a reload goes on behind a wall
         return;
     }
     if (blind) {
@@ -387,8 +471,8 @@ void Bots::aim(Bot& b, const World& m, const Player& player, float dt) {
         // from an aim that was already there to one that has to turn a lot
         constexpr float kFar = 35 * kDegrees;
         const float off = std::min(1.f, std::fabs(turnTo(b.yaw, std::atan2(eye.y - from.y, eye.x - from.x))) / kFar);
-        b.ready = .9f + .35f * off;
-        b.error = rules.error * (.6f + .4f * off);
+        b.ready = (.9f + .35f * off) * b.talent;
+        b.error = rules.error * (.6f + .4f * off) * b.talent;
     }
     b.tSees += dt;
     if (isSniper(b.gun) && !blind) return snipe(b, m, player, dt);
@@ -575,6 +659,12 @@ void Bots::step(const World& m, const Player& player, const MovementSettings& mo
     step_++;
     unsigned n = 0;
     time_ += dt;
+    player_ = player;
+    Player other;  // who each one has in front
+    const auto inFront = [&](const Bot& b) -> const Player& {
+        if (!rules.everyone || b.foe < 0 || size_t(b.foe) >= list.size()) return player;
+        return other = asPlayer(list[size_t(b.foe)]);
+    };
     std::uniform_real_distribution<float> u(0, 1);
     if (int(list.size()) > rules.living) list.resize(size_t(rules.living));
     while (int(list.size()) < rules.living) {
@@ -604,10 +694,11 @@ void Bots::step(const World& m, const Player& player, const MovementSettings& mo
             }
         }
         const bool looks = (step_ + n++) % 8 == 0;
-        if (looks) b.seesPlayer = m.sees(b.j.pos + Vec3{0, 0, head(b)}, eye);
+        const Player* foe = &inFront(b);
+        if (looks) b.seesPlayer = m.sees(b.j.pos + Vec3{0, 0, head(b)}, foe->pos + Vec3{0, 0, foe->eye});
         b.ant = b.j;
         b.before = b.motion;
-        suspect(b, m, player, dt);
+        suspect(b, m, *foe, dt);
         if (pilot) pilot->prepare(which, b, dt);
         else b.zoomed = isSniper(b.gun) && b.seesPlayer && b.aware;
         const WeaponStats& w = guns_[size_t(b.gun)];
@@ -615,8 +706,11 @@ void Bots::step(const World& m, const Player& player, const MovementSettings& mo
             b.loaded = b.gun;
             b.magazine = w.magazine;
         }
-        watch(b, eye, dt);
-        aim(b, m, player, dt);
+        if (std::exchange(b.reloads, false) && b.magazine < w.magazine && b.tReload > reloadTime(b.gun)) reload(b);
+        b.reloading = b.tReload < reloadTime(b.gun);
+        foe = &inFront(b);  // the pilot may have chosen another
+        watch(b, foe->pos + Vec3{0, 0, foe->eye}, dt);
+        aim(b, m, *foe, dt);
         Command c;
         c.yaw = b.yaw;
         if (pilot) c = pilot->drive(which, b, dt);
@@ -708,12 +802,14 @@ Hit Bots::aimAt(const Vec3& from, const Vec3& dir, float until, float k, size_t*
     return a;
 }
 
-void Bots::hurt(Bot& target, Hit& a, const Vec3& dir) {
+void Bots::hurt(Bot& target, Hit& a, const Vec3& dir, int by) {
     target.dissolves = false;
     a.agent = target.agent;
     a.who = int(&target - list.data());
     if (target.tFirst < 0) target.tFirst = time_;
+    const float taken = std::min(a.damage, target.life);
     target.life -= a.damage;
+    if (pilot) pilot->struck(size_t(a.who), by, taken, target.life <= 0);
     if (target.life > 0) {
         target.motion.hit = 0;
         target.motion.hitClip = sideClip("HitReact", a.region, dir, target.motion.feet);
@@ -723,6 +819,7 @@ void Bots::hurt(Bot& target, Hit& a, const Vec3& dir) {
     a.killed = true;
     a.lasted = time_ - target.tFirst;
     target.alive = false;
+    if (by >= 0) list[size_t(by)].life = rules.armor ? 150.f : 100.f;  // as the player
     if (pilot) pilot->died(size_t(&target - list.data()));
     target.tDeath = target.motion.death = 0;
     target.motion.deathClip = sideClip("Death", a.region, dir, target.motion.feet, a.region != Leg && rng_() & 1 ? "_Small" : "");

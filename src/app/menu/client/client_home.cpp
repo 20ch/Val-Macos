@@ -119,17 +119,23 @@ void App::clientHome() {
     b.label(HudArt::Medium, 10.6f, {219, 699}, "DAILY EXPIRATION IN:", hex(0xFFFFFF), Brush::Left, .42f);
     b.label(HudArt::Medium, 10.6f, {369, 699}, clock, hex(0xFFFFFF), Brush::Left, .8f);
 
-    panel(724.5f, 94, 32);
+    panel(724.5f, 141, 32);
     b.label(HudArt::Bold, 12.2f, {300, 741}, "FEATURED MODES", hex(0xFFFFFF), Brush::Middle, 1.1f);
-    {
-        const float y = 764;
+    for (int k = 0; k < int(Client::kModes.size()); k++) {
+        const Client::Mode& q = Client::kModes[size_t(k)];
+        const float y = 764 + 47 * float(k);
+        ImGui::PushID(k);
         const bool chosen = kit.zone("featured", {110, y}, {380, 45}, nullptr, HudArt::MenuHover, HudArt::MenuClick);
+        ImGui::PopID();
         const float w = kit.warm();
         art.rect({110, y}, {45, 45}, hex(0xA9A6BC, .5f + .2f * w));
         art.rect({155, y}, {335, 45}, hex(0x8A86A0, .42f + .25f * w));
-        b.picture(Client::kIcon, {115, y + 5}, {35, 35});
-        b.label(HudArt::Medium, 12.6f, {165, y + 23}, Client::kMode, hex(0xFFFFFF), Brush::Left, .55f);
-        if (chosen) c.go(Client::Lobby, time);
+        b.picture(std::string("mode:") + q.id, {115, y + 5}, {35, 35});
+        b.label(HudArt::Medium, 12.6f, {165, y + 23}, q.name, hex(0xFFFFFF), Brush::Left, .55f);
+        if (!chosen) continue;
+        c.me.mode = k;
+        saveProfile();
+        c.go(Client::Lobby, time);
     }
 
     // what whoever comes for the first time has to know

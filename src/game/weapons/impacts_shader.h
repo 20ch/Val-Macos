@@ -8,11 +8,12 @@ static const char* const kFxMark = R"(
 // light of the glow color; tone.w: 1 single channel texture, 2 mirrored; screen.z: kind; glow.w: 1 fades towards the edge
 cbuffer Q : register(b0) {
     row_major float4x4 vp, inv;
-    float4 p, n, a, screen, tone, glow;
+    float4 p, n, a, screen, tone, glow;  // of a spray, tone: pictures across and down, the one shown, and how much of it came out
 };
 
 Texture2D<float> prof : register(t0);
 Texture2D tMark : register(t1);
+Texture2D tMask : register(t2);
 SamplerState s0 : register(s0);
 
 float4 vs(uint i : SV_VertexID) : SV_Position {
@@ -63,6 +64,26 @@ float4 ps(float4 s : SV_Position) : SV_Target {
     if (screen.z > 1) return float4(0, 0, 0, t.r * tone.x * a.w);
     if (screen.z > 0) return float4(t.rgb * screen.w, t.a * a.w);
     return float4(lerp(.5, clamp(lerp(-tone.x, 1 + tone.x, t.rgb), tone.y, tone.z), a.w), 1);
+}
+
+// The drawing of a spray can, projected like a mark. It comes out from the middle, as the paint does.
+float4 spray(float4 s : SV_Position) : SV_Target {
+    int2 q = int2(s.xy);
+    float3 w = where(q), d = w - p.xyz;
+    if (abs(dot(d, n.xyz)) > n.w) discard;
+    float3 b = cross(n.xyz, a.xyz);
+    float2 uv = float2(dot(d, a.xyz), dot(d, b)) / p.w * .5 + .5;
+    if (any(uv < 0) || any(uv > 1)) discard;
+    float3 x1 = where(q + int2(1, 0)) - w, x0 = w - where(q - int2(1, 0)), y1 = where(q + int2(0, 1)) - w, y0 = w - where(q - int2(0, 1));
+    float3 dx = dot(x1, x1) < dot(x0, x0) ? x1 : x0, dy = dot(y1, y1) < dot(y0, y0) ? y1 : y0, f = cross(dx, dy);
+    if (abs(dot(f, n.xyz)) < .35 * length(f)) discard;
+    float2 each = 1 / tone.xy, gx = float2(dot(dx, a.xyz), dot(dx, b)) / p.w * .5 * each, gy = float2(dot(dy, a.xyz), dot(dy, b)) / p.w * .5 * each;
+    float across = fmod(tone.z, tone.x), down = floor(tone.z / tone.x);
+    // not up to the edge of each picture, or the one beside it would show
+    float2 at = (float2(across, down) + clamp(uv, .004, .996)) * each;
+    float3 color = pow(abs(tMark.SampleGrad(s0, at, gx, gy).rgb), 2.2);
+    float covers = tMask.SampleGrad(s0, at, gx, gy).b * smoothstep(0, .25, tone.w * 1.25 - length(uv - .5) * 1.42);
+    return float4(color * screen.w, covers * a.w);
 }
 )";
 

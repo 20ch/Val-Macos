@@ -11,13 +11,13 @@ HudColor hex(unsigned rgb, float alpha = 1);  // as it is written in the web
 
 class ClientArt {
 public:
-    static constexpr const char* kVersion = "TRC1";
+    static constexpr const char* kVersion = "TRC2";
     bool read(ID3D11Device* d, const std::filesystem::path& file, std::string& error);
     bool ready() const { return !images_.empty(); }
     const HudImage* find(const std::string& name) const;
     const std::string& text(const std::string& name) const;  // empty: there is none
     std::vector<std::string> names(const std::string& start) const;  // of the texts that start so and have nothing else after, in order
-    enum Sounds { Intro, StartPressed, StartHover, Cancelled, MatchFound, PartyOpens, SlotAppears, ResultOpens, Mvp, HomeVideo, kSounds };
+    enum Sounds { Intro, StartPressed, StartHover, Cancelled, MatchFound, PartyOpens, SlotAppears, ResultOpens, Mvp, HomeVideo, SprayCan, kSounds };
     std::vector<SoundEvent> sounds;
 
 private:

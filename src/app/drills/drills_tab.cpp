@@ -7,21 +7,27 @@
 
 // Only in a map of the game.
 bool App::takesDrills() const {
-    return level.hasMap && !level.isBackdrop && !level.isSkinsRange && !rhythm;
+    return !deathmatch && level.hasMap && !level.isBackdrop && !level.isSkinsRange && !rhythm;
 }
 
 std::filesystem::path App::drillsFolder() const { return dataFolder.parent_path() / L"drills"; }
 
 // The rules of the match change to those of what is open now: a drill, the editor or the map as it was.
 void App::changeMatch(const DrillPlan* plan) {
+    deathmatch = nullptr;
+    if (!plan) return enterMatch({}, "");
+    enterMatch(plan->defense ? DefenseDrill::place(*plan) : AttackDrill::place(*plan), plan->fullTitle());
+}
+
+void App::enterMatch(std::optional<DrillPlace> place, const std::string& title) {
     stopRoundSounds();
     if (!drillHome) drillHome = {level.start, level.startYaw};
-    if (plan) {
-        level.drill = plan->defense ? DefenseDrill::place(*plan) : AttackDrill::place(*plan);
+    if (place) {
+        level.drill = place;
         level.start = {};
-        level.start.pos = plan->start + Vec3{0, 0, 1};
-        level.startYaw = plan->yaw;
-        drillTitle = plan->fullTitle();
+        level.start.pos = place->start + Vec3{0, 0, 1};
+        level.startYaw = place->yaw;
+        drillTitle = title;
     } else {
         level.drill.reset();
         level.start = drillHome->first;
@@ -49,6 +55,35 @@ void App::playDrill(const std::filesystem::path& file) {
     changeMatch(&plan);
     chatDrill();
     ui.menuOpen = ui.shopOpen = false;
+}
+
+void App::playDeathmatch() {
+    if (!level.hasMap || level.isBackdrop) return;
+    drillFile.clear();
+    editor.reset();
+    const int others = int(settings.deathmatchBots);
+    auto match = std::make_unique<Deathmatch>(level.world(), ways.valid() ? ways.get() : nullptr, drillHome ? drillHome->first.pos : level.start.pos, others);
+    match->reset(test.on ? 7u : std::random_device{}());
+    DrillPlace place = Deathmatch::place(others);
+    place.start = level.start.pos;
+    if (const auto spot = match->playerSpot()) place.start = spot->pos, place.yaw = spot->yaw;
+    deathmatch = match.get();
+    drill = std::move(match);
+    enterMatch(place, "Deathmatch");
+    ui.menuOpen = ui.shopOpen = false;
+}
+
+// What whoever plays chooses there.
+void App::deathmatchRows() {
+    std::vector<std::string> ranks;
+    for (const RankSkill& r : kRanks) ranks.push_back(r.name);
+    int rank = int(settings.botsRank), others = int(settings.deathmatchBots);
+    kit.section("DEATHMATCH");
+    if (kit.dropdown("Difficulty of the Bots", rank, ranks)) settings.botsRank = float(rank);
+    if (kit.slider("Bots", others, 1, Deathmatch::kMostBots, "From the next match on.")) settings.deathmatchBots = float(others);
+    kit.onOff("Show Hitboxes", settings.botsHitboxes);
+    kit.note("Everybody against everybody, to " + std::to_string(Deathmatch::kKills) + " kills or for " + std::to_string(int(Deathmatch::kSeconds) / 60)
+        + " minutes. A kill gives your life back, and any weapon is free in the weapon menu.");
 }
 
 void App::editDrill(const std::filesystem::path& file) {

@@ -170,7 +170,7 @@ void App::chatRounds() {
         const std::string news = drill->news().text;
         if (std::exchange(chatFrom.news, news) != news && !news.empty()) {
             const auto score = drill->score();
-            chat.say(Channel::Match, std::string(drill->news().good ? "Round won" : "Round lost") + (score ? line(" %d-%d", score->first, score->second) : "") + ": " + chatNumbers(matchTime - chatFrom.at), time);
+            chat.say(Channel::Match, std::string(deathmatch ? (drill->news().good ? "Deathmatch won" : "Deathmatch lost") : drill->news().good ? "Round won" : "Round lost") + (score ? line(" %d-%d", score->first, score->second) : "") + ": " + chatNumbers(matchTime - chatFrom.at), time);
         }
     }
     if (rhythm)

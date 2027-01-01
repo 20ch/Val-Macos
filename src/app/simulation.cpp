@@ -272,6 +272,7 @@ void App::updateWeapons() {
         hearSteps(camera.eye);
         const bool stood = !bots.fallen;
         suffer(camera.eye);
+        seeWounds(camera.eye);
         if (stood && bots.fallen) placeCamera();  // in this same image the eyes are already out of the head
     }
     if (!fire) triggerReleased = true;

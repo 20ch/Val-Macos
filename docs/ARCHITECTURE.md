@@ -88,6 +88,12 @@ The game is a Windows program that runs under Wine, where the Game Porting Toolk
 - **Ways of a map:** `Ways` (`src/game/maps/ways.h`) is its whole floor, walked once behind the loading (`App::findWays`). The bots find
   their way with it, and `Ways::detour` says how much longer than straight a sound comes, which is how much the walls muffle it
   (`SurfaceSounds::muffle`, with the curves and the equalizer read from the game).
+- **Deathmatch:** `src/game/deathmatch`, a `Drill` that is not made in the editor (`App::playDeathmatch`). With `BotRules::everyone` each bot has somebody
+  in front (`Bot::foe`), which may be another bot, and its pellets stop at the first one in their way (`Bots::hitOthers`). `Deathmatch::Mind` is what one of
+  them knows by itself: who it saw, what it heard and how long ago. `think` decides, one bot per step at most: fights, hides to reload, hunts from a place
+  with the other in sight, holds an angle or goes around. `watchWay` keeps the aim where its path goes out of sight.
+- **Sprays:** `src/app/sprays.cpp` has the key and the wheel, and `Impacts::spray` projects the drawing on the wall, like a mark of a bullet. Each one is a
+  file in `data/sprays`, written with `Client.hud`.
 - **Defense drill:** in the file of the drill, `defense`: each place has a path. `DefenseDrill` sends the bots, `Walker` takes one
   along its path (jumps what is low, gives up on what is not), `watched` says what it aims at on the way,
   and `blockedAt` walks it for the editor, which marks where there is no way.
@@ -120,7 +126,8 @@ The game is a Windows program that runs under Wine, where the Game Porting Toolk
   (`weapon_display.cpp`); until then, there is its picture. `App::swingShowcase` is the magnet that brings it back to its pose.
 - **Main menu:** `src/app/menu/client`. `Client` keeps what goes from one place to the next: the profile (`data/profile.txt`), the match
   being looked for and how the last one ended. Its drawings and texts come from `Client.hud`, which `tools/extractor/Hud/Client.cs` writes. Without that
-  file, the plain menu of `main_menu.cpp` shows. `App::findMatch` says which drill is played.
+  file, the plain menu of `main_menu.cpp` shows. `App::findMatch` says which drill is played. A deathmatch ends in
+  `client_summary.cpp`, with the lines it keeps in `Profile::Match::rows`.
 - **Room of the menus:** `Renderer::room` (`psRoom`), drawn over the world and under the skin and the menu. Over a match, a little of it is
   seen through (`kMenuCover`), but not in the Collection. It has the backdrop of the lobby, the picture the game keeps for the line of the skin and, for the ones that have none, the platform.
 - **Loading:** `App::whileLoading` (`loading.cpp`) does the jobs in other threads while the window draws the picture and the bar, which goes

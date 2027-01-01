@@ -21,6 +21,7 @@
 #include "game/audio/narrator.h"
 #include "game/audio/surface_sounds.h"
 #include "game/bots/bot_renderer.h"
+#include "game/deathmatch/deathmatch.h"
 #include "game/drills/drill.h"
 #include "game/modes/scoreboard.h"
 #include "game/maps/level.h"
@@ -182,6 +183,12 @@ private:
     void throwKnives(const AbilityShot& shot);
     void hudAbilities();
 
+    // sprays.cpp
+    std::shared_ptr<const Impacts::Spray> sprayArtOf(const std::string& name);
+    void paintSpray(size_t which);  // which: place of the wheel
+    void sprayKeys();
+    void hudSprays();
+
     // map_parts.cpp: doors, glass and plates
     void resetParts();
     void placeParts();
@@ -210,6 +217,7 @@ private:
     std::pair<float, float> lifeAndArmor() const;
     void hudGame();  // the panels of the game
     std::string nameOf(const std::string& agentFile) const;
+    void seeWounds(const Vec3& eye);  // what the bots do to each other
     void hitEffect(const Hit& hit, const Vec3& at, const Vec3& dir, float falloff);  // blood or sparks, which follow the body
     GameHud::Fighter fighter(int agent) const;  // of a bot; -1: the player
     void hudInfo();
@@ -271,11 +279,14 @@ private:
     void clientHome();
     void clientLobby();
     void clientCards();
+    void clientModes();
     void clientSprays();
     void clientLoadout(float x, float wide);
     void clientFound();
     void clientVersus(float done, float alpha);
     void clientResult();
+    void clientSummary();
+    void clientNav();
     void clientAgents();
     void clientCareer();
     void clientStore();
@@ -322,6 +333,9 @@ private:
     bool takesDrills() const;
     std::filesystem::path drillsFolder() const;
     void changeMatch(const DrillPlan* plan);
+    void enterMatch(std::optional<DrillPlace> place, const std::string& title);
+    void playDeathmatch();
+    void deathmatchRows();
     void playDrill(const std::filesystem::path& file);
     void editDrill(const std::filesystem::path& file);
     void newDrill(bool defense);
@@ -375,6 +389,7 @@ private:
     Glass glass;
     std::unique_ptr<RhythmStage> rhythm;  // only in the rhythm room
     std::unique_ptr<Drill> drill;  // only in a drill of a map
+    Deathmatch* deathmatch = nullptr;  // the same, when that is what is played
     std::string drillTitle, drillNotice;
     double drillNoticeAt = 0, drillSharedAt = -9;
     DrillPlan importedDrill;
@@ -460,6 +475,10 @@ private:
 
     Impacts impacts;
     bool impactsRead = false;
+    std::map<std::string, std::shared_ptr<const Impacts::Spray>> sprayArt;  // null: it could not be read
+    struct { double since = -1; ImVec2 pull; } sprayWheel;  // since: the key is held; pull: of the mouse, from the middle
+    size_t sprayLast = 0;
+    double sprayedAt = -9;
     std::string bulletLog;  // what each bullet of a test went through
     std::string impactsError;
     const std::filesystem::path impactsFile;

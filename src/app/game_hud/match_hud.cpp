@@ -129,6 +129,33 @@ void GameHud::drawBoard(const Board& board) {
     art.centered(HudArt::Regular, 9, {left + kWidth / 2, foot + kFoot / 2}, board.place, kWhite, kNone, kTitleSpacing);
 }
 
+// The same panel, with everybody in it.
+void GameHud::drawStandings(const std::vector<Standing>& rows, const std::string& place) {
+    constexpr float kWidth = 776, kHead = 30, kCard = 34, kGap = 2, kFoot = 22;
+    const float tall = kHead + (kCard + kGap) * float(rows.size()) + kFoot, left = art.width() / 2 - kWidth / 2, top = 560 - tall / 2;
+    static constexpr std::pair<const char*, float> kColumns[]{{"KILLS", 470}, {"DEATHS", 570}, {"BEST STREAK", 690}};
+    art.blur({left, top}, {kWidth, tall}, 5);
+    art.rect({left, top}, {kWidth, kHead}, kBoard);
+    art.centered(HudArt::Medium, 9, {left + 92 + art.measure(HudArt::Medium, 9, "NAME", kTitleSpacing).x / 2, top + kHead / 2}, "NAME", kWhite, kNone, kTitleSpacing);
+    for (const auto& [name, x] : kColumns) art.centered(HudArt::Medium, 9, {left + x, top + kHead / 2}, name, kWhite, kNone, kTitleSpacing);
+    for (size_t k = 0; k < rows.size(); k++) {
+        const Standing& r = rows[k];
+        const float y = top + kHead + (kCard + kGap) * float(k), middle = y + kCard / 2, shown = r.alive ? 1 : .5f;
+        const HudColor text = (r.me ? kMe : kText).faded(shown);
+        art.rect({left, y}, {kWidth, kCard}, r.me ? kAllyRow.faded(.55f) : kRow);
+        if (k == 0) art.rect({left, y}, {3, kCard}, kMe);
+        art.centered(HudArt::Medium, 12, {left + 22, middle}, std::to_string(k + 1), text);
+        art.image(art.find("face:" + r.face), {left + 44, y}, {kCard, kCard}, kWhite.faded(shown));
+        art.centered(HudArt::Medium, 12, {left + 92 + art.measure(HudArt::Medium, 12, r.name).x / 2, middle}, r.name, text);
+        const int values[]{r.kills, r.deaths, r.best};
+        for (size_t c = 0; c < 3; c++) art.centered(HudArt::Medium, 12, {left + kColumns[c].second, middle}, std::to_string(values[c]), text);
+        if (!r.me) continue;
+        for (const float edge : {y, y + kCard - 1}) art.rect({left, edge}, {kWidth, 1}, kMe);
+    }
+    art.rect({left, top + tall - kFoot}, {kWidth, kFoot}, kBoard);
+    art.centered(HudArt::Regular, 9, {left + kWidth / 2, top + tall - kFoot / 2}, place, kWhite, kNone, kTitleSpacing);
+}
+
 // The version of the client, in the corner of the screen
 void GameHud::drawVersion(const std::string& version) {
     constexpr HudColor kVersion{.156f, .156f, .156f};

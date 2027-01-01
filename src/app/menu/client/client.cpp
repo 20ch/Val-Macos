@@ -23,6 +23,7 @@ void Profile::load(const std::filesystem::path& file) {
         else if (what == "closed") s >> closedParty;
         else if (what == "days") s >> day >> week;
         else if (what == "drill") std::getline(s, drill);
+        else if (what == "mode") s >> mode, mode = std::clamp(mode, 0, int(Client::kModes.size()) - 1);
         else if (what == "spray") {
             if (size_t k; s >> k && k < kSprays) s >> sprays[k];
         } else if (what == "counts") for (long& c : counts) s >> c;
@@ -30,6 +31,10 @@ void Profile::load(const std::filesystem::path& file) {
         else if (what == "match" && matches.size() < 50) {
             Match m;
             if (s >> m.when >> m.won >> m.lost >> m.kills >> m.deaths >> m.score >> m.headshots >> m.agent >> m.map >> std::ws && std::getline(s, m.mode)) matches.push_back(m);
+        } else if (what == "lasted" && !matches.empty()) s >> matches.back().seconds;
+        else if (what == "row" && !matches.empty() && matches.back().rows.size() < 20) {
+            Match::Row q;
+            if (s >> q.me >> q.score >> q.kills >> q.deaths >> q.assists >> q.agent >> std::ws && std::getline(s, q.name)) matches.back().rows.push_back(q);
         }
     }
     xp = std::max(xp, 0l);
@@ -41,7 +46,7 @@ void Profile::save(const std::filesystem::path& file) const {
     fresh += L".tmp";
     std::ofstream out(fresh, std::ios::trunc);
     out << "name " << name << "\ntag " << tag << "\ncard " << card << "\ntitle " << title << "\nxp " << xp << "\nlive " << liveHome << "\nclosed " << closedParty
-        << "\ndays " << day << ' ' << week << "\ndrill " << drill;
+        << "\ndays " << day << ' ' << week << "\nmode " << mode << "\ndrill " << drill;
     for (size_t k = 0; k < kSprays; k++) out << "\nspray " << k << ' ' << sprays[k];
     out << "\ncounts";
     for (long c : counts) out << ' ' << c;
@@ -50,6 +55,8 @@ void Profile::save(const std::filesystem::path& file) const {
     for (size_t k = 0; k < matches.size() && k < 50; k++) {
         const Match& m = matches[k];
         out << "\nmatch " << m.when << ' ' << m.won << ' ' << m.lost << ' ' << m.kills << ' ' << m.deaths << ' ' << m.score << ' ' << m.headshots << ' ' << m.agent << ' ' << m.map << ' ' << m.mode;
+        if (m.seconds) out << "\nlasted " << m.seconds;
+        for (const Match::Row& q : m.rows) out << "\nrow " << q.me << ' ' << q.score << ' ' << q.kills << ' ' << q.deaths << ' ' << q.assists << ' ' << (q.agent.empty() ? "-" : q.agent) << ' ' << q.name;
     }
     out << '\n';
     out.close();
@@ -92,10 +99,10 @@ void App::startClient() {
     std::string error;
     if (isCurrent(pack, ClientArt::kVersion)) c.art.read(renderer.dev(), pack, error);
     if (test.client == "vs") {
-        c.going = Client::Going{L"Ascent", {}, Client::kMode, "A - Main take"};
+        c.going = Client::Going{L"Ascent", {}, "DRILLS", "A - Main take"};
         c.intro = true;
     }
-    if (plays) c.going = Client::Going{L"Ascent", {}, Client::kMode, "", false, 1};
+    if (plays) c.going = Client::Going{L"Ascent", {}, "DRILLS", "", false, 1};
     c.file = (test.on ? test.folder : dataFolder) / L"profile.txt";
     c.me.load(c.file);
 }
@@ -116,7 +123,7 @@ void App::endMatch() {
     me.xp += scoreboard.kills * 20;
     abilitiesUsed = gunsBought = 0;
     damageDealt = 0;
-    if (score && score->first + score->second > 0) {
+    if (score && score->first + score->second > 0 && !(deathmatch && !deathmatch->ended())) {
         Profile::Match m;
         m.map = textOf(level.name);
         m.mode = upper(drillTitle);
@@ -125,10 +132,20 @@ void App::endMatch() {
         m.kills = scoreboard.kills;
         m.deaths = deaths;
         const int rounds = m.won + m.lost;
-        m.score = (scoreboard.kills * 205 + m.won * 40) / rounds;
+        m.score = m.isDeathmatch() ? scoreboard.kills * 100 : (scoreboard.kills * 205 + m.won * 40) / rounds;
         m.headshots = scoreboard.hits ? 100 * scoreboard.head / scoreboard.hits : 0;
         m.when = long(std::time(nullptr));
-        me.xp += rounds * 100;
+        if (deathmatch) {
+            m.seconds = int(deathmatch->lasted());
+            for (const Deathmatch::Standing& s : deathmatch->table()) {
+                const bool isMe = s.who < 0;
+                const AgentBody* a = isMe ? nullptr : botRenderer.agents.at(s.agent);
+                m.rows.push_back({isMe ? agentInUse : a ? a->file : "", isMe ? me.name : a ? nameOf(a->file) : "Bot", s.score, s.kills, s.deaths, s.assists, isMe});
+                if (isMe) m.score = s.score;
+            }
+            c.summaryTab = 1;
+        }
+        me.xp += m.xp();
         me.count(Profile::Games, 1);
         me.matches.insert(me.matches.begin(), m);
         if (me.matches.size() > 50) me.matches.pop_back();
@@ -139,6 +156,7 @@ void App::endMatch() {
 }
 
 void App::watchMatch() {
+    if (deathmatch && deathmatch->finished()) return go(L"Menu");
     if (!hasClient() || !program.client->going || !drill || !drill->over()) return;
     const auto score = drill->score();
     const int rounds = program.client->going->rounds;
@@ -149,9 +167,13 @@ void App::sayClient(int sound) {
     if (Client& c = *program.client; size_t(sound) < c.art.sounds.size()) program.menuSound.play(c.art.sounds[size_t(sound)]);
 }
 
-// The drill that was chosen, or any of them.
+// The drill that was chosen, or any of them; or the map, for a deathmatch.
 std::optional<Client::Going> App::findMatch() {
     Client& c = *program.client;
+    if (c.isDeathmatch()) {
+        if (mapNames.empty()) return std::nullopt;
+        return Client::Going{mapNames[c.rng() % mapNames.size()].first, kDeathmatch, c.mode().name, "", false, 0};
+    }
     std::vector<std::pair<std::wstring, const SavedDrill*>> all;
     for (const auto& [map, title] : mapNames)
         for (const SavedDrill& d : drillsOf(textOf(map))) {
@@ -164,7 +186,7 @@ std::optional<Client::Going> App::findMatch() {
         }
     if (all.empty()) return std::nullopt;
     const auto& [map, d] = all[c.rng() % all.size()];
-    Client::Going g{map, d->file, Client::kMode, d->title, d->defense};
+    Client::Going g{map, d->file, c.mode().name, d->title, d->defense};
     DrillPlan plan;
     if (loadPlan(plan, d->file)) g.against = std::max(plan.bots().second, 1);
     return g;
@@ -189,7 +211,7 @@ void App::pollSearch() {
             return;
         }
         c.found = time;
-        c.intro = true;
+        c.intro = !c.isDeathmatch();  // there are no teams
         sayClient(ClientArt::MatchFound);
         return;
     }
@@ -308,7 +330,7 @@ void App::clientSocial() {
         y += 55;
     };
     if (kit.zone("me", {x, y}, {kWide, 53})) c.picksCard = true;
-    person(c.me.name, c.me.card, c.searches() ? "In Queue (Drills)" : "In Lobby (Drills)");
+    person(c.me.name, c.me.card, std::string(c.searches() ? "In Queue (" : "In Lobby (") + (c.isDeathmatch() ? "Deathmatch)" : "Drills)"));
     const auto head = [&](const char* name, int many, bool open) {
         art.rect({x, y}, {kWide - 5, 39}, hex(0x2B2F38, .95f));
         b.label(HudArt::Medium, 10.5f, {x + 24, y + 20}, std::to_string(many), hex(0xFFFFFF));
@@ -332,9 +354,9 @@ void App::drawClient() {
     if (!test.client.empty()) testClient();
     pollSearch();
     if (program.next) return;
-    if (c.result) return clientResult();
+    if (c.result) return c.result->rows.empty() ? clientResult() : clientSummary();
     ImGui::PushID("client");
-    const bool over = c.picks();
+    const bool over = c.picks() || c.choosing;
     if (over) ImGui::BeginDisabled();
     switch (c.screen) {
     case Client::Home: clientHome(); break;
@@ -346,6 +368,7 @@ void App::drawClient() {
     }
     if (over) ImGui::EndDisabled();
     if (c.picksCard) clientCards();
+    if (c.choosing) clientModes();
     if (c.found >= 0) clientFound();
     ImGui::PopID();
 }
@@ -363,6 +386,7 @@ bool App::closePicker() {
 bool App::clientBack() {
     Client& c = *program.client;
     if (c.result) c.result.reset();
+    else if (c.choosing) c.choosing = false;
     else if (c.found < 0 && c.searches()) c.since = -1, sayClient(ClientArt::Cancelled);
     else if (c.screen == Client::Custom) c.go(Client::Lobby, time);
     else if (c.screen != Client::Home) c.go(Client::Home, time);
@@ -384,6 +408,8 @@ void App::testClient() {
     if (what == "lobby" || what == "search" || what == "found") c.screen = Client::Lobby;
     if (what == "agents") c.screen = Client::Agents;
     if (what == "career" || what == "store") c.screen = what == "store" ? Client::Store : Client::Career;
+    if (what == "modes") c.screen = Client::Lobby, c.choosing = true, c.openedAt = time - 9;
+    if (what == "deathmatch") c.screen = Client::Lobby, c.me.mode = 1;
     if (what == "custom") c.screen = Client::Custom;
     c.me.liveHome = what == "live";
     c.picksCard = what == "cards";
@@ -391,7 +417,15 @@ void App::testClient() {
     if (what == "sprays") c.picksSpray = 1;
     if (what == "search") c.since = time - 325, c.lasts = 9e9;
     if (what == "found") c.since = time, c.lasts = 0;
-    if (what == "victory" || what == "defeat") c.result = Profile::Match{"Ascent", Client::kMode, "Wushu", what == "victory" ? 13 : 11, what == "victory" ? 11 : 13, 18, 6, 364, 31, 0};
+    if (what == "victory" || what == "defeat") c.result = Profile::Match{"Ascent", "A - MAIN TAKE", "Wushu", what == "victory" ? 13 : 11, what == "victory" ? 11 : 13, 18, 6, 364, 31, 0};
+    if (what.starts_with("summary")) {
+        static const std::array<const char*, 14> kWho{"Pandemic", "Wraith", "Phoenix", "Wushu", "Killjoy", "Hunter", "Sarge", "Breach", "Vampire", "Thorne", "Clay", "Stealth", "Rift", "Gumshoe"};
+        Profile::Match m{"Ascent", "DEATHMATCH", "Pandemic", 40, 31, 40, 22, 11434, 34, 1761580000};
+        m.seconds = 489;
+        for (int k = 0; k < 14; k++) m.rows.push_back({kWho[size_t(k)], k ? nameOf(kWho[size_t(k)]) : c.me.name, 11434 - k * 760, 40 - k * 2 - (k > 0) * 7, 12 + k, k % 4, k == 0});
+        c.result = m;
+        c.summaryTab = what == "summary0" ? 0 : what == "summary2" ? 2 : 1;
+    }
     for (int k = 0; k < 6; k++)
         c.me.matches.push_back({"Ascent", k % 2 ? "B - MAIN TAKE" : "A - SITE EXECUTE", "Wushu", k % 3 ? 13 : 7, k % 3 ? 5 + k : 13, 14 + k * 2, 9 + k, 190 + k * 17, 22 + k * 3, long(std::time(nullptr)) - k * 40000});
 }

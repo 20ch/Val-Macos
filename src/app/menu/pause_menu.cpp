@@ -145,7 +145,7 @@ void App::matchSide() {
 void App::matchPage() {
     matchSide();
     if (!hasWeapons) return;
-    const char* own = rhythm ? "SONGS" : editor ? "DRILL" : takesDrills() ? "ATTACK" : level.isSkinsRange ? "BOTS" : nullptr;
+    const char* own = deathmatch ? "DEATHMATCH" : rhythm ? "SONGS" : editor ? "DRILL" : takesDrills() ? "ATTACK" : level.isSkinsRange ? "BOTS" : nullptr;
     std::vector<const char*> names;
     if (own) names.push_back(own);
     const bool hasOptions = takesDrills() && !editor;
@@ -159,6 +159,11 @@ void App::matchPage() {
         kit.beginList("options", MenuKit::kUnderSubtabs);
         kit.section("DRILLS");
         drillRows();
+        return kit.endList();
+    }
+    if (deathmatch) {
+        kit.beginList("deathmatch", MenuKit::kUnderSubtabs);
+        deathmatchRows();
         return kit.endList();
     }
     if (rhythm) {

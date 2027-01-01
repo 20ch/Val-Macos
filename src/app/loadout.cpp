@@ -261,7 +261,7 @@ void App::pollAgents() {
     if (!mode->hasBots(settings)) return;
     std::vector<int> used;
     for (const Bot& b : bots.list)
-        if (b.exists) used.push_back(b.agent);
+        if (b.exists || bots.rules.everyone) used.push_back(b.agent);
     pool.step(used, bots.rules.living, test.on && elapsed() < 1);  // a test starts with every agent ready
     pool.wear(agentInUse);
     bots.agents = pool.bodies();

@@ -34,6 +34,8 @@ struct BotRules {
     bool knowsPlayer = false;  // attack drills and tests: always knows where the player is, without having to notice
     bool lifelike = false;  // drills: gets ready while it still moves, and shoots sooner and closer when its aim was already there
     float corpse = 2.5f;  // seconds a dead one stays on the ground
+    bool everyone = false;  // deathmatch: each one fights all the others, by Bot::foe, and the player is just one more
+    bool playerOut = false;  // the same: the player is dead
     std::vector<BotGun> guns{BotGun::Vandal};  // each one that appears rolls one of these; a pilot may give another
 };
 
@@ -59,6 +61,9 @@ struct Bot {
     float tSees = 0, error = 0, wait = 0, tFlash = 9;
     int nShot = 0;
     float pulls = 0;  // bot aim
+    int foe = -1;  // in a deathmatch, who it has in front: its place in Bots::list, or -1 for the player. "Player" here and there is then that one
+    float talent = 1;  // times its reaction and the error of its first aim
+    bool reloads = false, reloading = false;  // reloads: wants to, with time for it; reloading: until it can shoot again
     BotsMode mode = StandStill;
     bool crouched = false, going = true;
     Vec3 pointA, pointB;
@@ -97,6 +102,17 @@ struct BotShot {
     BotGun gun = BotGun::Vandal;
     Vec3 dir;
     bool wall = false, blind = false;  // hit through a wall; shot at who it does not see
+    int at = -1;  // who it was shot at, as in Bot::foe. The damage is always the one of the player
+};
+
+// What a bot did to another one, in a deathmatch.
+struct BotWound {
+    Vec3 at, dir;
+    int by = 0, who = 0, byAgent = -1, agent = -1;  // places in Bots::list; as in Bot
+    int region = Body;
+    bool killed = false, wall = false;
+    float dist = 0;
+    BotGun gun = BotGun::Vandal;
 };
 
 struct BotStep {
@@ -116,6 +132,9 @@ public:
     virtual bool arrived(size_t which, const Bot& b) = 0;  // true: it vanishes, to appear somewhere else
     virtual void died(size_t which) = 0;
     virtual void heard(const Vec3&) {}  // a shot of the player, from there
+    virtual void fired(size_t, BotGun, const Vec3&) {}  // a shot of a bot, from there
+    virtual void struck(size_t, int, float, bool) {}  // which one was hit, by whom (-1: the player), how much life it took, and whether it died; before died()
+    virtual int agentOf(size_t) const { return -1; }  // who keeps the same agent the whole match; -1: any
 };
 
 class Bots {
@@ -128,6 +147,7 @@ public:
         rng_.seed(seed);
         list.clear();
         shots.clear();
+        wounds.clear();
         steps.clear();
         time_ = 0;
     }
@@ -146,6 +166,7 @@ public:
     std::vector<Matrix> bones(const Bot& b, float k = 1) const;  // in the world; k interpolates between the last two steps
     std::vector<Vec3> blast(const Vec3& center, float radius);  // kills whoever is within it, and says where each one was
     std::vector<BotShot> shots;  // shots fired by the bots since the last read; the reader empties it
+    std::vector<BotWound> wounds;  // the same, of what they do to each other
     std::vector<BotStep> steps;  // the same for the feet that made noise
     float pace = .3f, landing = 105;  // as in Footsteps
     float fixedYaw = 0;  // where the bots of fixedSpots face
@@ -164,7 +185,7 @@ public:
     BotSkeleton skeleton;
     size_t points() const { return points_.size(); }
 private:
-    void hurt(Bot& target, Hit& a, const Vec3& dir);
+    void hurt(Bot& target, Hit& a, const Vec3& dir, int by = -1);
     void walk(Bot& b, const World& m, const Vec3& eye, bool looks, float dt, Command& c);
     bool hideout(Bot& b, const World& m, const Vec3& eye, const Vec3& p);
     void watch(Bot& b, const Vec3& eye, float dt);
@@ -180,6 +201,8 @@ private:
     float reloadTime(BotGun g) const;  // seconds until it shoots again
     float reloadClipTime(const Bot& b) const;  // where the clip of the reload is
     void fire(Bot& b, const World& m, const Player& player, const Vec3& from, const Vec3& dir, float away);
+    void hitOthers(Bot& b, const World& m, BotShot& t, const std::vector<Vec3>& ways);
+    Player asPlayer(const Bot& b) const;  // one bot as the others see it
     bool spawn(Bot& b, const World& m, const Player& player);
     BotPose pose_;
     size_t head_ = 0, waist_ = 0;  // bones
@@ -188,6 +211,7 @@ private:
     std::array<Loading, kBotGuns> loading_;
     std::vector<Vec3> points_;
     std::mt19937 rng_{1};
+    Player player_;  // the one who plays, in this step
     float time_ = 0, standingHead_ = 155, crouchedHead_ = 115;
     unsigned step_ = 0;
 };

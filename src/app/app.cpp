@@ -77,12 +77,15 @@ int App::run(HINSTANCE instance) {
     if (!level.isMenu) startBots();
     if (test.on) testSettings();
     restartBots();
-    if (test.on && !test.drill.empty()) {
+    if (test.drill == kDeathmatch || options.drill == kDeathmatch) {
+        placeCamera();
+        playDeathmatch();
+    } else if (test.on && !test.drill.empty()) {
         const auto file = drillsFolder() / (test.drill + ".drill");
         placeCamera();
         test.editor ? editDrill(file) : playDrill(file);
     }
-    if (!options.drill.empty() && level.hasMap) {
+    if (!options.drill.empty() && options.drill != kDeathmatch && level.hasMap) {
         placeCamera();
         playDrill(options.drill);
     }
@@ -307,6 +310,7 @@ bool App::frame() {
     // The menus change what is open during the frame; the decisions of this frame use what was open at its start.
     const bool isPlaying = playing();
     readKeys();
+    sprayKeys();
     drillKeys();
     if (rhythm) {
         rhythm->update(dt, isPlaying && !ui.shopOpen, test.on ? test.volume : settings.musicVolume, settings);

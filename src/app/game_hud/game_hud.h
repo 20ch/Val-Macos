@@ -62,6 +62,13 @@ public:
         std::vector<Column> columns;
     };
 
+    // One line of the scoreboard of a deathmatch.
+    struct Standing {
+        std::string face, name;
+        int kills = 0, deaths = 0, best = 0;
+        bool me = false, alive = true;
+    };
+
     // The end of a round.
     struct Outcome {
         std::string title, detail;
@@ -99,6 +106,7 @@ public:
     void drawUse(int key, const std::string& what, bool ready, const std::function<ImVec2(ImVec2)>& place);
     void drawTop(const Top& top);
     void drawBoard(const Board& board);
+    void drawStandings(const std::vector<Standing>& rows, const std::string& place);  // the first one wins
     void drawChat(const ChatLog& chat, bool open, bool popups, const std::string& hint);  // popups: what comes while closed; hint: in the bar
     void scrollChat(float notches);  // up, to what is older
     void drawVersion(const std::string& version);  // in the corner; it can be empty

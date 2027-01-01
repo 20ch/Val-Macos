@@ -39,7 +39,8 @@ void App::drawHud() {
         hudTop();
         gameHud.drawVersion(options.version);
         hudChat();
-        if (valid[ActScoreboard]) hudBoard();
+        if (valid[ActScoreboard] || (deathmatch && deathmatch->ended())) hudBoard();
+        hudSprays();
     }
     if (botsActive() && settings.botsHitboxes > 0) hudHitboxes();
     if (settings.showHud > 0 && settings.showInfo > 0) hudInfo();
@@ -179,7 +180,11 @@ void App::hudTop() {
         top.mine.score = drill ? drill->number() : scoreboard.kills;
         if (drill && drill->wait() > 0) top.clock = std::ceil(drill->wait());
         top.theirs.score = deaths;
-        if (botsActive())
+        if (deathmatch) {
+            // the best of the others
+            for (const Deathmatch::Standing& s : deathmatch->table())
+                if (const AgentBody* a = s.who >= 0 ? botRenderer.agents.at(s.agent) : nullptr; a && top.theirs.alive.empty()) top.theirs.alive.push_back(a->file);
+        } else if (botsActive())
             for (const Bot& b : bots.list)
                 if (const AgentBody* a = b.alive ? botRenderer.agents.at(b.agent) : nullptr) top.theirs.alive.push_back(a->file);
     }
@@ -189,7 +194,8 @@ void App::hudTop() {
     }
     if (const Spike* s = spikeHere()) top.spike = s->state() == Spike::Planted && drill->wait() <= 0;
     // the free game of a map starts where the defenders do
-    if (drill ? !drill->attacks() : level.hasMap && !level.isBackdrop) top.role = GameHud::Role::Defender;
+    if (deathmatch) top.role = GameHud::Role::None;
+    else if (drill ? !drill->attacks() : level.hasMap && !level.isBackdrop) top.role = GameHud::Role::Defender;
     else if (drill) top.role = GameHud::Role::Attacker;
     gameHud.drawTop(top);
     if (!drill) return;
@@ -209,6 +215,14 @@ void App::hudBoard() {
         if (!r.title.empty()) board.place = r.title;
         board.columns = {{"SCORE", 0, {text(r.score)}}, {"ACCURACY", 0, {accuracy}}, {"COMBO", 0, {text(r.combo)}},
             {"BEST", 0, {text(r.bestCombo)}}, {"PERFECT", 0, {text(r.perfects)}}, {"OK", 0, {text(r.oks)}}, {"MISS", 0, {text(r.misses)}}};
+    } else if (deathmatch) {
+        std::vector<GameHud::Standing> rows;
+        for (const Deathmatch::Standing& t : deathmatch->table()) {
+            const AgentBody* a = t.who >= 0 ? botRenderer.agents.at(t.agent) : nullptr;
+            const bool me = t.who < 0;
+            rows.push_back({me ? agentInUse : a ? a->file : "", me ? (program.client ? program.client->me.name : "Me") : a ? nameOf(a->file) : "Bot", t.kills, t.deaths, t.best, me, t.alive});
+        }
+        return gameHud.drawStandings(rows, std::string("DEATHMATCH  -  FIRST TO ") + text(Deathmatch::kKills));
     } else if (drill) {
         board.place = drillTitle;
         board.columns = {{"KILLS", 0, {text(s.kills)}}, {"DEATHS", 0, {text(deaths)}}, {"ACCURACY", 0, {percent(s.hits, s.shots)}},

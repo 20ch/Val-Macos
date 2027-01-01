@@ -29,6 +29,7 @@ add_library(val_rules STATIC
   src/game/abilities/jett.cpp
   src/game/bots/bot_pose.cpp
   src/game/bots/bots.cpp
+  src/game/deathmatch/deathmatch.cpp
   src/game/drills/attack_drill.cpp
   src/game/drills/awareness.cpp
   src/game/drills/defense_drill.cpp
@@ -145,6 +146,7 @@ add_executable(Val-Macos WIN32
   src/app/menu/client/client_loadout.cpp
   src/app/menu/client/client_match.cpp
   src/app/menu/client/client_pages.cpp
+  src/app/menu/client/client_summary.cpp
   src/app/menu/collection.cpp
   src/app/menu/crosshair_tab.cpp
   src/app/menu/main_menu.cpp
@@ -154,6 +156,7 @@ add_executable(Val-Macos WIN32
   src/app/menu/showcase.cpp
   src/app/menu/skin_pictures.cpp
   src/app/map_parts.cpp
+  src/app/sprays.cpp
   src/app/spike_play.cpp
   src/app/main.cpp
   src/app/narration.cpp
@@ -185,7 +188,7 @@ target_compile_definitions(bridge PRIVATE UNICODE _UNICODE NOMINMAX WIN32_LEAN_A
 
 enable_testing()
 set(STATS_FILE "${CMAKE_SOURCE_DIR}/tests/weapon_stats.txt")
-foreach(name lz4 abilities chat movement recoil bots crosshair rhythm light attack_drill defense_drill drill_code spike narration walls ways scene)
+foreach(name lz4 abilities chat movement recoil bots crosshair rhythm light attack_drill deathmatch defense_drill drill_code spike narration walls ways scene)
   add_executable(${name}_tests tests/${name}_tests.cpp)
   target_link_libraries(${name}_tests PRIVATE val_rules)
   target_compile_definitions(${name}_tests PRIVATE STATS_FILE="${STATS_FILE}")

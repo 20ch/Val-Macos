@@ -140,3 +140,8 @@ float SpikeRun::faces(const Vec3& pos) const {
     const Vec3& to = way_.path[walker_.next];
     return flat(to, pos) < 60 ? way_.yaw : std::atan2(to.y - pos.y, to.x - pos.x);
 }
+
+std::vector<Vec3> SpikeRun::left() const {
+    if (walker_.there || walker_.next >= way_.path.size()) return {};
+    return {way_.path.begin() + std::ptrdiff_t(walker_.next), way_.path.end()};
+}

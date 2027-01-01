@@ -25,6 +25,7 @@ No Windows, no Vanguard, and VALORANT does not have to be installed.
 - **Ascent**, with its doors, its glass and its light, to walk or to train in
 - **Every weapon and skin**, with its animations, sounds, effects and kill banners
 - **23 attack drills** on Ascent, ready to play, and an editor to make your own: attack or defense, with or without the spike, and a code to share them
+- **Deathmatch** on the whole map, to 40 kills or for 9 minutes: up to 13 bots that fight each other as much as you, with their own sight, hearing and memory
 - **Bots** that peek, sidestep, listen and trade
 - **Jett**, with her four abilities
 - **A main menu** with a home, a lobby, missions, a career, a result screen, and your player card and sprays in the Collection. It stays on your Mac
@@ -72,7 +73,8 @@ They can be changed in the Controls page.
 
 - **Skins:** Collection, in the main menu or with `Esc`. A new skin takes a few seconds the first time. All of them at once take about
   20 GB: what the variants of a skin have in common is kept only once, compressed.
-- **Ready drills:** `PLAY`, `CHANGE DRILL`, by site, and then `START`. In a match, `Esc`. Rhythm and the skins range are in the same page. *Main take*, *Site execute*, *Through Tree*, *Post plant*, *Operators*, *Pistol round*... The bots hold real
+- **Sprays:** `T` paints the last one, and holding it opens the wheel. They are chosen in the Collection.
+- **Ready drills:** `PLAY`, `CHANGE DRILL`, by site, and then `START`. `CHANGE MODE` has the deathmatch. In a match, `Esc`. Rhythm and the skins range are in the same page. *Main take*, *Site execute*, *Through Tree*, *Post plant*, *Operators*, *Pistol round*... The bots hold real
   angles, and each round draws some of them: they peek, walk out, jump or crouch, hear your steps, fall back and, after the plant, come to defuse.
 - **Your own drill:** choose *Walk the map*, press `Esc` and open the editor in the Match page. Place the bots, say where they look and where they
   come out, and mark where you start.

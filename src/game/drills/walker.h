@@ -40,6 +40,7 @@ public:
     bool stuck() const { return walker_.stuck; }
     Command move(const Bot& b, float dt) { return walker_.move(way_, b, dt); }
     float faces(const Vec3& pos) const;  // ahead
+    std::vector<Vec3> left() const;  // the corners it still has to get to
 private:
     Walker walker_;
     DrillSpot way_;

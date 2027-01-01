@@ -2,12 +2,13 @@ using System.Text;
 using System.Text.RegularExpressions;
 using CUE4Parse.FileProvider;
 using CUE4Parse.UE4.Assets.Exports;
+using CUE4Parse.UE4.Assets.Exports.Material;
 using CUE4Parse.UE4.Assets.Exports.Texture;
 using CUE4Parse.UE4.Objects.Core.i18N;
 
 // What the main menu shows as the one of the game does: its backgrounds, the frames of the lobby, the player cards, the sprays, the agents
 // with their words, the bundles and its sounds. The places and sizes are in src/app/menu/client*.cpp.
-// "TRC1"; the images, as in Game.hud; then how many texts, each with its name; then the sounds.
+// "TRC2"; the images, as in Game.hud; then how many texts, each with its name; then the sounds.
 static class Client {
     const string Ui = "/Game/UI/", Lobby = Ui + "OutOfGame/Lobby/", Menu = Ui + "OutOfGame/MainMenu/", Screens = Ui + "Screens/OutOfGame/MainMenu/", Icons = Ui + "Shared/Icons/",
         Cards = "/Game/Personalization/PlayerCards/";
@@ -19,7 +20,12 @@ static class Client {
         ("frame_side", Lobby + "Lobby_PlayercardFrame_Side"), ("frame_accent", Lobby + "Lobby_PlayercardFrame_BtmAccent"),
         ("frame_diamond", Lobby + "Lobby_PlayercardFrame_BtmDiamondBG1"), ("frame_diamond_other", Lobby + "Lobby_PlayercardFrame_BtmDiamondBGOther"),
         ("frame_pattern", Lobby + "Lobby_AddPlayerBG_Pattern"), ("frame_shadow", Lobby + "Lobby_Dropshadow"),
+        ("tile:drills", Ui + "Textures/GameModes/TX_UI_GameMode_Cover_CustomGame"), ("tile:deathmatch", Ui + "Textures/GameModes/TX_UI_GameMode_Cover_Deathmatch"),
+        ("tile_selected", Ui + "Textures/GameModes/TX_UI_TileSelectedCover"), ("mode:deathmatch", Icons + "Modes/TX_FFAModeIcon"),
         ("mode:drills", Icons + "Modes/UI_Icon_Modes_Competitive"), ("mode:spikerush", Icons + "Modes/UI_Icon_Modes_SpikeRush"),
+        ("nav:home", Screens + "Home/Textures/tx_icon_home"), ("nav:battlepass", Screens + "Home/Textures/tx_icon_battlepass"), ("nav:agents", Screens + "Home/Textures/tx_icon_agents"),
+        ("nav:career", Screens + "Home/Textures/tx_icon_career"), ("nav:collection", Screens + "Home/Textures/tx_icon_collection"), ("nav:store", Screens + "Home/Textures/tx_icon_store"),
+        ("nav:premier", Ui + "Textures/Icons/GameModes/TX_UI_Icon_GameMode_Premier"), ("icon:party", Ui + "OutOfGame/MainMenu/Social/Assets/TX_UI_Social_Icon_Party"),
         ("icon:daily", Screens + "Progression/UniversalProgressionWidget/assets/UI_Icon_Missions_DailiesV2"),
         ("icon:clock", Screens + "Progression/UniversalProgressionWidget/assets/UI_Icon_Missions_Dailies"),
         ("icon:weekly", Screens + "Progression/UniversalProgressionWidget/assets/UI_Icon_Missions_Weeklies"),
@@ -59,7 +65,7 @@ static class Client {
         }
         ReadAgents(game, images, texts);
         ReadCards(game, images, texts);
-        ReadSprays(game, images, texts);
+        var sprays = ReadSprays(game, images, texts);
         ReadBundles(game, images, texts);
 
         using var body = new MemoryStream();
@@ -73,7 +79,7 @@ static class Client {
                     Log.Step("Notice", $"{name} not read: {e.Message} ({file})");
                 }
         using (var s = new BinaryWriter(File.Create(output + ".partial"))) {
-            s.Write("TRC1"u8);
+            s.Write("TRC2"u8);
             s.Write(good);
             s.Write(body.ToArray());
             s.Write(texts.Count);
@@ -83,8 +89,9 @@ static class Client {
             }
             // in the order of ClientArt::Sounds
             Weapon.SaveSounds(game, s, ["UI_HAL_Intro", "Play_UI_FindMatch_Click", "Play_UI_MainLobby_StartGameHover", "Play_UI_MainLobby_CreateLobbyCancelClick", MatchFound,
-                "Play_UI_PlayScreen_OpenParty", "UI_Empty_Slot_Appear", "Play_UI_EoG_ScreenStart", "Play_UI_Val_MVP_Sweetener", "UI_HomeScreenVideo_SFX"], layeredFrom: 0);
+                "Play_UI_PlayScreen_OpenParty", "UI_Empty_Slot_Appear", "Play_UI_EoG_ScreenStart", "Play_UI_Val_MVP_Sweetener", "UI_HomeScreenVideo_SFX", "Play_Items_SprayCan_Spray"], layeredFrom: 0);
         }
+        SaveSprays(game, sprays, Path.Combine(Path.GetDirectoryName(Path.GetFullPath(output))!, "sprays"));
         File.Move(output + ".partial", output, true);
         Log.Step("Menus of the game ready", $"{good} drawings, {texts.Count} texts");
         return good > 200 ? 0 : 1;
@@ -145,7 +152,40 @@ static class Client {
         }
     }
 
-    static void ReadSprays(DefaultFileProvider game, List<(string, string)> images, SortedDictionary<string, string> texts) {
+    // What a spray leaves on a wall, one file for each: "TRS1"; the images "color" and "mask" (the blue of this one says what is painted), as in
+    // Game.hud; how many pictures across and down, when it moves; and how many times per second it shows all of them.
+    static void SaveSprays(DefaultFileProvider game, List<(string Name, string Folder)> sprays, string folder) {
+        Directory.CreateDirectory(folder);
+        var good = 0;
+        var paints = game.Files.Keys.Where(k => k.Contains("/Personalization/Sprays/") && k.EndsWith("_MI.uasset")).Select(Named).Order(StringComparer.Ordinal).ToList();
+        foreach (var (name, home) in sprays)
+            try {
+                // the material of the spray and the ones it comes from
+                var chain = new List<UMaterialInstanceConstant>();
+                for (UObject? u = game.LoadPackageObject<UMaterialInstanceConstant>(paints.First(k => k.StartsWith(home + "/"))); u is UMaterialInstanceConstant mi && chain.Count < 8; u = mi.Parent?.Load()) chain.Add(mi);
+                string Texture(string which) => chain.SelectMany(m => m.TextureParameterValues).First(t => t.Name == which).ParameterValue.ResolvedObject!.Package.Name;
+                float Number(string which, float otherwise) => chain.SelectMany(m => m.ScalarParameterValues).FirstOrDefault(s => s.Name == which)?.ParameterValue ?? otherwise;
+                var moves = chain[^1].Parent?.Name.Contains("FlipBook") == true;
+                using var body = new MemoryStream();
+                using (var w = new BinaryWriter(body, Encoding.UTF8, true)) {
+                    w.Write("TRS1"u8);
+                    w.Write(2);
+                    Hud.Save(game, w, "color", Texture("DF"));
+                    Hud.Save(game, w, "mask", Texture("AEM"));
+                    w.Write(moves ? (int)Number("Columns", 1) : 1);
+                    w.Write(moves ? (int)Number("Rows", 1) : 1);
+                    w.Write(moves ? Number("Speed", 1) : 0f);
+                }
+                File.WriteAllBytes(Path.Combine(folder, name + ".spray"), body.ToArray());
+                good++;
+            } catch (Exception e) {
+                Log.Step("Notice", $"spray {name} not read: {e.Message}");
+            }
+        Log.Step("Sprays ready", $"{good} of {sprays.Count}");
+    }
+
+    static List<(string Name, string Folder)> ReadSprays(DefaultFileProvider game, List<(string, string)> images, SortedDictionary<string, string> texts) {
+        var all = new List<(string, string)>();
         const string folder = "/Game/Personalization/Sprays/";
         foreach (var key in game.Files.Keys.Where(k => k.Contains("/Personalization/Sprays/") && k.EndsWith("_DisplayIcon.uasset")).Order(StringComparer.Ordinal)) {
             var icon = Named(key);
@@ -158,7 +198,9 @@ static class Client {
             if (title.EndsWith(" Spray")) title = title[..^6];
             images.Add(($"spray:{name}", icon));
             texts[$"spray:{name}"] = title.Length > 0 ? title : name;
+            all.Add((name, home));
         }
+        return all;
     }
 
     static void ReadBundles(DefaultFileProvider game, List<(string, string)> images, SortedDictionary<string, string> texts) {

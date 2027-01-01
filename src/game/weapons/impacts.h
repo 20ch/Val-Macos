@@ -19,6 +19,7 @@ public:
         measuring_.clear();
         fx_.clear();
         sparks_.clear();
+        sprays_.clear();
     }
 
     // What walls do to the bullets of a weapon.
@@ -36,6 +37,14 @@ public:
     Particles::Carrier carrier;  // where each rider is now
     void draw(Renderer& v, const Camera& cam, const Light& light, const Vec3& air, float sunVisible, const Vec3& sun,
         ID3D11ShaderResourceView* reflection, float dt);
+    // The drawing of a spray can. up: which way it stands on the wall; only the last ones stay.
+    struct Spray {
+        P<ID3D11ShaderResourceView> color, mask;
+        int columns = 1, rows = 1;  // pictures of one that moves
+        float speed = 0;  // times per second it shows all of them
+    };
+    void spray(const Vec3& p, const Vec3& n, const Vec3& up, std::shared_ptr<const Spray> what);
+    size_t sprays() const { return sprays_.size(); }
     std::string list() const;  // particles and marks alive, for the tests
     size_t count() const { return marks_.size(); }
     void clearInside(const Box& box);  // the marks on something that moves or breaks
@@ -124,14 +133,21 @@ private:
         const Line* l;
     };
 
+    struct Sprayed {
+        Vec3 p, n, a;
+        float t = 0;
+        std::shared_ptr<const Spray> what;
+    };
+
     std::shared_ptr<Data> data_;
+    std::vector<Sprayed> sprays_;
     std::vector<Mark> marks_;
     std::vector<Dart> darts_;
     Particles fx_, sparks_;  // sparks_: what replaces the blood, drawn in the colors of the screen, as the game shows it
     Painter pi_;
     std::mt19937 rng_{std::random_device{}()};
     P<ID3D11VertexShader> vs_, vsDart_;
-    P<ID3D11PixelShader> ps_, psDart_;
+    P<ID3D11PixelShader> ps_, psDart_, psSpray_;
     P<ID3D11Buffer> cb_, cbDart_;
     P<ID3D11BlendState> fold_, covers_, adds_;
     P<ID3D11DepthStencilState> ds_, dsDart_;

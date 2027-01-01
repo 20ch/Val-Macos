@@ -11,37 +11,44 @@ namespace {
 
     constexpr ImVec2 kTo[Profile::kSprays]{{0, -1}, {1, 0}, {0, 1}, {-1, 0}};
 
-    // r: of the outer circle; lit: the place under the mouse, or the one being chosen
-    void drawWheel(const Brush& b, const Profile& me, ImVec2 at, float r, int lit, float strong) {
-        const float hole = r * .31f;
-        b.disc(at, r, hex(0x0B1A28, .5f));
-        if (lit >= 0) {
-            // a quarter of the ring
-            std::vector<ImVec2> out;
-            const float middle = std::atan2(kTo[lit].y, kTo[lit].x);
-            for (int k = 0; k <= 16; k++) {
-                const float a = middle + (float(k) / 16 - .5f) * 1.5708f;
-                out.push_back({at.x + r * std::cos(a), at.y + r * std::sin(a)});
-            }
-            for (int k = 16; k >= 0; k--) {
-                const float a = middle + (float(k) / 16 - .5f) * 1.5708f;
-                out.push_back({at.x + hole * std::cos(a), at.y + hole * std::sin(a)});
-            }
-            b.fill(out, hex(0xECE8E1, .2f * strong));
-        }
-        b.ring(at, r, hex(0xC9D8E2, .5f), 1.6f);
-        b.ring(at, hole, hex(0xC9D8E2, .4f), 1.3f);
-        b.ring(at, hole * .32f, hex(0xC9D8E2, .25f), 1);
-        for (const float x : {-.7071f, .7071f})
-            for (const float y : {-.7071f, .7071f}) b.line({{at.x + x * hole, at.y + y * hole}, {at.x + x * r, at.y + y * r}}, hex(0xC9D8E2, .3f), 1.2f);
-        for (size_t k = 0; k < Profile::kSprays; k++) {
-            const float size = r * .48f * (int(k) == lit ? 1 + .1f * strong : 1);
-            b.kit.fit(b.client.find("spray:" + me.sprays[k]), {at.x + kTo[k].x * r * .66f - size / 2, at.y + kTo[k].y * r * .66f - size / 2}, {size, size});
-        }
-    }
-
     // Where the mouse is taken for a place of the wheel.
     ImVec2 placeOf(size_t k, ImVec2 at, float r) { return {at.x + kTo[k].x * r * .66f - r * .34f, at.y + kTo[k].y * r * .66f - r * .34f}; }
+}
+
+void drawExpressions(const Brush& b, const Profile& me, ImVec2 at, float r, int lit, float strong) {
+    const float hole = r * .31f;
+    b.disc(at, r, hex(0x0B1A28, .5f));
+    if (lit >= 0) {
+        // a quarter of the ring
+        std::vector<ImVec2> out;
+        const float middle = std::atan2(kTo[lit].y, kTo[lit].x);
+        for (int k = 0; k <= 16; k++) {
+            const float a = middle + (float(k) / 16 - .5f) * 1.5708f;
+            out.push_back({at.x + r * std::cos(a), at.y + r * std::sin(a)});
+        }
+        for (int k = 16; k >= 0; k--) {
+            const float a = middle + (float(k) / 16 - .5f) * 1.5708f;
+            out.push_back({at.x + hole * std::cos(a), at.y + hole * std::sin(a)});
+        }
+        b.fill(out, hex(0xECE8E1, .2f * strong));
+    }
+    b.ring(at, r, hex(0xC9D8E2, .5f), 1.6f);
+    b.ring(at, hole, hex(0xC9D8E2, .4f), 1.3f);
+    b.ring(at, hole * .32f, hex(0xC9D8E2, .25f), 1);
+    for (const float x : {-.7071f, .7071f})
+        for (const float y : {-.7071f, .7071f}) b.line({{at.x + x * hole, at.y + y * hole}, {at.x + x * r, at.y + y * r}}, hex(0xC9D8E2, .3f), 1.2f);
+    for (size_t k = 0; k < Profile::kSprays; k++) {
+        const float size = r * .48f * (int(k) == lit ? 1 + .1f * strong : 1);
+        b.kit.fit(b.client.find("spray:" + me.sprays[k]), {at.x + kTo[k].x * r * .66f - size / 2, at.y + kTo[k].y * r * .66f - size / 2}, {size, size});
+    }
+}
+
+int expressionAt(ImVec2 from, float r) {
+    if (std::hypot(from.x, from.y) < r * .31f) return -1;
+    int best = 0;
+    for (int k = 1; k < int(Profile::kSprays); k++)
+        if (from.x * kTo[k].x + from.y * kTo[k].y > from.x * kTo[best].x + from.y * kTo[best].y) best = k;
+    return best;
 }
 
 // The column at the right of the weapons.
@@ -82,7 +89,7 @@ void App::clientLoadout(float x, float wide) {
         if (const float h = kit.warm(); h > strong) strong = h, lit = int(n);
         ImGui::PopID();
     }
-    drawWheel(b, c.me, wheel, r, lit, strong);
+    drawExpressions(b, c.me, wheel, r, lit, strong);
 }
 
 // Every spray, for the place of the wheel that is lit.
@@ -106,7 +113,7 @@ void App::clientSprays() {
         ImGui::PopID();
     }
     std::string& mine = c.me.sprays[size_t(c.picksSpray)];
-    drawWheel(b, c.me, wheel, r, c.picksSpray, 1);
+    drawExpressions(b, c.me, wheel, r, c.picksSpray, 1);
     b.label(HudArt::Title, 26, {wheel.x, wheel.y + r + 46}, upper(c.art.text("spray:" + mine)), hex(0xECE8E1), Brush::Middle);
     b.label(HudArt::Regular, 10.5f, {wheel.x, wheel.y + r + 80}, "Choose a place, and then its spray.", hex(0xECE8E1, .6f), Brush::Middle);
     kit.typing(c.wanted, sizeof c.wanted, "Search", {m - half, 203}, {2 * r, 46}, 12, true);

@@ -13,6 +13,8 @@
 enum { FirstStops = 3, NextWall, NextStops, WayOut };
 static constexpr size_t kMaxMarks = 256;
 static constexpr float kDartLife = 5;
+static constexpr float kSpraySide = 64, kSprayTakes = .45f;  // DecalSize, half of each side; seconds until all of it is on the wall
+static constexpr size_t kMaxSprays = 4;
 
 float Impacts::at(const Curve& c, float x) {
     if (c.empty()) return 1;
@@ -151,6 +153,8 @@ bool Impacts::init(Renderer& v, const std::wstring& file, std::string& error) tr
     const auto bv = compile("vs", "vs_5_0"), bp = compile("ps", "ps_5_0");
     c(d->CreateVertexShader(bv->GetBufferPointer(), bv->GetBufferSize(), nullptr, &vs_));
     c(d->CreatePixelShader(bp->GetBufferPointer(), bp->GetBufferSize(), nullptr, &ps_));
+    const auto bs = compile("spray", "ps_5_0");
+    c(d->CreatePixelShader(bs->GetBufferPointer(), bs->GetBufferSize(), nullptr, &psSpray_));
     const auto bm = compile("cs", "cs_5_0", kFxMeasure);
     c(d->CreateComputeShader(bm->GetBufferPointer(), bm->GetBufferSize(), nullptr, &cs_));
     const CD3D11_BUFFER_DESC m0(kMeasures * 16, D3D11_BIND_CONSTANT_BUFFER),
@@ -362,12 +366,21 @@ void Impacts::place(const Line& q, const Vec3& p, const Vec3& n, float dist) {
     marks_.push_back({p, n, x * std::cos(g) + y * std::sin(g), q.tam * at(q.markScale, dist), std::max(q.high, 4.f), 0, &q});
 }
 
+void Impacts::spray(const Vec3& p, const Vec3& n, const Vec3& up, std::shared_ptr<const Spray> what) {
+    if (!data_ || !what || !what->color || !what->mask) return;
+    // its right side, for who looks at the wall
+    const Vec3 a = straight(cross(n, up));
+    if (sprays_.size() >= kMaxSprays) sprays_.erase(sprays_.begin());
+    sprays_.push_back({p, n, a, 0, std::move(what)});
+}
+
 void Impacts::clearInside(const Box& box) {
     const auto inside = [&](const Vec3& p) {
         return p.x > box.min.x && p.y > box.min.y && p.z > box.min.z && p.x < box.max.x && p.y < box.max.y && p.z < box.max.z;
     };
     std::erase_if(marks_, [&](const Mark& m) { return inside(m.p); });
     std::erase_if(darts_, [&](const Dart& d) { return inside({d.m[12], d.m[13], d.m[14]}); });
+    std::erase_if(sprays_, [&](const Sprayed& s) { return inside(s.p); });
 }
 
 void Impacts::ofPart(const std::string& effect, const Matrix& where, bool stays) {
@@ -454,7 +467,8 @@ void Impacts::draw(Renderer& v, const Camera& cam, const Light& light, const Vec
     takeMeasure(v, cam);
     for (Mark& m : marks_) m.t += dt;
     std::erase_if(marks_, [](const Mark& m) { return m.t >= m.l->life; });
-    if (!marks_.empty()) {
+    for (Sprayed& s : sprays_) s.t += dt;
+    if (!marks_.empty() || !sprays_.empty()) {
         struct {
             float vp[16], inv[16];
             float p[4], n[4], a[4], screen[4], tone[4], glow[4];
@@ -476,6 +490,23 @@ void Impacts::draw(Renderer& v, const Camera& cam, const Light& light, const Vec
             x->PSSetSamplers(0, 1, sa_.GetAddressOf());
             x->PSSetShaderResources(0, 1, &z);
             const float cy = std::cos(cam.yaw), sy = std::sin(cam.yaw), cp = std::cos(cam.tilt), sp = std::sin(cam.tilt);
+            // under the marks: a bullet makes its hole in them
+            x->PSSetShader(psSpray_.Get(), nullptr, 0);
+            x->OMSetBlendState(covers_.Get(), nullptr, ~0u);
+            for (const Sprayed& s : sprays_) {
+                const Vec3 p = s.p - cam.eye;
+                if (p.x * cy * cp + p.y * sy * cp + p.z * sp < -kSpraySide * 2) continue;
+                const Spray& w = *s.what;
+                const int pictures = w.columns * w.rows, now = pictures > 1 ? int(s.t * w.speed * float(pictures)) % pictures : 0;
+                const float data[24] = {p.x, p.y, p.z, kSpraySide, s.n.x, s.n.y, s.n.z, 14, s.a.x, s.a.y, s.a.z, 1,
+                    v.width(), v.height(), 1, (light.ambient * .4f + light.sun * sunVisible * .3f) * 1.2f, float(w.columns), float(w.rows), float(now), std::min(1.f, s.t / kSprayTakes)};
+                std::memcpy(q.p, data, sizeof data);
+                x->UpdateSubresource(cb_.Get(), 0, nullptr, &q, 0, 0);
+                ID3D11ShaderResourceView* both[2]{w.color.Get(), w.mask.Get()};
+                x->PSSetShaderResources(1, 2, both);
+                x->Draw(36, 0);
+            }
+            x->PSSetShader(ps_.Get(), nullptr, 0);
             for (const Mark& m : marks_) {
                 const Vec3 p = m.p - cam.eye;
                 if (p.x * cy * cp + p.y * sy * cp + p.z * sp < -m.tam * 2) continue;
@@ -491,8 +522,8 @@ void Impacts::draw(Renderer& v, const Camera& cam, const Light& light, const Vec
                 x->PSSetShaderResources(1, 1, data_->tex[size_t(l.tex)].GetAddressOf());
                 x->Draw(36, 0);
             }
-            ID3D11ShaderResourceView* nothing[2]{};
-            x->PSSetShaderResources(0, 2, nothing);
+            ID3D11ShaderResourceView* nothing[3]{};
+            x->PSSetShaderResources(0, 3, nothing);
             x->OMSetBlendState(nullptr, nullptr, ~0u);
             x->RSSetState(nullptr);
             v.readDepth(false);
