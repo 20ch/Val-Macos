@@ -1,8 +1,5 @@
-#define WIN32_LEAN_AND_MEAN
-#define NOMINMAX
 #include "engine/core/chunks.h"
-#include <windows.h>
-#include <compressapi.h>
+#include "engine/core/lz4.h"
 #include <algorithm>
 #include <atomic>
 #include <cstring>
@@ -45,11 +42,6 @@ void joinChunks(Bytes& b, const std::wstring& file) {
     std::atomic<size_t> turn = 0;
     std::atomic<int> bad = -1;
     auto work = [&] {
-        DECOMPRESSOR_HANDLE h = nullptr;
-        if (!CreateDecompressor(COMPRESS_ALGORITHM_XPRESS_HUFF, nullptr, &h)) {
-            bad = 0;
-            return;
-        }
         for (size_t i; bad < 0 && (i = turn++) < ps.size();) {
             const Part& q = ps[i];
             std::ifstream f(folder / q.name.substr(0, 2) / q.name, std::ios::binary | std::ios::ate);
@@ -59,14 +51,11 @@ void joinChunks(Bytes& b, const std::wstring& file) {
                 f.seekg(0);
                 f.read(c.data(), std::streamsize(c.size()));
             }
-            SIZE_T gave = 0;
             bool ok = bool(f) && !c.empty();
             if (ok && c.size() == q.tam) std::memcpy(outside.data() + q.from, c.data(), q.tam);
-            else if (ok)
-                ok = Decompress(h, c.data(), c.size(), outside.data() + q.from, q.tam, &gave) && gave == q.tam;
+            else if (ok) ok = unpackLz4(c.data(), c.size(), outside.data() + q.from, q.tam);
             if (!ok) bad = int(i);
         }
-        CloseDecompressor(h);
     };
     std::vector<std::thread> ts;
     for (unsigned k = std::clamp(std::thread::hardware_concurrency() / 2, 1u, 6u); k > 0; k--) ts.emplace_back(work);

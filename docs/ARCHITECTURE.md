@@ -21,7 +21,7 @@ The game is a Windows program that runs under Wine, where the Game Porting Toolk
 - **The extractor is native.** .NET does not survive its own exceptions under this Wine, so the one that reads VALORANT is built for the Mac
   (`build/extractor`). The game still opens `play/extractor/extractor.exe`: that one is `mac/bridge.cpp`, which runs `mac/bridge.sh` and waits for
   the code it leaves in `build/run`. The extractor takes the paths of Wine (`Z:\...`) as paths of the Mac.
-- **Skins are kept whole.** On Windows they are cut into compressed chunks, and this Wine cannot open them (`Chunks.Split`).
+- **The chunks of the skins are LZ4**, opened by `src/engine/core/lz4.h`: this Wine has no decompression of Windows.
 - **Shaders** are compiled by the `d3dcompiler_47.dll` of Microsoft, in `play/`: the one of Wine does not know all of HLSL.
 - **VALORANT is not installed.** `mac/manifest.py` downloads only its packages, from the servers the Riot Client uses, and after a
   game update only what changed.

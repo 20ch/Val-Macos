@@ -25,7 +25,17 @@ int wmain() {
     si.hStdError = GetStdHandle(STD_ERROR_HANDLE);
     PROCESS_INFORMATION pi{};
     if (!CreateProcessW(script.c_str(), command.data(), nullptr, nullptr, TRUE, 0, nullptr, nullptr, &si, &pi)) return 90;
-    for (;; Sleep(100)) {
+    const std::wstring alive = done + L".alive";  // the script stops the extractor when this no longer changes: the game closed
+    for (unsigned beat = 0;; beat++, Sleep(100)) {
+        if (beat % 10 == 0) {
+            const HANDLE h = CreateFileW(alive.c_str(), GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, CREATE_ALWAYS, 0, nullptr);
+            const std::string now = std::to_string(beat);
+            DWORD wrote = 0;
+            if (h != INVALID_HANDLE_VALUE) {
+                WriteFile(h, now.data(), DWORD(now.size()), &wrote, nullptr);
+                CloseHandle(h);
+            }
+        }
         const HANDLE f = CreateFileW(done.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, 0, nullptr);
         if (f == INVALID_HANDLE_VALUE) continue;
         char code[16]{};
@@ -33,6 +43,7 @@ int wmain() {
         ReadFile(f, code, sizeof code - 1, &n, nullptr);
         CloseHandle(f);
         DeleteFileW(done.c_str());
+        DeleteFileW(alive.c_str());
         return std::atoi(code);
     }
 }
