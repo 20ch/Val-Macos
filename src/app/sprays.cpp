@@ -57,7 +57,7 @@ void App::sprayKeys() {
         if (!open) return;
         ImVec2& p = sprayWheel.pull;
         p = {p.x + float(std::exchange(mouseX, 0)) * .6f, p.y + float(std::exchange(mouseY, 0)) * .6f};
-        if (const float far = std::hypot(p.x, p.y); far > kWheel * .8f) p = {p.x * kWheel * .8f / far, p.y * kWheel * .8f / far};
+        if (const float pulled = std::hypot(p.x, p.y); pulled > kWheel * .8f) p = {p.x * kWheel * .8f / pulled, p.y * kWheel * .8f / pulled};
         return;
     }
     const int chosen = open ? expressionAt(sprayWheel.pull, kWheel) : int(sprayLast);
