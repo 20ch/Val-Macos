@@ -5,7 +5,7 @@ import base64, os, re, subprocess, sys
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 git = lambda *a: subprocess.run(['git', '-C', root, *a], stdout=subprocess.PIPE, check=True).stdout
 GAME = re.compile(r'(\.(usmap|pak|ucas|utoc|sig|uasset|uexp|ubulk|umap|wem|bnk|pck|weapon|hands|agent|skins|icons|map|air|bot|fx|hud|spike|abilities|tex'
-                  r'|sounds|voices|version)|(^|/)\.env)$')
+                  r'|sounds|voices|version|spray|buddy|music)|(^|/)\.env)$')
 KEY = re.compile(rb'(?<![0-9a-fA-F])(?=[0-9]*[a-fA-F])[0-9a-fA-F]{64}(?![0-9a-fA-F])|0x[0-9a-fA-F]{64}(?![0-9a-fA-F])')
 HOME = re.compile(rb'Users[\\/]+' + re.escape(os.path.basename(os.path.expanduser('~')).encode()) + rb'[\\/]')
 mine = []

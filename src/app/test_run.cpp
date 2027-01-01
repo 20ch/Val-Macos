@@ -46,6 +46,7 @@ void App::testSettings() {
         // weapon, or weapon/file of a skin
         const size_t bar = test.collection.find('/');
         shelf.weapon = test.collection.substr(0, bar);
+        if (shelf.weapon.ends_with('+')) shelf.weapon.pop_back(), shelf.buddies = true;
         if (bar != std::string::npos)
             for (const Skin& k : skinsOf(shelf.weapon))
                 if (skinFile(dataFolder, k).stem() == test.collection.substr(bar + 1)) shelf.color = k.color;
@@ -180,6 +181,16 @@ void App::testSound() {
     measures.maxVoices = std::max(measures.maxVoices, sound.sounding());
     measures.soundPeak = std::max(measures.soundPeak, sound.peak());
     if (!program.menuSounds.empty()) menuPeak = std::max(menuPeak, program.menuSound.peak());
+    if (test.client == "music" && hasClient()) {
+        // three seconds in each page, and the layer of the search over the second one
+        Client& c = *program.client;
+        static constexpr Client::Screen kScreens[]{Client::Lobby, Client::Lobby, Client::Progression, Client::Career, Client::Lobby, Client::Store, Client::Agents};
+        const size_t k = std::min(size_t(elapsed() / 3), std::size(kScreens) - 1);
+        c.screen = kScreens[k];
+        page = k == 4 ? CollectionPage : MatchPage;
+        c.since = k == 1 ? time : -1;
+        c.lasts = 9e9;
+    }
     static float largest = 0;
     static double mark = 0;
     largest = std::max(largest, sound.peak());
@@ -188,6 +199,9 @@ void App::testSound() {
             << largest << "\n";
         largest = 0;
         mark = time;
+        if (program.music && level.isMenu)
+            std::ofstream(test.folder / L"music.txt", std::ios::app) << elapsed() << " page " << program.music->heard() << " voices " << program.music->sounding()
+                << " peak " << program.music->peak() << "\n";
     }
 }
 

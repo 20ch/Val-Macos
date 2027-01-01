@@ -45,9 +45,9 @@ void MenuKit::style(float dpi) {
     s.FontScaleDpi = dpi;
 }
 
-void MenuKit::begin(const char* name, float veil) {
+void MenuKit::begin(const char* name, float veil, float least) {
     const ImVec2 screen = ImGui::GetIO().DisplaySize;
-    art.begin(screen);
+    art.begin(screen, least);
     ImGui::SetNextWindowPos({0, 0});
     ImGui::SetNextWindowSize(screen);
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2{0, 0});
@@ -56,14 +56,14 @@ void MenuKit::begin(const char* name, float veil) {
         | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoBringToFrontOnFocus | ImGuiWindowFlags_NoScrollWithMouse);
     ImGui::PopStyleVar(2);
     art.onto(ImGui::GetWindowDrawList());
-    art.rect({0, 0}, {width(), 1080}, dark(veil));
+    art.rect({0, 0}, {width(), height()}, dark(veil));
     side_ = kSideTop;
     dim_ = 1;
-    inside_ = settled_ = false;
+    inside_ = settled_ = narrow_ = false;
 }
 
-float MenuKit::listWide() const { return side_ > kSideTop ? width() - kEdge - kBesideX : std::min(1240.f, width() - 2 * kEdge); }
-float MenuKit::listLeft() const { return side_ > kSideTop ? kBesideX : center() - listWide() / 2; }
+float MenuKit::listWide() const { return narrow_ ? 954 : side_ > kSideTop ? width() - kEdge - kBesideX : std::min(1240.f, width() - 2 * kEdge); }
+float MenuKit::listLeft() const { return narrow_ ? center() - 474 : side_ > kSideTop ? kBesideX : center() - listWide() / 2; }
 
 void MenuKit::body(const std::string& key, bool grows, float leaves, bool keepsSubtabs) {
     const int frame = ImGui::GetFrameCount();
@@ -93,7 +93,7 @@ void MenuKit::arrive(const Part& p, float part, const std::function<ImVec2(ImVec
 void MenuKit::end() {
     if ((arrived_ < 1 || faded_ < 1 || leaves_ > 0) && bodyFrame_ == ImGui::GetFrameCount()) {
         const float u = art.unit(), size = .95f + .05f * arrived_;
-        const ImVec2 middle{center() * u, 540 * u};
+        const ImVec2 middle{center() * u, height() / 2 * u};
         for (const Part& p : parts_)
             arrive(p, arrived_ * faded_ * (1 - leaves_), [&](ImVec2 v) {
                 return grows_ ? ImVec2{middle.x + (v.x - middle.x) * size, middle.y + (v.y - middle.y) * size} : v;
@@ -197,7 +197,7 @@ void MenuKit::fit(const HudImage* g, ImVec2 at, ImVec2 size, const HudColor& tin
 }
 
 bool MenuKit::tabs(const std::vector<const char*>& names, int& current) {
-    constexpr float kPoints = 12, kGap = 50, kTopY = 41, kBottomY = 75, kLean = 28;
+    constexpr float kPoints = 12, kGap = 50, kTopY = 50, kBottomY = 84, kLean = 28;
     std::vector<float> wide;
     float all = kGap * float(names.size() - 1);
     for (const char* n : names) all += wide.emplace_back(art.measure(HudArt::Medium, kPoints, n).x);
@@ -226,43 +226,48 @@ bool MenuKit::tabs(const std::vector<const char*>& names, int& current) {
     art.rect({markX - 38, kBottomY - 2}, {markWide + 50, 2}, cream());
     x = from;
     for (size_t k = 0; k < names.size(); k++) {
-        middle(HudArt::Medium, kPoints, {x + wide[k] / 2, 59}, names[k], int(k) == current ? HudColor{} : cream(.85f));
+        middle(HudArt::Medium, kPoints, {x + wide[k] / 2, 67.5f}, names[k], int(k) == current ? HudColor{} : cream(.85f));
         x += wide[k] + kGap;
     }
     return changed;
 }
 
 void MenuKit::subtabs(const std::vector<const char*>& names, int current) {
-    constexpr float kPoints = 14, kPad = 14, kGap = 22;
+    constexpr float kPoints = 12, kPad = 10, kGap = 20;
     float all = -kGap;
     for (const char* n : names) all += art.measure(HudArt::Medium, kPoints, n).x + 2 * kPad + kGap;
     float x = center() - all / 2, markX = x, markWide = 0;
     for (size_t k = 0; k < names.size(); k++) {
         const float wide = art.measure(HudArt::Medium, kPoints, names[k]).x + 2 * kPad;
         bool over = false;
-        if (zone((std::string("sub") + names[k]).c_str(), {x, 94}, {wide, 40}, &over, Cue::SubtabHover) && int(k) != current) picked_ = int(k);
+        if (zone((std::string("sub") + names[k]).c_str(), {x, 100}, {wide, 36}, &over, Cue::SubtabHover) && int(k) != current) picked_ = int(k);
         if (int(k) == current) markX = x, markWide = wide;
-        art.rect({x, 131}, {wide, 1}, cream(warm(.35f, .8f)));
-        middle(HudArt::Medium, kPoints, {x + wide / 2, 113}, names[k], int(k) == current || over ? HudColor{} : cream(.85f));
+        art.rect({x, 130}, {wide, 1}, cream(warm(.35f, .8f)));
+        middle(HudArt::Medium, kPoints, {x + wide / 2, 119.5f}, names[k], int(k) == current || over ? HudColor{} : cream(.85f));
         x += wide + kGap;
     }
     markX = glide("submark", markX);
-    art.rect({markX, 130}, {glide("submark size", markWide), 3}, green());
+    art.rect({markX, 129.5f}, {glide("submark size", markWide), 3}, green());
     if (keepsSubtabs_ && !parts_.empty()) parts_[0].from = ImGui::GetWindowDrawList()->VtxBuffer.Size;
 }
 
-bool MenuKit::back(const char* text) {
+bool MenuKit::back(const char* text, float y) {
+    if (y < 40) {
+        // in the corner it has a plate of its own
+        ImDrawList* under = ImGui::GetWindowDrawList();
+        under->AddQuadFilled(pixels({0, 0}), pixels({250, 0}), pixels({221, 35}), pixels({0, 35}), hex(0x1B242C, .8f).packed());
+    }
     const float wide = art.measure(HudArt::Medium, 12, text).x;
     bool over = false;
-    const bool clicked = zone("back", {24, 44}, {wide + 60, 44}, &over);
+    const bool clicked = zone("back", {18, y - 17}, {wide + 70, 35}, &over);
     ImDrawList* l = ImGui::GetWindowDrawList();
     const HudColor c = over ? HudColor{} : cream();
     const float line = 4 * art.unit(), goes = 5 * warm();
-    l->AddLine(pixels({40 - goes, 66}), pixels({57, 66}), c.packed(), line);
-    const ImVec2 head[3]{pixels({48 - goes, 57}), pixels({39.5f - goes, 66}), pixels({48 - goes, 75})};
+    l->AddLine(pixels({35 - goes, y}), pixels({51, y}), c.packed(), line);
+    const ImVec2 head[3]{pixels({42.5f - goes, y - 7}), pixels({34.5f - goes, y}), pixels({42.5f - goes, y + 7})};
     l->AddPolyline(head, 3, c.packed(), 0, line);
-    art.rect({65, 60}, {1, 12}, cream(.4f));
-    middle(HudArt::Medium, 12, {73 + wide / 2, 66}, text, over ? HudColor{} : cream(.7f));
+    art.rect({62, y - 6.5f}, {1.3f, 13}, cream(.7f));
+    middle(HudArt::Medium, 12, {74 + wide / 2, y}, text, over ? HudColor{} : cream(.7f));
     return clicked;
 }
 
@@ -294,7 +299,7 @@ bool MenuKit::button(const char* text, ImVec2 at, ImVec2 size, Look look, bool o
 }
 
 bool MenuKit::bottom(const char* text, int place, Look look, bool on, Cue press) {
-    return button(text, {center() - 110 + float(place) * 235, 988}, {220, 52}, look, on, press);
+    return button(text, {center() - 110 + float(place) * 235, 993}, {220, 52}, look, on, press);
 }
 
 bool MenuKit::side(const char* text, Look look, bool on) {
@@ -390,6 +395,7 @@ void MenuKit::endArea(float height) {
     ImGui::Dummy({1, height * art.unit()});
     ImGui::EndChild();
     art.onto(ImGui::GetWindowDrawList());
+    barWide_ = 4;
     const float most = height - areaSize_.y;
     if (most <= 1) return;
     // the bar on the right, which can be dragged
@@ -436,6 +442,13 @@ void MenuKit::enabled(bool on) {
 }
 
 void MenuKit::section(const char* name) {
+    if (narrow_) {
+        if (y_ > 0) y_ += 2;
+        const ImVec2 t = art.measure(HudArt::Medium, 9.5f, name);
+        art.text(HudArt::Medium, 9.5f, {left_ + 8, areaTop() + y_ + 18 - t.y / 2}, name, cream(.95f));
+        y_ += 40;
+        return;
+    }
     if (y_ > 0) y_ += slim_ ? 8 : 16;
     art.text(HudArt::Title, slim_ ? 18.f : 25.f, {left_, areaTop() + y_ + (slim_ ? 2.f : 6.f)}, name, cream());
     y_ += slim_ ? 36 : 54;
@@ -478,6 +491,11 @@ void MenuKit::bubble(const std::string& text) {
 void MenuKit::plate(ImVec2 at, ImVec2 size, const char* name) {
     const bool over = dim_ == 1 && ImGui::IsWindowHovered(ImGuiHoveredFlags_AllowWhenBlockedByActiveItem) && ImGui::IsMouseHoveringRect(pixels(at), pixels({at.x + size.x, at.y + size.y}));
     const float w = glide(name, over ? 1.f : 0.f, over ? 26.f : 12.f);
+    if (narrow_) {
+        const HudColor left = cream((.055f + .035f * w) * dim_), right = cream((.045f + .035f * w) * dim_);
+        skewed(at.x, at.x + size.x, at.y, at.y + size.y, 0, {left, right, right, left});
+        return;
+    }
     const HudColor top = cream((.10f + .05f * w) * dim_), low = cream(.055f * dim_);
     skewed(at.x, at.x + size.x, at.y, at.y + size.y, 0, {top, top, low, low});
     border(at, size, cream((.13f + .17f * w) * dim_));
@@ -485,19 +503,23 @@ void MenuKit::plate(ImVec2 at, ImVec2 size, const char* name) {
 }
 
 MenuKit::Row MenuKit::row(const char* name, const char* hint, float tall) {
-    if (tall <= 0) tall = slim_ ? 44.f : 56.f;
+    if (tall <= 0) tall = slim_ ? 44.f : narrow_ ? (inside_ ? 55.f : 50.f) : 56.f;
     const float y = areaTop() + y_, half = y + tall / 2;
-    y_ += tall + 4;
+    y_ += tall + (narrow_ ? 2 : 4);
     float x = left_;
-    if (inside_) {
+    if (inside_ && narrow_) {
+        art.rect({x + 12, y}, {1, tall / 2}, cream(.3f));
+        art.rect({x + 17, half - 1}, {9, 3}, cream());
+        x += 26;
+    } else if (inside_) {
         art.rect({x + 16, y - 4}, {1, tall / 2 + 4}, cream(.3f));
         art.rect({x + 16, half}, {18, 2}, cream(.6f));
         x += 34;
     }
     plate({x, y}, {left_ + wide_ - x, tall}, name);
     const std::string label(name, std::strstr(name, "##") ? std::strstr(name, "##") : name + std::strlen(name));
-    float points = slim_ ? 10.5f : kRowText;
-    const float in = slim_ ? 12 : kLabel, room = edge() - 376 - x - in - (hint ? 30 : 0);  // next to a pair of buttons
+    float points = letters();
+    const float in = slim_ ? 12 : narrow_ ? 15 : kLabel, room = edge() - 376 - x - in - (hint ? 30 : 0);  // next to a pair of buttons
     ImVec2 size = art.measure(HudArt::Regular, points, label);
     if (!slim_ && size.x > room) {
         points *= room / size.x;
@@ -517,7 +539,7 @@ void MenuKit::field(ImVec2 at, ImVec2 size, bool over, bool lit) {
 bool MenuKit::choose(const char* first, const char* second, bool& isSecond, const Row& r) {
     bool changed = false;
     const float where = glide("choice", isSecond ? 1.f : 0.f, 24);  // the lit one slides from one to the other
-    const ImVec2 size{slim_ ? 108.f : 180.f, high()};
+    const ImVec2 size{slim_ ? 108.f : narrow_ ? 150.f : 180.f, high()};
     for (int k = 0; k < 2; k++) {
         const ImVec2 at{edge() - 2 * size.x - 4 + float(k) * (size.x + 4), r.y + (r.tall - size.y) / 2};
         bool over = false;
@@ -530,8 +552,8 @@ bool MenuKit::choose(const char* first, const char* second, bool& isSecond, cons
         art.rect(at, size, shade(cream(warm(.13f, .2f) + .15f * light * (1 - .4f * warm()) + .08f * held())));
         border(at, size, shade(cream(std::max(warm(.3f, .5f), .53f * light))));
         const char* name = k ? second : first;
-        const float wide = art.measure(HudArt::Regular, kRowText, name).x;
-        middle(HudArt::Regular, wide > size.x - 14 ? kRowText * (size.x - 14) / wide : kRowText, {at.x + size.x / 2, at.y + size.y / 2}, name, shade(cream(lit ? 1.f : .8f)));
+        const float points = slim_ ? kRowText : letters(), wide = art.measure(HudArt::Regular, points, name).x;
+        middle(HudArt::Regular, wide > size.x - 14 ? points * (size.x - 14) / wide : points, {at.x + size.x / 2, at.y + size.y / 2}, name, shade(cream(lit ? 1.f : .8f)));
     }
     settled_ = changed;
     return changed;
@@ -583,7 +605,7 @@ bool MenuKit::track(ImVec2 at, float wide, float& part) {
     const float u = art.unit();
     l->AddRectFilled(pixels({at.x - 3, at.y - 3}), pixels({at.x + wide + 3, at.y + 3}), hex(0x6B6F73, .75f * dim_).packed(), 3 * u);
     art.rect({at.x, at.y - 1}, {wide, 2}, shade(HudColor{}));
-    const float x = at.x + wide * std::clamp(part, 0.f, 1.f), r = 9.5f + 1.5f * warm() + 1.5f * held();
+    const float x = at.x + wide * std::clamp(part, 0.f, 1.f), r = 9.2f + 1.5f * warm() + 1.5f * held();
     const ImVec2 p[4]{pixels({x, at.y - r}), pixels({x + r, at.y}), pixels({x, at.y + r}), pixels({x - r, at.y})};
     l->AddQuadFilled(p[0], p[1], p[2], p[3], hex(holds ? 0xFFFFFF : 0x101923, 1).packed());
     l->AddQuad(p[0], p[1], p[2], p[3], shade(HudColor{}).packed(), 1.6f * u);
@@ -601,7 +623,7 @@ bool MenuKit::number(ImVec2 at, ImVec2 size, float& v, float least, float most, 
             std::snprintf(written_, sizeof written_, "%s", written(v, decimals).c_str());
         }
         art.rect(at, size, shade(cream(warm(.09f, .17f))));
-        middle(HudArt::Medium, kRowText, {at.x + size.x / 2, at.y + size.y / 2}, zero && v == 0 ? std::string(zero) : written(v, decimals) + unit, shade(cream()));
+        middle(HudArt::Medium, narrow_ ? 10.f : kRowText, {at.x + size.x / 2, at.y + size.y / 2}, zero && v == 0 ? std::string(zero) : written(v, decimals) + unit, shade(cream()));
         return false;
     }
     art.rect(at, size, cream(.16f));
@@ -635,14 +657,14 @@ bool MenuKit::number(ImVec2 at, ImVec2 size, float& v, float least, float most, 
 bool MenuKit::measure(const char* id, ImVec2 at, float wide, float box, float& v, float least, float most, int decimals, const char* zero, const char* unit) {
     ImGui::PushID(id);
     float part = (v - least) / (most - least);
-    const float step = std::pow(10.f, float(decimals)), tall = high();
+    const float step = std::pow(10.f, float(decimals)), tall = fieldHigh();
     bool changed = track(at, wide, part);
     if (changed) {
         const float next = std::round((least + part * (most - least)) * step) / step;
         changed = next != v;
         v = next;
     }
-    changed |= number({at.x + wide + (slim_ ? 14.f : 30.f), at.y - tall / 2}, {box, tall}, v, least, most, decimals, zero, unit);
+    changed |= number({at.x + wide + (slim_ ? 14.f : narrow_ ? 20.f : 30.f), at.y - tall / 2}, {box, tall}, v, least, most, decimals, zero, unit);
     ImGui::PopID();
     return changed;
 }
@@ -651,7 +673,7 @@ bool MenuKit::slider(const char* name, float& v, float least, float most, int de
     const Row r = row(name, hint);
     const float half = r.y + r.tall / 2;
     return slim_ ? measure(name, {edge() - 216, half}, 114, 88, v, least, most, decimals, zero, unit)
-        : measure(name, {edge() - 580, half}, 350, 200, v, least, most, decimals, zero, unit);
+        : narrow_ ? measure(name, {edge() - 499, half}, 279, 200, v, least, most, decimals, zero, unit) : measure(name, {edge() - 580, half}, 350, 200, v, least, most, decimals, zero, unit);
 }
 
 bool MenuKit::stepper(const char* name, float& v, float least, float most, float step, int decimals, const char* hint, const char* unit) {
@@ -666,6 +688,25 @@ bool MenuKit::stepper(const char* name, float& v, float least, float most, float
     number({x + tall + 4, y}, {box, tall}, v, least, most, decimals, nullptr, unit);
     ImGui::PopID();
     return v != before;
+}
+
+bool MenuKit::volume(const char* name, float& v) {
+    const Row r = row(name, nullptr);
+    ImGui::PushID(name);
+    const float half = r.y + r.tall / 2;
+    const ImVec2 m{edge() - 12, half};
+    bool changed = track({edge() - 430, half}, 374, v);
+    if (zone("silence", {m.x - 14, m.y - 14}, {28, 28})) {
+        float& before = silenced_[name];
+        if (v > 0) before = std::exchange(v, 0.f);
+        else v = before > 0 ? before : .5f;
+        changed = settled_ = true;
+    }
+    ImDrawList* l = ImGui::GetWindowDrawList();
+    l->AddCircleFilled(pixels(m), (12 + warm()) * art.unit(), shade(v > 0 ? cream() : hex(0x6B7780, 1)).packed());
+    if (picture) art.image(picture(v > 0 ? "icon:sound" : "icon:muted"), {m.x - 12, m.y - 12}, {24, 24}, shade(dark()));
+    ImGui::PopID();
+    return changed;
 }
 
 int MenuKit::buttons(const std::vector<const char*>& names, const std::vector<const char*>& hints, unsigned off) {
@@ -699,7 +740,7 @@ bool MenuKit::slider(const char* name, int& v, int least, int most, const char* 
 
 bool MenuKit::dropdown(const char* name, int& current, const std::vector<std::string>& options, const char* hint, const std::vector<unsigned>& colors) {
     const Row r = row(name, hint);
-    const ImVec2 size{slim_ ? 220.f : 420.f, high()};
+    const ImVec2 size{slim_ ? 220.f : narrow_ ? 350.f : 420.f, fieldHigh()};
     return choice(name, {edge() - size.x, r.y + (r.tall - size.y) / 2}, size, current, options, colors);
 }
 
@@ -717,8 +758,9 @@ bool MenuKit::choice(const char* id, ImVec2 at, ImVec2 size, int& current, const
             art.rect({x, p.y + tall / 2 - 9}, {18, 18}, hex(colors[k], dim_));
             x += 28;
         }
-        const ImVec2 t = art.measure(HudArt::Medium, kFieldText, options[k]);
-        art.text(HudArt::Medium, kFieldText, {x, p.y + tall / 2 - t.y / 2}, options[k], c);
+        const float points = narrow_ ? 10.f : kFieldText;
+        const ImVec2 t = art.measure(HudArt::Medium, points, options[k]);
+        art.text(HudArt::Medium, points, {x, p.y + tall / 2 - t.y / 2}, options[k], c);
     };
     art.rect(at, size, shade(cream(warm(.26f, .36f))));
     if (current >= 0 && current < int(options.size())) option(size_t(current), at, size.y, shade(cream()));
@@ -843,17 +885,17 @@ bool MenuKit::picker(ImVec2 at, unsigned& rgba) {
 }
 
 int MenuKit::keys(const char* name, const std::string& first, const std::string& second, int listening) {
-    const Row r = row(name, nullptr, 58);
+    const Row r = row(name, nullptr, narrow_ ? 55.f : 58.f);
     ImGui::PushID(name);
     int clicked = -1;
     for (int k = 0; k < 2; k++) {
-        const ImVec2 at{left_ + wide_ - kRight - 510 + float(k) * 260, r.y + 9}, size{250, 40};
+        const ImVec2 size{narrow_ ? 228.f : 250.f, narrow_ ? 36.f : 40.f}, at{narrow_ ? edge() - 466 + float(k) * 238 : left_ + wide_ - kRight - 510 + float(k) * 260, r.y + (r.tall - size.y) / 2};
         bool over = false;
         if (zone(k ? "second" : "first", at, size, &over)) clicked = k;
         if (over && ImGui::IsMouseClicked(ImGuiMouseButton_Right)) clicked = k + 2;
         const bool hears = listening == k;
         field(at, size, over, hears);
-        middle(HudArt::Medium, kRowText, {at.x + size.x / 2, at.y + size.y / 2}, hears ? "Press a key" : k ? second : first, hears ? green() : shade(cream()));
+        middle(HudArt::Medium, narrow_ ? 10.f : kRowText, {at.x + size.x / 2, at.y + size.y / 2}, hears ? "Press a key" : k ? second : first, hears ? green() : shade(cream()));
     }
     ImGui::PopID();
     return clicked;
@@ -894,7 +936,7 @@ bool MenuKit::confirm(const char* id, const char* title, const std::string& text
     if (!open) return false;
     art.onto(ImGui::GetWindowDrawList());
     const float wide = 640, x = center() - wide / 2, y = 380, tall = check ? 300.f : 260.f;
-    art.rect({0, 0}, {width(), 1080}, {0, 0, 0, .55f});
+    art.rect({0, 0}, {width(), height()}, {0, 0, 0, .55f});
     art.rect({x, y}, {wide, tall}, hex(0x17212B, .97f));
     border({x, y}, {wide, tall}, cream(.3f));
     art.rect({x, y}, {wide, 3}, cream());

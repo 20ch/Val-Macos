@@ -207,9 +207,11 @@ const HudImage* HudArt::find(const std::string& name) const {
     return i == pack_->images.end() ? nullptr : &i->second;
 }
 
-void HudArt::begin(ImVec2 screen) {
+void HudArt::begin(ImVec2 screen, float least) {
     scale_ = std::max(screen.y, 1.f) / 1080;
+    if (least > 0) scale_ = std::min(scale_, std::max(screen.x, 1.f) / least);
     width_ = screen.x / scale_;
+    height_ = screen.y / scale_;
 }
 
 void HudArt::copyScreen(ID3D11DeviceContext* x) const {

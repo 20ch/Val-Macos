@@ -126,8 +126,18 @@ The game is a Windows program that runs under Wine, where the Game Porting Toolk
   (`weapon_display.cpp`); until then, there is its picture. `App::swingShowcase` is the magnet that brings it back to its pose.
 - **Main menu:** `src/app/menu/client`. `Client` keeps what goes from one place to the next: the profile (`data/profile.txt`), the match
   being looked for and how the last one ended. Its drawings and texts come from `Client.hud`, which `tools/extractor/Hud/Client.cs` writes. Without that
-  file, the plain menu of `main_menu.cpp` shows. `App::findMatch` says which drill is played. A deathmatch ends in
-  `client_summary.cpp`, with the lines it keeps in `Profile::Match::rows`.
+  file, the plain menu of `main_menu.cpp` shows. `client_frame.cpp` has what is around every page (the bar, the friends, the path with its
+  tabs) and the pieces they share (`client_parts.h`); then there is a file for the lobby, one for the career, one for the other pages.
+  Places are the ones of the game at 1920 x 1080: on a taller screen `MenuKit::begin` gives more lines and not less width. `App::findMatch`
+  says which drill is played. A deathmatch ends in `client_summary.cpp`, with the lines it keeps in `Profile::Match::rows`.
+- **Rank:** `Ranked` (`src/game/modes/ranked.cpp`), which knows nothing of the menus: `settle` takes how a match went and says how much the
+  rating moved. `Profile::remember` calls it for what was looked for from the lobby (`Client::going`); whoever leaves a match loses it. A new
+  mode with a rank only has to fill in `Ranked::Played`.
+- **Music of the menus:** `MenuMusic`, with a `Sound` of its own that goes on from one place to the next. `App::menuMusic` says which page is
+  open. The files, `data/music`, come from `Sounds.Music.cs`: one piece for each page and the layer of the search.
+- **Buddies:** `Buddy` and `BuddySwing` (`src/game/weapons/buddy.cpp`): the mount goes at the `Gun_Buddy` point of the weapon and the charm
+  hangs from its ring, a pendulum that feels how the weapon moves. `src/app/buddies.cpp` reads each one from the game the first time it is
+  chosen. `Buddies.hud` has the pictures and the names of all of them.
 - **Room of the menus:** `Renderer::room` (`psRoom`), drawn over the world and under the skin and the menu. Over a match, a little of it is
   seen through (`kMenuCover`), but not in the Collection. It has the backdrop of the lobby, the picture the game keeps for the line of the skin and, for the ones that have none, the platform.
 - **Loading:** `App::whileLoading` (`loading.cpp`) does the jobs in other threads while the window draws the picture and the bar, which goes

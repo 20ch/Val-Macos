@@ -11,7 +11,7 @@ HudColor hex(unsigned rgb, float alpha = 1);  // as it is written in the web
 
 class ClientArt {
 public:
-    static constexpr const char* kVersion = "TRC2";
+    static constexpr const char* kVersion = "TRC3";
     bool read(ID3D11Device* d, const std::filesystem::path& file, std::string& error);
     bool ready() const { return !images_.empty(); }
     const HudImage* find(const std::string& name) const;

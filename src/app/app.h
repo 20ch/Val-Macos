@@ -44,6 +44,7 @@
 #include <future>
 #include <map>
 #include <memory>
+#include <set>
 #include <string>
 #include <vector>
 #include <imgui.h>
@@ -189,6 +190,13 @@ private:
     void sprayKeys();
     void hudSprays();
 
+    // buddies.cpp: what hangs from the weapons
+    std::string buddyOn(const std::string& weaponName) const;  // its name; empty: nothing
+    std::shared_ptr<const Buddy> buddyOf(const std::string& name);
+    void pollBuddies();
+    const BuddyList* buddyList();
+    void hangBuddy(const std::string& weaponName, const std::string& name);
+
     // map_parts.cpp: doors, glass and plates
     void resetParts();
     void placeParts();
@@ -249,6 +257,7 @@ private:
     void drawMenu();
     void say(MenuKit::Cue cue);
     void menuSounds();  // once per frame: the volume, and what opens and closes
+    void menuMusic();   // the same, also while a place opens
     void matchPage();
     void matchSide();
     void abilityRow();
@@ -273,11 +282,17 @@ private:
     void chooseDrill(const std::filesystem::path& file);
     bool clientBack();  // false: there was nothing open
     void testClient();
-    void clientBar(int current);
+    void clientBar(int tab);
     void clientSocial();
-    void clientBackdrop();
-    void clientHome();
+    void clientChat();
+    void clientTold();
+    void clientNews();
+    void clientFrame(int tab);
+    int clientCrumbs(const char* name, const std::vector<const char*>& tabs, int current);
+    void clientCheckpoint(ImVec2 at, float r, int number, int lit, bool whole, bool current, float points);
+    void clientMastery(ImVec2 middle, float r, int level, const HudColor& color, float points);
     void clientLobby();
+    void clientProgression();
     void clientCards();
     void clientModes();
     void clientSprays();
@@ -286,9 +301,14 @@ private:
     void clientVersus(float done, float alpha);
     void clientResult();
     void clientSummary();
-    void clientNav();
+    void clientRating(ImVec2 at, const Profile::Match& match, float shown);  // what it did to the rank; at: the left of it and its middle
     void clientAgents();
     void clientCareer();
+    void careerHistory();
+    void careerRank();
+    void careerLegacy();
+    void careerMaps();
+    void careerMedals();
     void clientStore();
     void clientCustom();
 
@@ -317,6 +337,8 @@ private:
     void collectionGrid();
     void collectionSlot(const std::string& weaponName, ImVec2 at, ImVec2 size);
     void collectionSkins();
+    void collectionBuddies();
+    void collectionTurn();
     void collectionAgents();
     void collectionReading();
     void collectionCard(ImVec2 at, ImVec2 size, const std::string& name);
@@ -406,6 +428,8 @@ private:
     bool drillKeyDown = false;
     std::optional<std::pair<Player, float>> drillHome;  // where one starts in the map without a drill
     int drillStreak = 0;  // the last one seen
+    int roundKills = 0;   // for the accolades, as the next one
+    bool firstKilled = false;
     Weapon weapon;
     std::string weaponError;
     HitSounds hitSounds;
@@ -476,6 +500,12 @@ private:
     Impacts impacts;
     bool impactsRead = false;
     std::map<std::string, std::shared_ptr<const Impacts::Spray>> sprayArt;  // null: it could not be read
+    std::map<std::string, std::shared_ptr<const Buddy>> buddies;  // the same
+    std::future<std::shared_ptr<const Buddy>> buddyLoad;
+    std::string buddyLoading;  // from the disk or from the game; empty: the list with all of them
+    std::set<std::string> buddyFailed;
+    GameReader buddyReader;
+    bool readingBuddies = false, buddyListFailed = false;
     struct { double since = -1; ImVec2 pull; } sprayWheel;  // since: the key is held; pull: of the mouse, from the middle
     size_t sprayLast = 0;
     double sprayedAt = -9;
@@ -486,6 +516,8 @@ private:
     bool readingImpacts = false;
     GameReader skyReader;  // of the skins map
     bool readingSky = false, skyRead = false;
+    GameReader musicReader;  // of the menus
+    bool readingMusic = false;
 
     // The spike of the drills that have one, and the player defusing it.
     SpikeView spikeView;
@@ -571,7 +603,7 @@ private:
     bool readingAgents = false;
     void pollAgents();
     Scoreboard scoreboard;
-    long abilitiesUsed = 0, damageDealt = 0, gunsBought = 0;  // of this match, for the missions
+    long abilitiesUsed = 0, damageDealt = 0;  // of this match, for the missions
     bool readingHands = false;
     std::vector<Agent> agents;
     std::string agentInUse = "Wushu", agentLoading;  // Wushu: the name Jett has in the files
@@ -607,7 +639,7 @@ private:
     std::array<int, kPages> subpage{};
     struct Shelf {
         std::string weapon, color;  // open in the Collection, and the skin being looked at
-        bool agents = false;
+        bool agents = false, buddies = false;  // buddies: in the place of its skins
         std::string agent;
     } shelf;
     // What the menu shows. When something else is chosen, this one goes away before the other comes.
@@ -615,7 +647,7 @@ private:
         int page = 0;
         std::array<int, kPages> subpage{};
         Shelf shelf;
-        std::string whole() const { return std::to_string(page) + '/' + shelf.weapon + (shelf.agents ? "/agents" : ""); }
+        std::string whole() const { return std::to_string(page) + '/' + shelf.weapon + (shelf.agents ? "/agents" : shelf.buddies ? "/buddies" : ""); }
         std::string key() const { return whole() + '/' + std::to_string(subpage[size_t(page)]); }
     } seen;
     double seenAt = -9, leftAt = -1;  // the last frame of the menu; since when it goes away, -1: it does not

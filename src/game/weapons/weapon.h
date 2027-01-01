@@ -3,6 +3,7 @@
 #include "engine/assets/data_names.h"
 #include <ostream>
 #include "engine/render/model.h"
+#include "game/weapons/buddy.h"
 #include "game/weapons/hands.h"
 #include "game/weapons/look_spring.h"
 #include "game/weapons/penetration.h"
@@ -161,6 +162,7 @@ public:
     bool hasVariants() const { return item_ && item_->skinPack && item_->skinPack->fx.varies(); }
     void clearKills();
     std::shared_ptr<const Hands> hands;  // the agent's; without it, the arms of the weapon file
+    std::shared_ptr<const Buddy> buddy;  // what hangs from it; null: nothing
     bool leftHanded = false;
     bool infiniteReserve = false;
     bool noEffects = false;  // test: compare with and without
@@ -465,6 +467,9 @@ private:
     int addKill();
     void bulletsInWorld(std::vector<Bullet>& bs, float range, const Damage& d, bool isNew, const World& world);
     HandsPose handsPose_;
+    BuddySwing buddySwing_;
+    float tBuddy_ = 0;
+    const Buddy* lastBuddy_ = nullptr;
     const Hands* fxHands_ = nullptr;  // whose effects are on
     std::shared_ptr<Item> item_;
     std::vector<std::shared_ptr<Item>> stored_, retired_;  // retired: forgotten, until the next one is in the hand

@@ -124,7 +124,10 @@ step_settings() {
 step_game() {
     [[ -n ${manifest:-} ]] || step_settings
     say "The files of VALORANT $branch"
+    local whole=(valorant/.manifest/*.complete(N))
     caffeinate -i /usr/bin/python3 -I mac/manifest.py $manifest get valorant
+    # what was read before all of them were here may have pieces missing: it is read again when the game opens
+    (( $#whole )) || [[ ! -d data ]] || find data -mindepth 1 ! -name profile.txt ! -name loadout.txt -delete
     say "Trying the key"
     DOTNET_ROOT="$root/dotnet" VAL_PAKS="$root/valorant/ShooterGame/Content/Paks" build/extractor/extractor table build/key-test.txt > build/key-test.log 2>&1 \
         || { tail -3 build/key-test.log >&2; die "The files could not be read. If VALORANT was just updated, it may need a new key in .env." }

@@ -54,6 +54,7 @@ struct TestOptions {
     std::string collection;  // weapon to open in the Collection, or "Agent"
     bool toggle = false;
     bool refresh = false;  // reads again what is of an older version
+    std::string buddy;  // hangs from every weapon
     std::string updateFrom;  // where the new versions are, instead of GitHub: http://127.0.0.1:<port>
     bool update = false;  // presses the update button at 2 s
     double shotAt = 2.8;

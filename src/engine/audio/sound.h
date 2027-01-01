@@ -7,6 +7,7 @@
 struct Variation {
     int channels = 1, rate = 48000;
     std::vector<short> pcm;
+    int loopFrom = -1;  // of a music: when it ends it goes on from this sample of each channel, for good; -1: it does not
 };
 
 struct SoundVoice {

@@ -106,6 +106,7 @@ static double now() { return std::chrono::duration<double>(std::chrono::steady_c
 
 // Repeats end to end, with nothing to roll: the output itself goes back to the start, without a gap.
 static bool circles(const SoundVoice& v) {
+    if (v.variations.size() == 1 && v.variations[0].loopFrom >= 0) return true;
     if (v.recovery <= 0 || v.times != 0 || v.crosses > 0 || v.variations.size() != 1) return false;
     const Variation& s = v.variations[0];
     return std::fabs(float(s.pcm.size()) / float(std::max(1, s.channels * s.rate)) - v.recovery) < .002f;
@@ -116,7 +117,7 @@ void Sound::play(SoundEvent& e, float lag, bool repeats, float gain) {
         || std::any_of(d_->voices.begin(), d_->voices.end(), [&](const auto& v) { return v.owner == &e && v.circles && v.stays(); })))
         return;  // already looping
     for (SoundVoice& v : e.voices) {
-        const bool r = repeats && v.recovery > 0;
+        const bool r = repeats && (v.recovery > 0 || circles(v));
         const size_t before = d_->voices.size();
         voice(v, gain, 0, &e, lag, r);
         if (d_->voices.size() > before) d_->voices.back().part = int(&v - e.voices.data());
@@ -284,6 +285,10 @@ void Sound::voice(SoundVoice& v, float gain, float side, const SoundEvent* owner
     b.PlayBegin = gone;
     const bool around = repeats && circles(v);
     if (around) b.LoopCount = XAUDIO2_LOOP_INFINITE;
+    if (around && s.loopFrom > 0) {
+        b.LoopBegin = UINT32(s.loopFrom);
+        b.LoopLength = UINT32(s.pcm.size()) / UINT32(s.channels) - b.LoopBegin;
+    }
     o->SubmitSourceBuffer(&b);
     o->SetVolume(v.enters > 0 ? 0 : v.gain * gain);
     if (side != 0) place(o, d_->blend, s.channels, side);

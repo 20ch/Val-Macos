@@ -89,7 +89,7 @@ void App::showSkin(const std::string& name, const std::string& color, ImVec2 at,
     if (s.ready) {
         const float sway = std::sin(age * .7f) * kSway;  // it never stands still, not even in the hand of the mouse
         const float whole = (name == kKnife ? .74f : .95f) * (.92f + .08f * eased) * s.zoom;
-        s.view = {aside / kit.center(), 1 - (at.y + size.y / 2) / 540, size.x / kit.width() * whole, size.y / 1080 * whole,
+        s.view = {aside / kit.center(), 1 - (at.y + size.y / 2) / (kit.height() / 2), size.x / kit.width() * whole, size.y / kit.height() * whole,
             s.turned.x + sway, s.turned.y + kLift};
     }
     // The pictures of the game are small: shown at their own size, they stay sharp.

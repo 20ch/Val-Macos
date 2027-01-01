@@ -73,6 +73,7 @@ void App::whileLoading(const std::vector<std::function<void()>>& jobs) {
             DispatchMessageW(&m);
         }
         const double t = now();
+        menuMusic();
         drawLoading(float(std::min(t - std::exchange(before, t), .05)));
         limiter.waitFor(settings.menuFps > 0 ? settings.menuFps : 240);
     } while (working() || (presents && !test.on && now() - program.client->openedAt < kPresents));
@@ -106,6 +107,7 @@ void App::leaveLoading() {
     else loadingLeft -= step / kLeaves;
     const float left = std::max(loadingLeft, 0.f);
     if (left <= 0 && program.client) program.client->intro = false;
+    gameHud.art.begin(ImGui::GetIO().DisplaySize);
     gameHud.art.onto(ImGui::GetForegroundDrawList());
     loadingPicture(loadingShown, left * left * (3 - 2 * left));
     gameHud.art.onto(nullptr);

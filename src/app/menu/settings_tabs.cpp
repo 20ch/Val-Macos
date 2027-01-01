@@ -4,6 +4,7 @@
 #include <cmath>
 
 void App::generalPage() {
+    kit.narrow(true);
     kit.beginList("general", MenuKit::kTop);
     kit.section("ACCESSIBILITY");
     kit.onOff("Show Enemy Highlight", settings.outline);
@@ -34,9 +35,6 @@ void App::generalPage() {
     kit.enabled(true);
     kit.inside(false);
 
-    kit.section("EFFECTS");
-    kit.onOff("Show Blood", settings.blood, "Off: sparks.");
-    kit.onOff("Show Bullet Tracers", settings.tracers);
     kit.endList();
 }
 
@@ -53,39 +51,49 @@ void App::keyRow(Action a) {
 }
 
 void App::controlsPage() {
-    kit.sideText("Click a box and press a key, a mouse button or the wheel. Esc cancels, and the right button clears it.");
-    if (kit.side("RESET KEY BINDINGS")) kit.ask("reset keys");
+    struct Group { const char* section; std::vector<Action> keys; int tab; };
+    static const std::vector<Group> kGroups{
+        {"ABILITIES", {ActAbilityC, ActAbilityQ, ActAbilityE, ActUltimate}, 0}, {"MOVEMENT", {ActForward, ActBack, ActLeft, ActRight, ActWalk, ActJump, ActCrouch}, 0}, {"WORLD", {ActUse, ActSpike}, 0},
+        {"EQUIP", {ActPrimary, ActSecondary, ActMelee}, 1}, {"WEAPONS", {ActFire, ActAim, ActReload, ActInspect}, 1}, {"INTERFACE", {ActShop, ActScoreboard, ActChat, ActSpray, ActRestart}, 2}};
+    kit.narrow(true);
+    HudArt& art = kit.art;
+    constexpr float kSide = 318;
+    const float x = kit.listLeft() - 368;
+    kit.button("CREATE NEW AGENT PROFILE", {x, 180}, {kSide, 52}, MenuKit::Look::Plain, false);
+    static char wanted[32];
+    kit.typing(wanted, sizeof wanted, "Search", {x, 237}, {kSide, 48}, 12, ui.captureAction < 0);
+    art.rect({x, 300}, {kSide, 70}, MenuKit::cream(.14f));
+    art.rect({x, 300}, {70, 70}, MenuKit::cream(.14f));
+    kit.border({x, 300}, {kSide, 70}, MenuKit::cream(.3f));
+    if (kit.picture) art.image(kit.picture("nav:agents"), {x + 8, 307}, {54, 54}, {1, 1, 1});
+    art.text(HudArt::Medium, 9.5f, {x + 80, 317}, "AGENT PROFILE", MenuKit::cream(.5f));
+    art.text(HudArt::Medium, 11, {x + 85, 334}, "DEFAULT", MenuKit::cream());
+    art.rect({x - 7, 375}, {340, 1}, MenuKit::cream(.35f));
+    kit.paragraph(HudArt::Regular, 9.5f, {x, 388}, kSide, "Click a box and press a key, a mouse button or the wheel. Esc cancels, and the right button clears it.", MenuKit::cream(.55f));
+    if (kit.bottom("RESET TAB TO DEFAULT", -1)) kit.ask("reset keys");
     if (kit.confirm("reset keys", "RESET KEY BINDINGS", "Every key of the three pages goes back to the default.", "RESET")) settings.keys.standard();
+
     kit.subtabs({"ACTIONS", "EQUIPMENT", "INTERFACE"}, subpage[ControlsPage]);
     kit.beginList("controls", MenuKit::kUnderSubtabs);
-    switch (subpage[ControlsPage]) {
-        case 0:
-            kit.section("MOVEMENT");
-            for (const Action a : {ActForward, ActBack, ActLeft, ActRight}) keyRow(a);
-            keyRow(ActWalk);
-            kit.onOff("Toggle Walk", settings.toggleWalk);
-            keyRow(ActJump);
-            keyRow(ActCrouch);
-            kit.onOff("Toggle Crouch", settings.toggleCrouch);
-            kit.section("WORLD");
-            keyRow(ActUse);
-            keyRow(ActSpike);
-            kit.section("ABILITIES");
-            for (const Action a : {ActAbilityC, ActAbilityQ, ActAbilityE, ActUltimate}) keyRow(a);
-            break;
-        case 1:
-            kit.section("WEAPONS");
-            for (const Action a : {ActFire, ActAim}) keyRow(a);
-            kit.pair("Aim Down Sights", settings.toggleAim, "Hold", "Toggle");
-            kit.pair("Sniper Rifle Aim", settings.toggleScope, "Hold", "Toggle");
-            for (const Action a : {ActReload, ActInspect}) keyRow(a);
-            kit.section("EQUIP");
-            for (const Action a : {ActPrimary, ActSecondary, ActMelee}) keyRow(a);
-            kit.pair("Auto-Equip Prioritizes", settings.autoEquip, "Most Recent", "Strongest", "Which weapon comes back after an ability or the spike.");
-            break;
-        default:
-            kit.section("INTERFACE");
-            for (const Action a : {ActShop, ActScoreboard, ActChat, ActSpray, ActRestart}) keyRow(a);
+    const ImGuiTextFilter filter(wanted);
+    for (const auto& g : kGroups) {
+        const bool finds = wanted[0];
+        if (!finds && g.tab != subpage[ControlsPage]) continue;
+        bool named = false;
+        const auto shows = [&](const char* name) {
+            if (finds && !filter.PassFilter(name)) return false;
+            if (!std::exchange(named, true)) kit.section(g.section);
+            return true;
+        };
+        for (const Action a : g.keys) {
+            if (shows(kActionInfos[size_t(a)].name)) keyRow(a);
+            if (a == ActWalk && shows("Toggle Walk")) kit.onOff("Toggle Walk", settings.toggleWalk);
+            if (a == ActCrouch && shows("Toggle Crouch")) kit.onOff("Toggle Crouch", settings.toggleCrouch);
+            if (a == ActAim && shows("Aim Down Sights")) kit.pair("Aim Down Sights", settings.toggleAim, "Hold", "Toggle");
+            if (a == ActAim && shows("Sniper Rifle Aim")) kit.pair("Sniper Rifle Aim", settings.toggleScope, "Hold", "Toggle");
+            if (a == ActMelee && shows("Auto-Equip Prioritizes"))
+                kit.pair("Auto-Equip Prioritizes", settings.autoEquip, "Most Recent", "Strongest", "Which weapon comes back after an ability or the spike.");
+        }
     }
     kit.endList();
 }
@@ -118,8 +126,21 @@ void App::videoPage() {
         int n = int(v);
         if (kit.slider(name, n, 0, 500, nullptr, "Unlimited")) v = n > 0 && n < 30 ? 30.f : float(n);
     };
-    kit.beginList("video", MenuKit::kTop);
-    kit.section("DISPLAY");
+    kit.narrow(true);
+    kit.subtabs({"GENERAL", "GRAPHICS QUALITY", "STATS"}, subpage[VideoPage]);
+    kit.beginList("video", MenuKit::kUnderSubtabs + 40);
+    if (subpage[VideoPage] == 1) {
+        int scale = int(settings.renderScale);
+        if (kit.slider("Render Scale", scale, 50, 200, "Of the world only. Below 100: more FPS and less detail. Above it: smoother edges and fewer FPS.", nullptr, "%"))
+            settings.renderScale = float(scale);
+        kit.onOff("Show Blood", settings.blood, "Off: sparks.");
+        kit.onOff("Show Bullet Tracers", settings.tracers);
+        return kit.endList();
+    }
+    if (subpage[VideoPage] == 2) {
+        kit.onOff("Show FPS and Speed", settings.showInfo);
+        return kit.endList();
+    }
     resolutionRow();
     const bool changesShape = std::abs(renderer.screenWidth() * renderer.windowHeight() - renderer.windowWidth() * renderer.screenHeight())
         > .01f * renderer.windowWidth() * renderer.screenHeight();
@@ -130,30 +151,28 @@ void App::videoPage() {
         : "Choose a resolution with another shape, such as 4:3, to use it.");
     kit.enabled(true);
     kit.inside(false);
-    int scale = int(settings.renderScale);
-    if (kit.slider("Render Scale", scale, 50, 200, "Of the world only. Below 100: more FPS and less detail. Above it: smoother edges and fewer FPS.", nullptr, "%"))
-        settings.renderScale = float(scale);
-    kit.section("LIMIT FPS");
     fps("Max FPS in Game", settings.gameFps);
     fps("Max FPS in Menus", settings.menuFps);
-    kit.section("STATS");
-    kit.onOff("Show FPS and Speed", settings.showInfo);
     kit.endList();
 }
 
 void App::audioPage() {
-    kit.beginList("audio", MenuKit::kTop);
-    kit.section("GAME");
-    const auto volume = [&](const char* name, float& v) {
-        float hundred = v * 100;
-        if (kit.slider(name, hundred, 0, 100, 0)) v = hundred / 100;
-    };
-    volume("Overall Volume", settings.volume);
-    kit.onOff("Announcer and Agent Voices", settings.narration);
-    if (!hasSound) kit.note(soundError);
-    kit.section("RHYTHM");
-    volume("Music Volume", settings.musicVolume);
-    volume("Hit Volume", settings.hitVolume);
+    kit.narrow(true);
+    kit.subtabs({"SOUNDS", "VOICE-OVER", "RHYTHM"}, subpage[AudioPage]);
+    kit.beginList("audio", MenuKit::kUnderSubtabs + 40);
+    if (subpage[AudioPage] == 0) {
+        kit.volume("Main Volume", settings.volume);
+        kit.volume("Menu And Lobby Music", settings.menuMusic);
+        kit.onOff("Mute Music When Game Window Out Of Focus", settings.muteAway);
+        if (!hasSound) kit.note(soundError);
+        return kit.endList();
+    }
+    if (subpage[AudioPage] == 1) {
+        kit.onOff("Announcer and Agent Voices", settings.narration);
+        return kit.endList();
+    }
+    kit.volume("Music Volume", settings.musicVolume);
+    kit.volume("Hit Volume", settings.hitVolume);
     if (kit.settled()) hitSound(Judgement::Perfect);
     std::vector<std::string> sounds;
     for (int k = 0; k < HitSounds::count(); k++) sounds.push_back(HitSounds::name(k));

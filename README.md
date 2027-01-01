@@ -28,7 +28,9 @@ No Windows, no Vanguard, and VALORANT does not have to be installed.
 - **Deathmatch** on the whole map, to 40 kills or for 9 minutes: up to 13 bots that fight each other as much as you, with their own sight, hearing and memory
 - **Bots** that peek, sidestep, listen and trade
 - **Jett**, with her four abilities
-- **A main menu** with a home, a lobby, missions, a career, a result screen, and your player card and sprays in the Collection. It stays on your Mac
+- **A main menu** as the one of the game, with its music: lobby, missions, agents, career, collection and store. It stays on your Mac
+- **Ranks**, from Iron to Radiant: five placement matches, and then every match you find from the lobby moves your rating. Better bots give more
+- **Every gun buddy**, which swings from your weapons
 - **Rhythm mode**: orbs to shoot, to the music of a video.
 
 ## Install

@@ -520,6 +520,8 @@ static class StudyCommands {
             foreach (var e in args.Skip(1)) new Sounds(p) { Surface = 0 }.Effects(e);
         if (args[0] == "tree")
             foreach (var e in args.Skip(1)) new Sounds(p).Tree(e);
+        if (args[0] == "music-tree")
+            foreach (var e in args.Skip(1)) new Sounds(p).MusicTree(e);
         if (args[0] == "wav")
             foreach (var f in Directory.GetFiles(args[1], "*.wem")) {
                 var (pcm, c, t) = WwiseVorbis.Read(File.ReadAllBytes(f));

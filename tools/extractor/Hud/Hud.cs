@@ -67,10 +67,14 @@ static class Hud {
         ("Light", "DINNext_Light"), ("Title", "Tungsten-Bold")];
 
     // One drawing; nothing is written when it cannot be read.
-    public static void Save(DefaultFileProvider game, BinaryWriter w, string name, string file) {
-        var t = new Materials(game) { OfWeapon = true };
+    public static void Save(DefaultFileProvider game, BinaryWriter w, string name, string file, int largest = int.MaxValue) {
+        var t = new Materials(game) { OfWeapon = true, Largest = largest };
         if (t.Tex(game.LoadPackageObject<UTexture2D>(file)) < 0) throw new InvalidDataException("format not read");
         var x = t.Textures[0];
+        if (Math.Max(x.W, x.H) > largest && (int)x.Format is 1 or 3) {
+            var (data, wide, tall) = Shrink.To(x.Mips[0], x.W, x.H, (int)x.Format, largest);
+            x = x with { Format = (byte)3, W = wide, H = tall, Mips = [data] };
+        }
         Weapon.Text(w, name);
         w.Write(x.Srgb ? 0 : 1);
         w.Write((int)x.Format);

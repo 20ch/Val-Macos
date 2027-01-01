@@ -22,7 +22,7 @@ public:
     using Cue = HudArt::Sounds;
     std::function<void(Cue)> say;  // plays a sound
 
-    void begin(const char* name, float veil);  // veil: how much of the match it hides, from 0 to 1
+    void begin(const char* name, float veil, float least = 0);  // veil: how much of the match it hides, from 0 to 1
     // What is drawn from here to the end arrives: it fades in, and may grow, each time the menu opens or key changes. leaves: how much of
     // it is already gone, from 0 to 1. keepsSubtabs: they, and what comes before them, stay as they are.
     void body(const std::string& key, bool grows = false, float leaves = 0, bool keepsSubtabs = false);
@@ -30,6 +30,7 @@ public:
     float arrived() const { return arrived_; }  // how much of it already did, from 0 to 1
     void end();
     float width() const { return art.width(); }
+    float height() const { return art.height(); }  // 1080, or more
     float center() const { return art.width() / 2; }
 
     bool tabs(const std::vector<const char*>& names, int& current);  // at the top; true when another one was chosen
@@ -37,7 +38,7 @@ public:
     // What a page draws before them stays still when another one is chosen.
     void subtabs(const std::vector<const char*>& names, int current);
     int picked() const { return picked_; }
-    bool back(const char* text);  // the arrow in the corner
+    bool back(const char* text, float y = 17.5f);  // the arrow in the corner; y: its middle
 
     enum class Look { Plain, Main, Green };  // Main: the one that closes the menu
     bool button(const char* text, ImVec2 at, ImVec2 size, Look look = Look::Plain, bool enabled = true, Cue press = Cue::MenuClick);
@@ -51,7 +52,8 @@ public:
     void sideGap(float units) { side_ += units; }
 
     // The list of rows in the middle. top: where it starts
-    static constexpr float kTop = 128, kUnderSubtabs = 172, kBottom = 944;
+    static constexpr float kTop = 132, kUnderSubtabs = 182, kBottom = 942;
+    void narrow(bool on) { narrow_ = on; }  // the list and its rows as the settings of the game have them; until begin
     float listLeft() const;  // next to the column on the left, when there is one
     float listWide() const;
     void beginList(const char* id, float top, float bottom = kBottom);
@@ -61,6 +63,8 @@ public:
     void note(const std::string& text);
     // hint: what the round "i" next to the name says
     bool onOff(const char* name, bool& on, const char* hint = nullptr);
+    bool volume(const char* name, float& v);  // from 0 to 1, with the button that silences it
+    std::function<const HudImage*(const char*)> picture;  // of the menus, by its name
     bool onOff(const char* name, float& on, const char* hint = nullptr);  // the settings are numbers
     bool pair(const char* name, float& second, const char* zero, const char* one, const char* hint = nullptr);
     bool slider(const char* name, float& v, float least, float most, int decimals, const char* hint = nullptr, const char* zero = nullptr,
@@ -138,8 +142,10 @@ private:
     bool number(ImVec2 at, ImVec2 size, float& v, float least, float most, int decimals, const char* zero, const char* unit);
     void info(ImVec2 at, const char* hint);
     bool picker(ImVec2 at, unsigned& rgba);
+    float fieldHigh() const { return slim_ ? 32.f : narrow_ ? 35.f : 40.f; }
+    float letters() const { return slim_ ? 10.5f : narrow_ ? 9.7f : 11.5f; }
     float high() const { return slim_ ? 32.f : 40.f; }  // of what is in a row
-    float edge() const { return left_ + wide_ - (slim_ ? 6.f : 20.f); }  // where it ends
+    float edge() const { return left_ + wide_ - (slim_ ? 6.f : narrow_ ? 15.f : 20.f); }  // where it ends
     HudColor shade(const HudColor& c) const { return c.faded(dim_); }
     ImVec2 pixels(ImVec2 p) const { return {p.x * art.unit(), p.y * art.unit()}; }
 
@@ -152,6 +158,8 @@ private:
     ImGuiID areaId_ = 0, dragged_ = 0;
     float wanted_ = -1;  // where the bar being dragged takes the list
     bool slim_ = false;  // the rows of a panel
+    bool narrow_ = false;
+    std::map<std::string, float> silenced_;  // what each volume was
     float hue_ = 0;  // of the picker: black and gray have none
     bool inside_ = false, settled_ = false, moved_ = false;
     ImGuiID typed_ = 0;  // the number being written

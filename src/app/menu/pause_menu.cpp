@@ -19,6 +19,26 @@ void App::menuSounds() {
     shopWasOpen = shops;
 }
 
+// The one of the page; nothing in a match, with the end of one on the screen, or with another window over this one.
+void App::menuMusic() {
+    if (!program.music) program.music = std::make_unique<MenuMusic>(dataFolder);
+    MenuMusic::Page wanted = MenuMusic::None;
+    bool searches = false;
+    if (level.isMenu && !program.next) {
+        wanted = page == CollectionPage ? MenuMusic::Collection : MenuMusic::Home;
+        if (hasClient()) {
+            const Client& c = *program.client;
+            if (page == MatchPage && c.screen == Client::Career) wanted = MenuMusic::Career;
+            if (page == MatchPage && c.screen == Client::Store) wanted = MenuMusic::Store;
+            if (page == MatchPage && c.screen == Client::Agents) wanted = MenuMusic::Agents;
+            if (c.result || c.found >= 0) wanted = MenuMusic::None;
+            searches = c.searches();
+        }
+    }
+    const float volume = test.on ? std::max(test.volume, 1e-4f) : settings.volume * settings.menuMusic;
+    program.music->update(wanted, searches, test.on || ui.focused || settings.muteAway <= 0 ? volume : 0);
+}
+
 void App::drawMenu() {
     struct Entry {
         const char* name;
@@ -29,7 +49,7 @@ void App::drawMenu() {
         {"GENERAL", GeneralPage, &App::generalPage}, {"CONTROLS", ControlsPage, &App::controlsPage}, {"CROSSHAIR", CrosshairPage, &App::crosshairPage},
         {"VIDEO", VideoPage, &App::videoPage}, {"AUDIO", AudioPage, &App::audioPage}};
     const bool playing = level.isMenu && page == MatchPage, client = level.isMenu && hasClient();
-    kit.begin("menu", 0);  // the room is behind it; over a match, some of the match is still seen
+    kit.begin("menu", 0, 1920);  // the room is behind it; over a match, some of the match is still seen
     showcase.coverWanted = kMenuCover;
     showcase.room.aside = showcase.room.panels = showcase.room.platform = 0;
     std::vector<const char*> names;
@@ -39,21 +59,23 @@ void App::drawMenu() {
         drawClient();
         return kit.end();
     }
+    if (client && page >= GeneralPage) {
+        kit.art.cover(program.client->art.find("menu"), {0, 0}, {kit.width(), kit.height()}, {1.6f, 1.6f, 1.6f});
+    }
     const bool over = page == CollectionPage && program.client && program.client->picks();
     if (over) ImGui::BeginDisabled();
-    if (client && page == CollectionPage) clientBar(1);
-    else if (client) {
+    if (client && page != CollectionPage) {
         // the settings, by themselves
         names.erase(names.begin(), names.begin() + GeneralPage);
         int tab = page - GeneralPage;
         if (kit.tabs(names, tab)) ui.captureAction = -1;
         page = tab + GeneralPage;
-    } else if (kit.tabs(names, page)) ui.captureAction = -1;
+    } else if (!client && kit.tabs(names, page)) ui.captureAction = -1;
     std::string where = "BACK";  // in the Collection, it says what is open
     if (page == CollectionPage) where = shelf.agents ? "AGENT" : shelf.weapon.empty() ? "COLLECTION" : shelf.weapon == kKnife ? "MELEE" : shelf.weapon;
     for (char& c : where) c = char(std::toupper(static_cast<unsigned char>(c)));
     const bool inside = page == CollectionPage && (!shelf.weapon.empty() || shelf.agents);
-    if (!playing && !(client && page == CollectionPage && !inside) && kit.back(where.c_str())) {
+    if (!playing && !(client && page == CollectionPage && !inside) && kit.back(client && page >= GeneralPage ? "SETTINGS" : where.c_str(), client && page == CollectionPage ? 68.f : 17.5f)) {
         if (inside) {
             shelf.weapon.clear();
             shelf.agents = false;
@@ -71,8 +93,6 @@ void App::drawMenu() {
     if (over) ImGui::EndDisabled();
 
     if (client && page >= GeneralPage) {
-        bool& live = program.client->me.liveHome;
-        if (kit.bottom(live ? "HOME: VIDEO" : "HOME: PICTURE", -1)) live = !live, saveProfile();
         if (kit.bottom("EXIT TO DESKTOP", 1)) kit.ask("exit");
         if (kit.confirm("exit", "EXIT TO DESKTOP", "Close Val-Macos? Your settings and your weapons are saved.", "EXIT")) ui.quit = true;
     }
@@ -100,6 +120,11 @@ void App::drawMenu() {
     kit.body(seen.key(), false, leaves ? float((time - leftAt) / kLeaves) : 0, keepsSubtabs);
     if (leaves) ImGui::BeginDisabled();
     (this->*(level.isMenu && page == MatchPage ? &App::playPage : kEntries[current].draw))();
+    if (client && current == CollectionPage) {
+        if (!inside) clientCrumbs("COLLECTION", {}, 0);
+        clientFrame(4);
+        clientTold();
+    }
     if (leaves) {
         ImGui::EndDisabled();
         page = wanted.page;

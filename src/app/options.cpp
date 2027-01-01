@@ -44,6 +44,7 @@ namespace {
         t.weapon = env("VAL_WEAPON");
         t.swapTo = env("VAL_SWAP");
         t.skin = env("VAL_SKIN");
+        t.buddy = env("VAL_BUDDY");
         t.request = env("VAL_REQUEST");
         t.trace = env("VAL_TRACE");
         t.hands = env("VAL_HANDS");

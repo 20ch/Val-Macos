@@ -1,270 +1,280 @@
-// Before a match: the card of the player, the drill and the wait for a match.
+// Before a match: the card of the player, the mode and the wait for a match.
 #include "app/app.h"
+#include "app/menu/client/client_parts.h"
 #include <algorithm>
 #include <cmath>
 
 namespace {
-    struct Seat {
-        std::string card, name, title;
-        int level = 1;
-        bool ready = true;
-    };
+    const HudColor kCream = hex(0xECE8E1), kDark = hex(0x0F1923), kGreen = hex(0x24FFC8);
 
-    std::string three(int n) {
-        char b[16];
-        std::snprintf(b, sizeof b, "%03d", n);
-        return b;
+    // A place nobody is in. x: its middle; half: of how wide it is; top, side, tip: where it starts, where its sides end and its point
+    void drawEmpty(const Brush& b, float x, float half, float top, float side, float tip, float line, float inner, float plus, float big, float seen) {
+        const auto tint = [&](unsigned rgb, float a = 1) { return hex(rgb, a * seen); };
+        const float tall = tip - top, middle = top + tall * .62f;
+        // darker in its middle
+        b.shade({x - half, top}, {2 * half, middle - top}, tint(0x0F1923, .97f), tint(0x080B10, .97f));
+        b.shade({x - half, middle}, {2 * half, side - middle}, tint(0x080B10, .97f), tint(0x0D161E, .97f));
+        b.fill({{x - half, side}, {x + half, side}, {x, tip}}, tint(0x0E1720, .97f));
+        b.art.rect({x - half, top}, {2 * half, 3}, tint(0x6F7F87));
+        b.line({{x - half, top}, {x - half, side}, {x, tip}, {x + half, side}, {x + half, top}}, tint(0x46535B, .7f), 1);
+        b.line({{x - half, line}, {x, line + half}, {x + half, line}}, tint(0x53616A, .9f), 1.8f);
+        for (const float s : {-1.f, 1.f}) b.shade({x + s * half - (s > 0), line - 150}, {1.6f, 150}, tint(0x53616A, 0), tint(0x53616A, .9f));
+        const float in = half - 18.3f;
+        b.line({{x - in, inner}, {x, inner + in}, {x + in, inner}}, tint(0x53616A, .9f), 1.3f);
+        for (const float s : {-1.f, 1.f}) b.shade({x + s * in - .7f, inner - 210}, {1.3f, 210}, tint(0x53616A, 0), tint(0x53616A, .9f));
+        b.diamond({x, plus}, big + 5, tint(0x0F1923));
+        b.diamond({x, plus}, big + 5, tint(0x2B363D, .8f), 1);
+        b.diamond({x, plus}, big, tint(0x2B363D), 1.8f);
+        b.art.rect({x - 7.5f, plus - 1.6f}, {15, 3.2f}, tint(0xECE8E1));
+        b.art.rect({x - 1.6f, plus - 7.5f}, {3.2f, 15}, tint(0xECE8E1));
     }
+}
 
-    // The card of the player. x: its middle; top: of the white line over it; k: 1 is the size of the lobby
-    void drawSeat(const Brush& b, const Seat& s, float x, float top, float k, float seen) {
-        HudArt& art = b.art;
-        const auto p = [&](float a, float c) { return ImVec2{x + a * k, top + c * k}; };
-        const auto color = [&](unsigned rgb, float a = 1) { return hex(rgb, a * seen); };
-
-        // the picture, which goes on under the name and fades towards the point
-        const HudImage* tall = b.client.find("card:" + s.card + ":L");
-        const auto at = [&](float a, float c, float alpha) { return Brush::Corner{p(a, c), {(a + 134) / 268, std::clamp((c - 11) / 640, 0.f, 1.f)}, alpha * seen}; };
-        b.fill({p(-134, 11), p(134, 11), p(134, 534), p(0, 668), p(-134, 534)}, color(0x10243A, .55f));
-        b.cut(tall, {at(-134, 11, 1), at(134, 11, 1), at(134, 451, 1), at(-134, 451, 1)});
-        constexpr float deep = .35f;  // it leaves its place to the bars
-        b.cut(tall, {at(-134, 489, deep), at(134, 489, deep), at(134, 536, deep * .2f), at(0, 660, 0), at(-134, 536, deep * .2f)}, .75f);
-        b.shade(p(-134, 370), {268 * k, 81 * k}, color(0x0B1420, 0), color(0x0B1420, .38f));
-
-        // the frame: a line close to the card and a fainter one around it
-        const HudColor strong = color(0xE9F4FA, .9f), thin = color(0xBFD8E6, .34f);
-        for (const float m : {-1.f, 1.f}) {
-            b.line({p(140 * m, 489), p(140 * m, 533), p(122 * m, 552)}, strong, 1.6f);
-            b.line({p(141 * m, 8), p(141 * m, 60), p(147 * m, 68), p(147 * m, 520), p(140 * m, 540), p(70 * m, 612)}, thin, 1);
-            b.line({p(56 * m, 616), p(56 * m, 644), p(5 * m, 694), p(5 * m, 704)}, color(0xDCEAF2, .5f), 1.2f);
-            b.line({p(39 * m, 634), p(39 * m, 655)}, color(0xDCEAF2, .6f), 1.6f);
-            b.line({p(56 * m, 612), p(39 * m, 634)}, color(0xDCEAF2, .35f), 1);
-        }
-        // the point, for the rank
-        const ImVec2 tip = p(0, 629);
-        b.fill({{tip.x, tip.y - 71 * k}, {tip.x + 54 * k, tip.y - 12 * k}, {tip.x + 54 * k, tip.y + 14 * k}, {tip.x, tip.y + 66 * k}, {tip.x - 54 * k, tip.y + 14 * k}, {tip.x - 54 * k, tip.y - 12 * k}},
-            color(0x333A68, .55f));
-        b.shade({tip.x - 54 * k, tip.y - 12 * k}, {108 * k, 26 * k}, color(0x1C2744, 0), color(0x1C2744, .25f));
-        b.diamond(tip, 13 * k, color(0xAFC0DC, .6f), 1);
-        b.diamond(tip, 7 * k, color(0xAFC0DC, .18f));
-        b.line({{tip.x, tip.y - 66 * k}, {tip.x, tip.y - 13 * k}}, color(0xAFC0DC, .16f), 1);
-        b.fill({p(-3, 674), p(3, 674), p(0, 678)}, color(0xDCEAF2, .8f));
-
-        // the two bars of who is playing here
-        const HudImage* bar = b.client.find("frame_accent");
-        for (const float m : {-1.f, 1.f}) {
-            // in the picture its light goes around it: it is placed by the bar itself
-            const ImVec2 middle = p(95.5f * m, 580.5f), size{88 * k, 112 * k};
-            art.image(bar, {middle.x - size.x / 2, middle.y - size.y / 2}, size, {1, 1, .93f, seen}, m > 0);
-        }
-
-        // the name
-        art.rect(p(-140.5f, 451), {281 * k, 38 * k}, color(0xFEFEE0));
-        b.shade(p(-134, 489), {268 * k, 14 * k}, color(0x04080E, .7f), color(0x04080E, 0));
-        const float lifted = 470;
-        const ImVec2 v = p(-85, lifted);
-        b.fill({{v.x - 8 * k, v.y - 7 * k}, {v.x - 8 * k, v.y + 2 * k}, {v.x, v.y + 11 * k}, {v.x + 8 * k, v.y + 2 * k}, {v.x + 8 * k, v.y - 7 * k}, {v.x, v.y + 1 * k}}, color(0x1B2430));
-        b.diamond({v.x, v.y - 7 * k}, 4 * k, color(0x1B2430));
-        b.label(HudArt::Medium, 12.6f * k, p(0, lifted), b.kit.shortened(HudArt::Medium, 12.6f * k, s.name, 190 * k), color(0x2A2E36), Brush::Middle, .5f);
-        std::string title = s.title;
-        for (char& l : title) l = char(std::toupper(static_cast<unsigned char>(l)));
-        b.label(HudArt::Medium, 9.8f * k, p(0, 504), title, color(0xE8EEF2), Brush::Middle, 2.9f * k);
-        if (s.ready) b.label(HudArt::Medium, 12.6f * k, p(0, 433.5f), "READY", color(0xFFFFFF), Brush::Middle, .3f);
-
-        // the line over it, open for the level
-        for (const float m : {-1.f, 1.f}) art.rect({std::min(p(45 * m, 0).x, p(141 * m, 0).x), top}, {96 * k, 5.5f * k}, color(0xFFFFFF));
-        b.fill({p(-43, 8), p(-31, -8), p(31, -8), p(43, 8), p(31, 24), p(-31, 24)}, color(0x10202F));
-        for (const float m : {-1.f, 1.f}) b.line({p(32 * m, -6), p(43 * m, 8), p(32 * m, 22)}, color(0xFFFFFF), 2);
-        b.line({p(-31, -8), p(31, -8)}, color(0xBFD8E6, .5f), 1);
-        b.line({p(-31, 24), p(31, 24)}, color(0xBFD8E6, .5f), 1);
-        b.label(HudArt::Medium, 11.5f * k, p(0, 8), three(s.level), color(0xFFFFFF), Brush::Middle, .5f);
-        for (int q = 0; q < 4; q++) art.rect(p(119 + 6 * float(q), -6 - 5 - 4 * float(q)), {4 * k, (5 + 4 * float(q)) * k}, color(0x2BA69A, .75f));
-    }
+// The gold lines of the corners, with the black behind them.
+static void drawCorners(const Brush& b) {
+    const float right = b.kit.width() - 1920, tall = b.kit.height(), low = tall - 1080;
+    const HudColor black = hex(0x131313), gold = hex(0xC8B273);
+    b.fill({{0, 0}, {474, 0}, {0, 474}}, black);
+    b.fill({{476, 0}, {511, 0}, {407, 104}, {374, 104}}, gold);
+    b.fill({{374, 101}, {374, 104}, {197, 281}, {196, 279}}, gold);
+    b.fill({{164, 277}, {198, 277}, {0, 475}, {0, 441}}, gold);
+    const float x = right + 1920, sum = right + low + 2621;  // of the lines of the other corner
+    b.fill({{x, sum - x}, {x, tall}, {sum - tall, tall}}, black);
+    b.fill({{x, sum - x - 2}, {x, sum - x + 1}, {sum - tall + 77, tall - 77}, {sum - tall + 74, tall - 77}}, gold);
+    b.fill({{sum - tall + 46, tall - 78}, {sum - tall + 76, tall - 78}, {sum - tall - 2, tall}, {sum - tall - 32, tall}}, gold);
 }
 
 void App::clientLobby() {
     Client& c = *program.client;
     const Brush b{kit, kit.art, c.art};
     HudArt& art = kit.art;
-    const float m = kit.center() - 1, age = float(time - c.screenAt);
-    art.cover(c.art.find("lobby"), {0, 0}, {kit.width(), 1080}, {1, 1, 1}, 1.25f);
-    art.blur({0, 0}, {kit.width(), 1080}, 9);
-    b.shade({0, 0}, {kit.width(), 1080}, hex(0x0C1A2A, .45f), hex(0x0B2A40, .25f));
-    // a light from above, with the lines of the game coming down from it
-    b.across({m - 620, 0}, {620, 1080}, hex(0x1D6E96, 0), hex(0x1D6E96, .2f));
-    b.across({m, 0}, {620, 1080}, hex(0x1D6E96, .2f), hex(0x1D6E96, 0));
-    b.line({{m - 170, 190}, {m, 100}, {m + 170, 190}}, hex(0x5AA9C4, .22f), 1);
-    b.line({{m, 92}, {m, 170}}, hex(0x5AA9C4, .3f), 1);
+    const float right = kit.width() - 1920, m = (kit.width() - 60) / 2, age = float(time - c.screenAt), low = kit.height() - 1080;
+    b.shade({0, 0}, {kit.width(), kit.height()}, hex(0x151B27, .25f), hex(0x1B3A58, .25f));
+    drawCorners(b);
 
-    // the corner: back, and what is going to be played
-    if (kit.zone("home", {0, 20}, {290, 76})) c.go(Client::Home, time);
+    // the day and the week
+    const int done = c.me.steps / Profile::kSteps, now = std::min(done + 1, Profile::kCheckpoints), part = c.me.steps - done * Profile::kSteps;
+    if (kit.zone("missions", {m - 140, 90}, {290, 80})) c.go(Client::Progression, time);
+    const float hover = kit.warm();
+    b.label(HudArt::Medium, 10.5f, {m - 77, 120}, "DAILIES", hex(0xECE8E1, .85f + .15f * hover), Brush::Right, .2f);
+    b.label(HudArt::Medium, 10.5f, {m - 77, 137.5f}, std::to_string(done) + "/" + std::to_string(Profile::kCheckpoints), kCream, Brush::Right, .6f);
+    clientCheckpoint({m - 32.5f, 129}, 31, now, done == Profile::kCheckpoints ? Profile::kSteps : part, done == Profile::kCheckpoints, true, 23);
+    art.rect({m + 15.5f, 107}, {1, 44}, hex(0xECE8E1, .45f));
+    int week = 0;
+    for (const bool p : c.me.paid) week += p;
+    b.label(HudArt::Medium, 10.5f, {m + 93, 120}, "MISSIONS", hex(0xECE8E1, .85f + .15f * hover), Brush::Right, .2f);
+    b.label(HudArt::Medium, 10.5f, {m + 93, 137.5f}, std::to_string(week) + "/" + std::to_string(int(Profile::kCounts)), kCream, Brush::Right, .6f);
+    for (size_t k = 0; k < Profile::kCounts; k++) art.rect({m + 100, 112 + 13.6f * float(k)}, {29, 4.6f}, c.me.paid[k] ? kGreen : kCream);
+
+    // the seats: nobody else plays
+    const auto arrives = [&](int k) {
+        const float q = std::clamp((age - .05f * float(k)) / .3f, 0.f, 1.f);
+        return 1 - (1 - q) * (1 - q) * (1 - q);
+    };
+    for (const float s : {-1.f, 1.f}) {
+        const float last = arrives(2), close = arrives(1), up = 24 * (1 - last), rises = 24 * (1 - close);
+        drawEmpty(b, m + s * 392, 108, 330 + up, 751 + up, 859 + up, 698 + up, 739 + up, 592 + up, 18, last);
+        drawEmpty(b, m + s * 263.7f, 116.2f, 291 + rises, 744 + rises, 860 + rises, 686.5f + rises, 731 + rises, 572 + rises, 19.5f, close);
+        ImGui::PushID(int(s));
+        if (kit.zone("close seat", {m + s * 263.7f - 30, 540}, {60, 64}) | kit.zone("far seat", {m + s * 392 - (s < 0 ? 40.f : 10.f), 560}, {50, 64})) c.tell("Every match is you alone against the bots.", time);
+        ImGui::PopID();
+    }
+    const float in = arrives(0);
+    if (kit.zone("seat", {m - 123, 262}, {246, 590})) c.picksCard = true;
+    drawCard(b, {c.me.card, c.me.name, c.me.title, c.me.level(), true, 0}, {m, 266 + 24 * (1 - in)}, 1, in);
+    for (int q = 0; q < 4; q++) {
+        static constexpr float kTall[]{6, 9.5f, 15, 20};
+        art.rect({m + 90 + 5.6f * float(q), 256 - kTall[q]}, {5, kTall[q]}, kGreen.faded(in));
+    }
+
+    // the mode, and what can be done before a match
+    const Client::Mode& mode = c.mode();
+    const ImVec2 tile{41, 347};
+    const bool changes = kit.zone("mode", tile, {239, 125}, nullptr, HudArt::GunHover, HudArt::GunSelect) && !c.searches();
     const float w = kit.warm();
-    b.line({{59 - 4 * w, 30}, {31 - 4 * w, 58.5f}, {59 - 4 * w, 87}}, hex(0xFFFFFF), 4.2f);
-    b.diamond({50, 58.5f}, 3.5f, hex(0xFFFFFF));
-    art.rect({84, 33}, {1, 52}, hex(0xFFFFFF, .35f));
-    b.label(HudArt::Title, 33, {98, 58}, c.mode().name, hex(0xDCD9D2));
+    art.cover(c.art.find(std::string("tile:") + mode.id), tile, {239, 125}, {1, 1, 1}, 1.1f + .05f * w);
+    b.shade({tile.x, tile.y + 50}, {239, 75}, hex(0x0F1923, 0), hex(0x0F1923, .8f));
+    kit.border(tile, {239, 125}, hex(0x8B979F, .6f + .4f * w));
+    art.rect({tile.x + 64, tile.y + 123.5f}, {111, 2}, hex(0xECE8E1, .9f));
+    b.picture(std::string("mode:") + mode.id, {tile.x + 10, tile.y + 88}, {27, 27}, kCream);
+    b.label(HudArt::Title, 19, {tile.x + 43, tile.y + 102.5f}, mode.name, kCream);
+    if (changes) c.choosing = true, c.openedAt = time;
+    const auto row = [&](const char* id, const char* text, float y, float tall, const char* icon, bool on) {
+        ImGui::BeginDisabled(!on);
+        const bool pressed = kit.zone(id, {41, y}, {239, tall}, nullptr, HudArt::MenuHover, HudArt::MenuClick);
+        ImGui::EndDisabled();
+        const float q = on ? kit.warm() : 0;
+        art.rect({41, y}, {239, tall}, on ? hex(0x0F1923, .97f) : hex(0x53575B, .92f));
+        if (q > .01f) art.rect({41, y}, {239, tall}, hex(0xECE8E1, .1f * q));
+        kit.border({41, y}, {239, tall}, on ? hex(0x5D6971, .8f + .2f * q) : hex(0x6B7075, .6f));
+        if (on) art.rect({41, y}, {3.5f, tall}, kCream);
+        b.label(HudArt::Medium, 10.5f, {58, y + tall / 2}, kit.shortened(HudArt::Medium, 10.5f, text, icon ? 170.f : 205.f), on ? kCream : hex(0x85898C), Brush::Left, .1f);
+        if (icon) b.picture(icon, {235, y + tall / 2 - 15}, {30, 30}, on ? kCream : hex(0xA0A3A5));
+        return pressed;
+    };
+    if (row("range", "ENTER RANGE", 477, 50, "icon:range", true)) return go(L"Skins");
+    if (row("code", "PARTY CODE", 532, 50, "icon:code", true)) c.tell("There is no party to join: here you play alone.", time);
+    if (row("closed", c.me.closedParty ? "PARTY CLOSED" : "PARTY OPEN", 587, 52, nullptr, true)) c.me.closedParty = !c.me.closedParty, saveProfile();
+    const float open = kit.glide("closed party", c.me.closedParty ? 0.f : 1.f, 16), kx = 220 + 32 * open;
+    b.fill({{222, 607}, {257, 607}, {262, 613}, {257, 619}, {222, 619}}, hex(0x3A444C));
+    b.line({{222, 607}, {257, 607}, {262, 613}, {257, 619}, {222, 619}}, kCream, 1.3f);
+    b.picture(open > .5f ? "lock_open" : "lock_closed", {kx - 14, 599}, {28, 28});
+    row("leave", "LEAVE PARTY", 644, 50, "icon:leave", false);
+    // the drill is chosen here too
+    if (c.me.mode == 0 && row("drill", chosenDrill().c_str(), 712, 50, "icon:map", !c.searches())) c.go(Client::Custom, time);
 
+    // what there is to see
+    const float rx = right + 1581;
+    const auto words = [&](float y, const std::string& title, const std::string& under) {
+        b.label(HudArt::Title, 24, {rx + 16, y}, title, kCream);
+        b.label(HudArt::Regular, 11.5f, {rx + 16, y + 22.5f}, under, kCream, Brush::Left, .2f);
+    };
+    const std::vector<std::string> bundles = c.art.names("bundle:");
+    if (!bundles.empty()) {
+        const std::string& today = bundles[size_t(std::time(nullptr) / 86400) % bundles.size()];
+        const std::string shown = "bundle:" + (test.on ? "Hypebeast3" : today);
+        if (kit.zone("featured", {rx, 184}, {239, 319}, nullptr, HudArt::GunHover, HudArt::GunSelect)) c.go(Client::Store, time);
+        const float q = kit.warm();
+        const HudImage* tall = c.art.find(shown + ":tall");
+        art.cover(tall ? tall : c.art.find(shown), {rx, 184}, {239, 319}, {1, 1, 1}, 1 + .04f * q);
+        b.shade({rx, 383}, {239, 120}, hex(0x0B0F16, 0), hex(0x0B0F16, .85f));
+        kit.border({rx, 184}, {239, 319}, hex(0x8B979F, .5f + .5f * q));
+        words(461.5f, "FEATURED", "COLLECTION");
+    }
+    {
+        if (kit.zone("event", {rx, 508}, {239, 160}, nullptr, HudArt::GunHover, HudArt::GunSelect)) c.me.mode = 1, saveProfile();
+        const float q = kit.warm();
+        art.cover(c.art.find("tile:deathmatch"), {rx, 508}, {239, 160}, {.8f, .8f, .8f}, 1.05f + .05f * q);
+        b.shade({rx, 540}, {239, 128}, hex(0x0B0F16, .1f), hex(0x0B0F16, .85f));
+        kit.border({rx, 508}, {239, 160}, hex(0x4D7FD6, .9f));
+        // the light that runs around it
+        const float beat = .75f + .25f * std::sin(float(time) * 3);
+        for (const float s : {-1.f, 1.f}) {
+            const float e = s < 0 ? rx : rx + 239;
+            const std::vector<ImVec2> bolt{{e - s * 34, 508}, {e - s * 2, 536}, {e + s * 15, 572}, {e + s * 9, 606}, {e - s * 6, 628}, {e - s * 30, 668}};
+            b.line(bolt, hex(0x3F7BFF, .35f * beat), 6);
+            b.line(bolt, hex(0xA9CBFF, .95f * beat), 1.5f);
+        }
+        b.label(HudArt::Title, 24, {rx + 16, 574}, "DEATHMATCH", kCream);
+        b.label(HudArt::Medium, 11, {rx + 16, 606}, "NEW UPDATE", kCream);
+        kit.paragraph(HudArt::Regular, 9.2f, {rx + 16, 614}, 212, "Up to 13 bots that fight each other and you, in the whole map. First to 40 kills.", kCream);
+    }
+    {
+        if (kit.zone("news", {rx, 672}, {239, 160}, nullptr, HudArt::GunHover, HudArt::GunSelect)) c.news = true;
+        const float q = kit.warm();
+        art.cover(c.art.find("card:Star_Gazing:W"), {rx, 672}, {239, 160}, {.75f, .75f, .75f}, 1.05f + .05f * q);
+        b.shade({rx, 740}, {239, 92}, hex(0x0B0F16, 0), hex(0x0B0F16, .9f));
+        kit.border({rx, 672}, {239, 160}, hex(0xB9C0C4, .85f));
+        kit.border({rx + 1, 673}, {237, 158}, hex(0xB9C0C4, .6f));
+        b.label(HudArt::Medium, 10.5f, {rx + 10, 794}, "HAPPY HOLIDAYS: BUDDIES,", kCream);
+        const float x = b.label(HudArt::Medium, 10.5f, {rx + 10, 807.5f}, "RANKS AND A NEW MENU!", kCream);
+        b.picture("icon:link", {rx + 15 + x, 802}, {10, 10}, kCream);
+        for (int k = 0; k < 4; k++) k ? b.disc({rx + 98 + 14 * float(k), 825.5f}, 1.8f, kCream) : b.diamond({rx + 98, 825.5f}, 3, hex(0x6FD9BE));
+    }
+    {
+        if (kit.zone("notes", {rx, 837}, {239, 59}, nullptr, HudArt::GunHover, HudArt::GunSelect)) c.news = true;
+        art.rect({rx, 837}, {239, 59}, hex(0x0F1923, .97f));
+        kit.border({rx, 837}, {239, 59}, hex(0x5D6971, .8f + .2f * kit.warm()));
+        art.rect({rx, 837}, {3.5f, 59}, hex(0xFF4655));
+        b.label(HudArt::Title, 18.5f, {rx + 10, 860}, "PATCH NOTES", kCream);
+        b.label(HudArt::Regular, 10, {rx + 10, 880}, kNews, kCream, Brush::Left, .8f);
+    }
+
+    // the button
+    const ImVec2 at{m - 110, low + 963};
     if (c.searches()) {
         const long gone = long(time - c.since);
         char clock[16];
-        std::snprintf(clock, sizeof clock, "%02ld:%02ld", gone / 60, gone % 60);
-        if (kit.zone("cancel", {m - 110, 34}, {50, 50}) && c.found < 0) c.since = -1, sayClient(ClientArt::Cancelled);
-        const ImVec2 x{m - 85, 58.5f};
-        b.diamond(x, 20, hex(0x0E1722, .85f));
-        b.diamond(x, 20, hex(0xB2505C, .6f + .4f * kit.warm()), 1.2f);
-        for (const float s : {-1.f, 1.f}) b.line({{x.x - 6.5f, x.y - 6.5f * s}, {x.x + 6.5f, x.y + 6.5f * s}}, hex(0xFFFFFF), 2);
-        b.label(HudArt::Title, 42, {m - 2, 47}, clock, hex(0xF3F1EC), Brush::Middle);
-        b.label(HudArt::Medium, 11.8f, {m - 1, 86}, std::string("SEARCHING") + std::string("...", size_t(time * 2) % 3 + 1), hex(0xE8EEF2), Brush::Middle, .7f);
+        std::snprintf(clock, sizeof clock, "%ld:%02ld", gone / 60, gone % 60);
+        b.label(HudArt::Title, 36, {m, low + 922}, clock, kCream, Brush::Middle);
+        b.label(HudArt::Medium, 10.5f, {m, low + 890}, "IN QUEUE", kGreen, Brush::Middle, 1);
+        if (heroButton(b, "cancel", at, {220, 52}, hex(0x2A3842), c.found < 0)) c.since = -1, sayClient(ClientArt::Cancelled);
+        b.label(HudArt::Title, 24, {m, low + 989}, "CANCEL", hex(0xECE8E1, c.found < 0 ? 1.f : .4f), Brush::Middle);
+    } else {
+        if (heroButton(b, "start", at, {220, 52}, hex(0xFF4655))) startSearch();
+        b.label(HudArt::Title, 24.5f, {m, low + 989}, mode.place ? "PLAY" : "FIND MATCH", kCream, Brush::Middle);
     }
-
-    // who is here, in the other corner
-    const float right = kit.width();
-    b.picture("logo_large", {right - 74, 36}, {52, 52}, hex(0xFF4655));
-    art.rect({right - 259, 29}, {160, 65}, hex(0x3B4A5C, .75f));
-    if (kit.zone("myself", {right - 323, 29}, {224, 65})) c.picksCard = true;
-    art.rect({right - 259, 29}, {160, 65}, hex(0xFFFFFF, .1f * kit.warm()));
-    b.picture("card:" + c.me.card + ":S", {right - 323, 29}, {64, 65});
-    b.label(HudArt::Medium, 15.5f, {right - 247, 51}, kit.shortened(HudArt::Medium, 15.5f, c.me.name, 140), hex(0xFFFFFF), Brush::Left, .7f);
-    b.label(HudArt::Medium, 11, {right - 247, 77}, "#" + c.me.tag, hex(0xFFFFFF), Brush::Left, .5f);
-    const auto here = [&](float x) { b.disc({x, 85}, 7.5f, hex(0x17232F)), b.disc({x, 85}, 6, hex(0x86E01E)); };
-    here(right - 270);
-
-    // the player in the middle, and the places nobody is in: every drill is played alone
-    static constexpr struct { float x, top; } kEmpty[]{{-293.5f, 224}, {292, 224}, {-583, 233}, {573, 231}};
-    const auto arrives = [&](int k) {
-        const float part = std::clamp((age - .05f * float(k)) / .3f, 0.f, 1.f);
-        return 1 - (1 - part) * (1 - part) * (1 - part);
-    };
-    for (int k = 3; k >= 0; k--) {
-        const auto& q = kEmpty[k];
-        const float in = arrives(k + 1), px = m + q.x, top = q.top + 30 * (1 - in);
-        constexpr float wide = 241, tall = 503;
-        b.shade({px - wide / 2, top}, {wide, tall}, hex(0x2A3E52, .42f * in), hex(0x2A3E52, 0));
-        art.image(c.art.find("frame_pattern"), {px - wide / 2, top}, {wide, tall * .88f}, hex(0x9FB6C8, .3f * in));
-        art.rect({px - wide / 2, top}, {wide, 1.2f}, hex(0xC9D8E2, .5f * in));
-        for (const float s : {0.f, wide - 1}) b.shade({px - wide / 2 + s, top}, {1.2f, tall}, hex(0xC9D8E2, .4f * in), hex(0xC9D8E2, 0));
-        b.diamond({px, 517}, 32, hex(0xFFFFFF, .22f * in), 1);
-        art.rect({px - 11, 515.3f}, {22, 3.4f}, hex(0xFFFFFF, .5f * in));
-        art.rect({px - 1.7f, 506}, {3.4f, 22}, hex(0xFFFFFF, .5f * in));
-    }
-    {
-        const float in = arrives(0), top = 192 + 30 * (1 - in);
-        drawSeat(b, {c.me.card, c.me.name, c.me.title, c.me.level()}, m, top, 1, in);
-        if (kit.zone("seat", {m - 140, top}, {280, 540})) c.picksCard = true;
-    }
-
-    // who can come in
-    const float tx = m + 483;
-    b.label(HudArt::Medium, 12.2f, {tx, 202}, c.me.closedParty ? "CLOSED PARTY" : "OPEN PARTY", hex(0xE8EEF2), Brush::Left, 1.4f);
-    if (kit.zone("closed", {tx, 186}, {216, 32})) c.me.closedParty = !c.me.closedParty, saveProfile();
-    const float on = kit.glide("closed party", c.me.closedParty ? 1.f : 0.f, 16), kx = tx + 166 + 33 * on;
-    const HudColor edge = hex(0xFFFFFF, .95f), lit = hex(0x45E8B4, on);
-    for (float glow = 5; glow > 0 && on > .05f; glow--) b.disc({kx, 201.5f}, 12 + 2 * glow, hex(0x45E8B4, .06f * on));
-    b.fill({{tx + 148, 201.5f}, {tx + 157, 192.5f}, {tx + 205, 192.5f}, {tx + 205, 210.5f}, {tx + 157, 210.5f}}, hex(0x2F8F74, .35f + .55f * on));
-    b.line({{tx + 148, 201.5f}, {tx + 157, 192.5f}, {tx + 205, 192.5f}, {tx + 205, 210.5f}, {tx + 157, 210.5f}}, edge, 1.4f, true);
-    art.rect({tx + 156, 198.5f}, {std::max(kx - tx - 166, 0.f), 6}, lit);
-    b.disc({kx, 201.5f}, 12, hex(0xFFFFFF));
-    b.picture("icon:lock", {kx - 10.5f, 191.5f}, {18, 18}, hex(0x2A2E36));
-
-    // the button
-    const bool busy = c.searches();
-    b.label(HudArt::Medium, 10.6f, {m, 957}, busy ? "CURRENTLY IN QUEUE" : c.isDeathmatch() ? c.mode().details : chosenDrill(), hex(0xE8EEF2, .9f), Brush::Middle, .6f);
-    const bool starts = kit.zone("start", {m - 135, 969}, {270, 69}, nullptr, HudArt::Silent, HudArt::Silent);
-    const float over = busy ? 0 : kit.warm(), held = kit.held();
-    kit.border({m - 135, 969}, {270, 69}, hex(0xFFFFFF, busy ? .28f : .55f + .4f * over));
-    // the frame is open in the middle of its sides
-    for (const float side : {m - 136, m + 133}) art.rect({side, 993}, {4, 21}, hex(0x0D2335));
-    const HudColor body = busy ? hex(0x6E8494, .32f) : hex(0xFF4655, .95f);
-    art.rect({m - 129 + 2 * over, 976 + over}, {258 - 4 * over, 58 - 2 * over}, body);
-    if (!busy) art.rect({m - 129 + 2 * over, 976 + over}, {258 - 4 * over, 58 - 2 * over}, hex(0xFFFFFF, .14f * over + .12f * held));
-    b.label(HudArt::Title, 39, {m, 1005}, "START", busy ? hex(0xB9C7D2, .42f) : hex(0xFFFBF5), Brush::Middle, 2.2f);
-    if (starts && !busy) startSearch();
-    if (!busy) {
-        const auto button = [&](const char* name, const std::string& icon, float x) {
-            const bool pressed = kit.zone(name, {x, 976}, {190, 56}, nullptr, HudArt::MenuHover, HudArt::MenuClick);
-            kit.border({x, 976}, {190, 56}, hex(0xFFFFFF, .25f + .5f * kit.warm()));
-            art.rect({x, 976}, {190, 56}, hex(0xFFFFFF, .05f + .08f * kit.warm()));
-            b.picture(icon, {x + 14, 991}, {26, 26});
-            b.label(HudArt::Medium, 11, {x + 52, 1004}, name, hex(0xFFFFFF), Brush::Left, .9f);
-            return pressed;
-        };
-        if (button("CHANGE MODE", std::string("mode:") + c.mode().id, m + 158)) c.choosing = true, c.openedAt = time;
-        if (!c.isDeathmatch() && button("CHANGE DRILL", "icon:search", m + 358)) c.go(Client::Custom, time);
-    }
-
-    // the chat of the party
-    art.rect({10, 1018}, {427, 42}, hex(0x0A1522, .72f));
-    b.line({{31, 1030}, {58, 1030}, {58, 1046}, {39, 1046}, {35, 1050}, {35, 1046}, {31, 1046}}, hex(0xE8EEF2), 1.8f, true);
-    for (const float y : {1035.f, 1040.f}) art.rect({36, y}, {17, 1.6f}, hex(0xE8EEF2));
-    art.rect({75, 1030}, {1, 17}, hex(0xFFFFFF, .4f));
-    ImGui::SetCursorScreenPos(b.at({92, 1029}));
-    ImGui::PushFont(art.font(HudArt::Regular), art.letterHeight(HudArt::Regular, 11) * art.unit() / ImGui::GetStyle().FontScaleDpi);
-    ImGui::PushStyleColor(ImGuiCol_FrameBg, 0);
-    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2{0, 0});
-    ImGui::SetNextItemWidth(330 * art.unit());
-    if (ImGui::InputTextWithHint("##party chat", "type here...", c.chat, sizeof c.chat, ImGuiInputTextFlags_EnterReturnsTrue) && c.chat[0]) {
-        chat.say(ChatLog::Channel::Match, c.me.name + ": " + c.chat, time);
-        c.chat[0] = 0;
-    }
-    ImGui::PopStyleVar();
-    ImGui::PopStyleColor();
-    ImGui::PopFont();
-
-    b.picture("icon:mail", {right - 149, 1014}, {36, 36}, hex(0xE8EEF2));
-    b.label(HudArt::Bold, 9.5f, {right - 115, 1053}, std::to_string(c.me.matches.size()), hex(0x45E8B4), Brush::Middle);
-    b.diamond({right - 114, 1021}, 4, hex(0x45E8B4));
-    b.disc({right - 87, 1032}, 1.6f, hex(0xFFFFFF, .5f));
-    if (kit.zone("career", {right - 155, 1010}, {56, 52})) c.go(Client::Career, time);
-    if (kit.zone("settings", {right - 70, 1010}, {50, 50})) page = GeneralPage;
-    b.picture("icon:settings", {right - 64, 1016}, {33, 33}, hex(0xFFFFFF, .9f + .1f * kit.warm()));
+    clientFrame(-1);
 }
 
-// Every mode, over the lobby.
+// A checkpoint of the day: the four sides of a diamond, lit from the top, clockwise.
+void App::clientCheckpoint(ImVec2 at, float r, int number, int lit, bool whole, bool current, float points) {
+    const Brush b{kit, kit.art, program.client->art};
+    b.diamond(at, r - 4, hex(0x0F1923, .8f));
+    const float gap = r * .1f;
+    static constexpr ImVec2 kEnds[]{{0, -1}, {1, 0}, {0, 1}, {-1, 0}};
+    for (int k = 0; k < 4; k++) {
+        const ImVec2 f = kEnds[k], t = kEnds[(k + 1) % 4];
+        const float l = r * 1.02f, sx = (t.x - f.x) * gap, sy = (t.y - f.y) * gap;
+        const ImVec2 from{at.x + f.x * l + sx, at.y + f.y * l + sy}, to{at.x + t.x * l - sx, at.y + t.y * l - sy};
+        b.line({from, to}, whole ? hex(0x6F7B80) : k < lit ? kGreen : hex(current ? 0x3A444B : 0x333C43), r * .1f);
+    }
+    if (whole) {
+        const float k = r / 43;
+        b.line({{at.x - 13 * k, at.y + 1 * k}, {at.x - 4 * k, at.y + 9.5f * k}, {at.x + 14 * k, at.y - 8.5f * k}}, kGreen, 6 * k);
+        return;
+    }
+    b.label(HudArt::Title, points, at, std::to_string(number), current ? kCream : hex(0x5B6368), Brush::Middle);
+    if (!current) return;
+    static constexpr ImVec2 kNext[]{{0, -1}, {1, 0}, {0, 1}, {-1, 0}};
+    const ImVec2 n = kNext[lit % 4];
+    b.art.rect({at.x + n.x * r * 1.02f - 2.2f, at.y + n.y * r * 1.02f - 3}, {4.5f, 6}, kCream);
+}
+
+// Every mode that can be played, over the lobby.
 void App::clientModes() {
     Client& c = *program.client;
     const Brush b{kit, kit.art, c.art};
     HudArt& art = kit.art;
-    const float wide = kit.width(), m = kit.center(), part = std::clamp(float(time - c.openedAt) / .18f, 0.f, 1.f), in = 1 - (1 - part) * (1 - part);
-    b.glass({0, 0}, {wide, 1080}, hex(0x05080C, .82f * in));
-    art.rect({0, 540 - 444 * in}, {wide, 888 * in}, hex(0x0F1B26, .985f));
-    if (in < .9f) return;
-    b.label(HudArt::Title, 34, {m + 3, 145}, "CHOOSE A MODE", hex(0xECE8E1), Brush::Middle);
-    for (const float s : {-1.f, 1.f}) {
-        const ImVec2 inner{m + 3 + s * 128, 143}, outer{m + 3 + s * 318, 143};
-        s < 0 ? b.across({outer.x, 142.5f}, {190, 1.4f}, hex(0xECE8E1, .2f), hex(0xECE8E1, .5f)) : b.across({inner.x, 142.5f}, {190, 1.4f}, hex(0xECE8E1, .5f), hex(0xECE8E1, .2f));
-        b.diamond(outer, 3, hex(0xECE8E1, .5f));
+    const float part = std::clamp(float(time - c.openedAt) / .14f, 0.f, 1.f), in = 1 - (1 - part) * (1 - part);
+    art.rect({0, 50}, {kit.width() - 60, kit.height() - 50}, hex(0x000000, .55f * in));
+    const ImVec2 at{294 - 20 * (1 - in), 174}, size{402, 798};
+    art.rect(at, size, hex(0x0F1923, .985f * in));
+    const HudColor edge = hex(0x6F7F87, in);
+    for (const float y : {at.y, at.y + size.y - 1.5f}) {
+        const float gap = y == at.y ? 76.f : 16.f;
+        art.rect({at.x, y}, {size.x / 2 - gap, 1.5f}, edge);
+        art.rect({at.x + size.x / 2 + gap, y}, {size.x / 2 - gap, 1.5f}, edge);
     }
-    const ImVec2 cross{m + 820, 143};
-    const bool closes = kit.zone("close", {cross.x - 26, cross.y - 26}, {52, 52});
-    for (const float s : {-1.f, 1.f})
-        for (const float t : {-1.f, 1.f}) b.line({{cross.x + 3 * t, cross.y + 3 * t * s}, {cross.x + (15 + 2 * kit.warm()) * t, cross.y + (15 + 2 * kit.warm()) * t * s}}, hex(0xECE8E1), 3);
-    if (closes) c.choosing = false;
+    for (const float x : {at.x, at.x + size.x - 1.5f}) art.rect({x, at.y}, {1.5f, size.y}, edge);
+    b.fill({{at.x + 138, at.y - 1}, {at.x + 263, at.y - 1}, {at.x + 260, at.y + 5}, {at.x + 141, at.y + 5}}, edge);
+    b.fill({{at.x + 201, at.y + size.y - 7}, {at.x + 207, at.y + size.y}, {at.x + 195, at.y + size.y}}, edge);
+    if (in < .9f) return;
 
-    constexpr ImVec2 kSize{816, 520};
-    for (int k = 0; k < int(Client::kModes.size()); k++) {
-        const Client::Mode& q = Client::kModes[size_t(k)];
-        const ImVec2 at{m - 828 + (kSize.x + 24) * float(k), 300};
-        ImGui::PushID(k);
-        const bool chosen = kit.zone("mode", at, kSize, nullptr, HudArt::MenuHover, HudArt::MenuClick);
-        ImGui::PopID();
+    float y = 196;
+    int chosen = -1;
+    const auto row = [&](const char* name, bool is) {
+        const bool pressed = kit.zone(name, {at.x + 9, y}, {373, 32}, nullptr, HudArt::MenuHover, HudArt::MenuClick);
         const float w = kit.warm();
-        art.cover(c.art.find(std::string("tile:") + q.id), at, kSize, {1, 1, 1}, 1 + .04f * w);
-        b.shade({at.x, at.y + kSize.y * .5f}, {kSize.x, kSize.y * .5f}, hex(0x0B141D, 0), hex(0x0B141D, .92f));
-        if (k == c.me.mode) {
-            art.image(c.art.find("tile_selected"), at, kSize, hex(0x1FF0B4, .78f));
-            b.fill({at, {at.x + 56, at.y}, {at.x, at.y + 56}}, hex(0x1FF0B4));
-            b.fill({{at.x + kSize.x, at.y + kSize.y}, {at.x + kSize.x - 92, at.y + kSize.y}, {at.x + kSize.x, at.y + kSize.y - 92}}, hex(0x1FF0B4));
+        art.rect({at.x + 9, y}, {373, 32}, hex(0x273138));
+        if (w > .01f) art.rect({at.x + 9, y}, {373, 32}, hex(0xECE8E1, .14f * w));
+        b.label(HudArt::Medium, 12, {at.x + 22, y + 16.5f}, name, kCream, Brush::Left, .2f);
+        if (is) b.line({{at.x + 354, y + 17}, {at.x + 361, y + 23.5f}, {at.x + 375, y + 9}}, kCream, 4.5f);
+        y += 37;
+        return pressed;
+    };
+    const auto title = [&](const char* name) {
+        b.label(HudArt::Title, 24, {at.x + 13, y + 13}, name, kCream);
+        y += 40;
+    };
+    std::string group;
+    for (size_t k = 0; k < Client::kModes.size(); k++) {
+        if (group != Client::kModes[k].group) {
+            if (!group.empty()) y += 13;
+            title((group = Client::kModes[k].group).c_str());
         }
-        kit.border(at, kSize, hex(0x8FA3AD, .55f + .45f * w));
-        art.rect({at.x + kSize.x * .28f, at.y + kSize.y - 2.5f}, {kSize.x * .44f, 3}, hex(0xC9D3D8, .75f + .25f * w));
-        const float ty = at.y + kSize.y - 76, name = b.label(HudArt::Title, 36, {at.x + 30, ty}, q.name, hex(0xECE8E1));
-        b.picture(std::string("mode:") + q.id, {at.x + 52 + name, ty - 20}, {40, 40}, hex(0xECE8E1));
-        b.label(HudArt::Regular, 12, {at.x + 31, ty + 38}, kit.shortened(HudArt::Regular, 12, q.about, kSize.x - 150), hex(0xECE8E1, .8f));
-        if (!chosen) continue;
-        c.me.mode = k;
+        if (row(Client::kModes[k].name, int(k) == c.me.mode)) chosen = int(k);
+    }
+    y += 13;
+    title("CUSTOM");
+    const bool custom = row("CUSTOM GAME", false);
+    if (chosen >= 0) {
+        c.me.mode = chosen;
         c.choosing = false;
         saveProfile();
-    }
+    } else if (custom) c.go(Client::Custom, time);
+    else if (const ImVec2 mouse = ImGui::GetIO().MousePos; kit.zone("outside", {0, 50}, {kit.width() - 60, kit.height() - 50}, nullptr, HudArt::Silent, HudArt::Silent) && !(mouse.x > at.x * art.unit() && mouse.x < (at.x + size.x) * art.unit() && mouse.y > at.y * art.unit() && mouse.y < (at.y + size.y) * art.unit()))
+        c.choosing = false;
 }
 
 // What START plays: the drill chosen, or that it is any of them.
@@ -274,9 +284,7 @@ std::string App::chosenDrill() {
         for (const auto& [map, title] : mapNames)
             for (const SavedDrill& d : drillsOf(textOf(map)))
                 if (d.file.filename().string() == file) {
-                    std::string name = d.title;
-                    for (char& l : name) l = char(std::toupper(static_cast<unsigned char>(l)));
-                    return name;
+                    return upper(d.title);
                 }
     return "RANDOM DRILL";
 }
@@ -295,7 +303,7 @@ void App::clientCards() {
         for (const float t : {-1.f, 1.f}) b.line({{m + 820 + 3 * t, 143 + 3 * t * s}, {m + 820 + 15 * t, 143 + 15 * t * s}}, hex(0xECE8E1), 3);
 
     // as the others will see it
-    drawSeat(b, {c.me.card, c.me.name, c.me.title, c.me.level(), false}, m - 660, 215, .9f, 1);
+    drawCard(b, {c.me.card, c.me.name, c.me.title, c.me.level(), false, c.me.showsRank ? c.me.ranked.bestRank() : 0}, {m - 660, 230}, 1, 1);
     if (!std::exchange(c.renames, true)) std::snprintf(c.typed, sizeof c.typed, "%s", c.me.name.c_str());
     b.label(HudArt::Medium, 10, {m - 800, 884}, "NAME", hex(0xECE8E1, .6f), Brush::Left, 1);
     if (kit.typing(c.typed, sizeof c.typed, "Your name", {m - 800, 896}, {280, 44}, 12) && c.typed[0]) c.me.name = c.typed;

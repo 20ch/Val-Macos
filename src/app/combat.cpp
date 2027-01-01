@@ -85,6 +85,16 @@ void App::drillKills() {
     drillStreak = drill->number();
     // the last one of a round, for the skins with a finisher
     if (drill->remaining() >= 0) Weapon::match.last = drill->remaining() == 1;
+    if (!hasClient()) return;
+    auto& medals = program.client->me.medals;
+    const int now = Weapon::match.inRound;
+    if (now >= 5 && std::exchange(roundKills, now) < 5) medals[Profile::Aces]++;
+    roundKills = now;
+    if (!deathmatch || firstKilled) return;
+    int all = 0, mine = 0;
+    for (const Deathmatch::Standing& s : deathmatch->table()) all += s.kills, mine += s.who < 0 ? s.kills : 0;
+    firstKilled = all > 0;
+    if (all == 1 && mine == 1) medals[Profile::FirstBloods]++;
 }
 
 void App::backToStart() {

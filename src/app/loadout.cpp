@@ -312,6 +312,8 @@ void App::startReaders() {
         if (std::filesystem::exists(bannersFolder / L"list.txt", e)) banner.init(renderer.dev(), bannersFolder, bannerError);
         else readingBanners = bannerReader.init({"kill-banners", textOf(dataFolder)});
     }
+    if (level.isMenu && refreshes() && !isCurrent(MenuMusic::fileOf(dataFolder, MenuMusic::Home), MenuMusic::kVersion))
+        readingMusic = musicReader.init({"music", textOf(dataFolder / L"music")});
     banner.skull(settings.skull > 0);
     // the banners are there but the skull is not: reads only it
     if (hasWeapons && !readingBanners && !std::filesystem::exists(bannersFolder / L"tex" / L"Base_Emblem.mature.tex", e))
@@ -385,6 +387,11 @@ void App::pollReaders() {
             skyRead = true;
             openBackdrop();
         }
+    }
+    if (static double checked = 0; readingMusic && isTime(checked, time)) {
+        const int r = musicReader.check();
+        if (r) readingMusic = false;
+        if (r == 1 && program.music) program.music->again();
     }
     if (static double checked = 0; readingSurfaces && isTime(checked, time)) {
         const int r = surfacesReader.check();

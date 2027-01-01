@@ -38,7 +38,8 @@ public:
     const HudImage* find(const std::string& name) const;
 
     // Drawing. begin gives the size of the screen; positions and sizes come in units of the 1080 lines.
-    void begin(ImVec2 screen);
+    // least: how many units wide it is at least; on a screen that is not as wide as it is tall for that, there are more than 1080 lines
+    void begin(ImVec2 screen, float least = 0);
     // Everything goes to this list until the next call; null: behind the windows.
     void onto(ImDrawList* list) { list_ = list; }
     ImDrawList* list() const { return list_ ? list_ : ImGui::GetBackgroundDrawList(); }
@@ -46,6 +47,7 @@ public:
     ImFont* font(Face face) const { return fonts_[face] ? fonts_[face] : ImGui::GetFont(); }  // the common one, before the file is read
     float letterHeight(Face face, float points) const { return points * 96 / 72 * heights_[face]; }  // in units, as ImGui sizes a font
     float width() const { return width_; }  // of the screen, in units
+    float height() const { return height_; }
     // Takes to another place what was drawn since drawn() gave that number. where: from units to the screen, in pixels
     int drawn() const;
     void take(int since, const std::function<ImVec2(ImVec2)>& where) const;
@@ -109,7 +111,7 @@ private:
     mutable P<ID3D11Texture2D> screen_;  // what was drawn so far, for the blur
     mutable P<ID3D11ShaderResourceView> screenView_;
     ImDrawList* list_ = nullptr;
-    float scale_ = 1, width_ = 1920;
+    float scale_ = 1, width_ = 1920, height_ = 1080;
 };
 
 struct HudPack {

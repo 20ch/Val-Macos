@@ -1,4 +1,5 @@
 // Loose magazine, casings and the drawing of the weapon on screen.
+#include "game/weapons/clip_pose.h"
 #include "game/weapons/weapon_internal.h"
 #include <random>
 
@@ -323,7 +324,7 @@ void Weapon::draw(Renderer& v, const Camera& cam, const Light& light, const Vec3
         const std::vector<MaterialCpu>* mat;
         const Package* owner;
         Matrix root;
-        const Hands* agent = nullptr;  // drawn with its own textures and paints
+        const Hands* look = nullptr;  // drawn with its own textures and paints: the hands of the agent, or what hangs from the weapon
     };
     std::vector<Part> parts;
     parts.reserve(16);
@@ -607,6 +608,29 @@ void Weapon::draw(Renderer& v, const Camera& cam, const Light& light, const Vec3
             }
             parts.push_back({&e.m, os, &package(1).mat, &package(1), root});
         }
+    if (buddy.get() != std::exchange(lastBuddy_, buddy.get())) buddySwing_.still();
+    if (Matrix point; buddy && !inLens && transformPoint("Gun_Buddy", ga, point)) {
+        tBuddy_ += dtFx_;
+        const Model& mount = buddy->look.model;
+        const Matrix root = point * worldA;
+        auto g = placed(mount, mount.base);
+        const Matrix rest = g[size_t(buddy->ring)] * root, ring = buddySwing_.step(rest, dtFx_), swings = rigidInverse(rest) * ring;
+        BoneMatrices os{};
+        std::vector<char> hangs(g.size());
+        for (size_t i = 0; i < g.size() && i < os.size(); i++) {
+            hangs[i] = int(i) == buddy->ring || (mount.parents[i] >= 0 && hangs[size_t(mount.parents[i])]);
+            // what the ring carries turns with it
+            os[i] = mount.inverse[i] * g[i] * root;
+            if (hangs[i]) os[i] = os[i] * swings;
+        }
+        parts.push_back({&mount, os, &buddy->look.mat, nullptr, root, &buddy->look});
+        std::vector<Bone> pose = buddy->charm.base;
+        if (buddy->moves) play(buddy->charm, *buddy->moves, tBuddy_, true, 1, pose);
+        g = placed(buddy->charm, pose);
+        os = {};
+        for (size_t i = 0; i < g.size() && i < os.size(); i++) os[i] = buddy->charm.inverse[i] * g[i] * ring;
+        parts.push_back({&buddy->charm, os, &buddy->look.mat, nullptr, ring, &buddy->look});
+    }
     bool muted = false;
     Matrix barrelPiece{};
     bool hasBarrel = false;
@@ -672,10 +696,10 @@ void Weapon::draw(Renderer& v, const Camera& cam, const Light& light, const Vec3
             parts.push_back({m, os, unseen_ < 3 ? &p.mat : &owner->mat, unseen_ < 3 ? &p : owner, worldA});
         unseen_++;
     }
-    const auto swapOf = [](const Part& p) { return p.agent || p.owner->fx.wears.empty() ? nullptr : &p.owner->fx.wears; };
+    const auto swapOf = [](const Part& p) { return p.look || p.owner->fx.wears.empty() ? nullptr : &p.owner->fx.wears; };
     const auto drawPart = [&](const Part& p, const int* priority) {
-        pi_.originals.mark = p.agent || p.m == &model(0) ? Paints::kHands : Paints::kWeapon;
-        pi_.draw(x, *p.m, p.os, *p.mat, p.agent ? p.agent->tex : p.owner->tex, p.agent ? p.agent->pin : p.owner->pin, p.root,
+        pi_.originals.mark = (hands && p.look == hands.get()) || p.m == &model(0) ? Paints::kHands : Paints::kWeapon;
+        pi_.draw(x, *p.m, p.os, *p.mat, p.look ? p.look->tex : p.owner->tex, p.look ? p.look->pin : p.owner->pin, p.root,
             priority != nullptr, swapOf(p), priority);
     };
     for (const Part& p : parts) drawPart(p, nullptr);
@@ -878,7 +902,7 @@ void Weapon::draw(Renderer& v, const Camera& cam, const Light& light, const Vec3
     std::vector<Particles::Layer> layers;
     for (const Part& p : parts) {
         std::map<int, bool> levels;
-        Painter::priorities(*p.m, *p.mat, p.agent ? p.agent->pin : p.owner->pin, swapOf(p), levels);
+        Painter::priorities(*p.m, *p.mat, p.look ? p.look->pin : p.owner->pin, swapOf(p), levels);
         const Vec3 away = ::transformPoint((p.m->smallest + p.m->largest) * .5f, p.root) - cam.eye;
         for (const auto& [level, bends] : levels)
             layers.push_back({level, std::sqrt(dot(away, away)), bends, [&drawPart, &p, priority = level] { drawPart(p, &priority); }});

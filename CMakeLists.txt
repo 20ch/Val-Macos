@@ -41,6 +41,7 @@ add_library(val_rules STATIC
   src/game/maps/map_parts.cpp
   src/game/maps/ways.cpp
   src/game/modes/narration.cpp
+  src/game/modes/ranked.cpp
   src/game/player/footsteps.cpp
   src/game/player/movement.cpp
   src/game/rhythm/auto_map.cpp
@@ -92,6 +93,7 @@ add_library(val_game STATIC
   src/game/modes/game_mode.cpp
   src/game/ui/countdown.cpp
   src/game/ui/kill_banner.cpp
+  src/game/weapons/buddy.cpp
   src/game/weapons/hands.cpp
   src/game/weapons/impacts.cpp
   src/game/weapons/particles.cpp
@@ -119,6 +121,7 @@ add_executable(Val-Macos WIN32
   src/app/abilities.cpp
   src/app/app.cpp
   src/app/loading.cpp
+  src/app/buddies.cpp
   src/app/chat.cpp
   src/app/combat.cpp
   src/app/crosshair_view.cpp
@@ -141,12 +144,14 @@ add_executable(Val-Macos WIN32
   src/app/menu/buy_menu.cpp
   src/app/menu/client/client.cpp
   src/app/menu/client/client_art.cpp
-  src/app/menu/client/client_home.cpp
+  src/app/menu/client/client_career.cpp
+  src/app/menu/client/client_frame.cpp
   src/app/menu/client/client_lobby.cpp
   src/app/menu/client/client_loadout.cpp
   src/app/menu/client/client_match.cpp
   src/app/menu/client/client_pages.cpp
   src/app/menu/client/client_summary.cpp
+  src/app/menu/client/menu_music.cpp
   src/app/menu/collection.cpp
   src/app/menu/crosshair_tab.cpp
   src/app/menu/main_menu.cpp
@@ -188,7 +193,7 @@ target_compile_definitions(bridge PRIVATE UNICODE _UNICODE NOMINMAX WIN32_LEAN_A
 
 enable_testing()
 set(STATS_FILE "${CMAKE_SOURCE_DIR}/tests/weapon_stats.txt")
-foreach(name lz4 abilities chat movement recoil bots crosshair rhythm light attack_drill deathmatch defense_drill drill_code spike narration walls ways scene)
+foreach(name lz4 abilities chat movement recoil bots crosshair rhythm light attack_drill deathmatch defense_drill drill_code spike narration ranked walls ways scene)
   add_executable(${name}_tests tests/${name}_tests.cpp)
   target_link_libraries(${name}_tests PRIVATE val_rules)
   target_compile_definitions(${name}_tests PRIVATE STATS_FILE="${STATS_FILE}")
@@ -198,6 +203,9 @@ endforeach()
 add_test(NAME ready_drills COMMAND drill_code_tests ${CMAKE_SOURCE_DIR}/assets/drills)
 add_executable(kill_banner_tests tests/kill_banner_tests.cpp)
 target_link_libraries(kill_banner_tests PRIVATE val_game)
+add_executable(buddy_tests tests/buddy_tests.cpp)
+target_link_libraries(buddy_tests PRIVATE val_game)
+add_test(NAME buddy COMMAND buddy_tests)
 add_test(NAME kill_banner COMMAND kill_banner_tests ${CMAKE_BINARY_DIR}/data/banners -)
 add_executable(fake_game WIN32 tests/fake_game.cpp)
 add_executable(update_tests tests/update_tests.cpp)

@@ -1,14 +1,10 @@
 // What the Collection has of the player next to the weapons: the card and the wheel of expressions, with the list of sprays.
 #include "app/app.h"
+#include "app/menu/client/client_parts.h"
 #include <algorithm>
 #include <cmath>
 
 namespace {
-    std::string upper(std::string t) {
-        for (char& c : t) c = char(std::toupper(static_cast<unsigned char>(c)));
-        return t;
-    }
-
     constexpr ImVec2 kTo[Profile::kSprays]{{0, -1}, {1, 0}, {0, 1}, {-1, 0}};
 
     // Where the mouse is taken for a place of the wheel.
@@ -55,32 +51,16 @@ int expressionAt(ImVec2 from, float r) {
 void App::clientLoadout(float x, float wide) {
     Client& c = *program.client;
     const Brush b{kit, kit.art, c.art};
-    HudArt& art = kit.art;
-    const float k = wide / 240, m = x + wide / 2, top = 149;
-    kit.middle(HudArt::Title, 25 * std::min(k * 1.1f, 1.f), {m, 116}, "PLAYER CARDS", MenuKit::cream());
-    const bool opens = kit.zone("player card", {x, top}, {wide, 545 * k}, nullptr, HudArt::GunHover, HudArt::GunSelect);
-    const float w = kit.warm();
-    const auto p = [&](float a, float y) { return ImVec2{m + a * k, top + y * k}; };
-    const HudImage* card = c.art.find("card:" + c.me.card + ":L");
-    // whole as far as the name, and then it fades in the point of the frame
-    const auto at = [&](float a, float y, float alpha) { return Brush::Corner{p(a, y), {(a + 110) / 220, std::clamp((y - 8) / 525, 0.f, 1.f)}, alpha}; };
-    b.fill({p(-110, 8), p(110, 8), p(110, 442), p(32, 524), p(-32, 524), p(-110, 442)}, hex(0x0B1A28, .5f));
-    b.cut(card, {at(-110, 8, 1), at(110, 8, 1), at(110, 338, 1), at(-110, 338, 1)}, 1 + .12f * w);
-    b.cut(card, {at(-110, 372, .6f), at(110, 372, .6f), at(110, 442, .4f), at(32, 524, .05f), at(-32, 524, .05f), at(-110, 442, .4f)}, .8f);
-    const HudColor edge = hex(0xE9F4FA, .75f + .25f * w);
-    art.rect(p(-119, 0), {238 * k, 5 * k}, hex(0xECEFF2));
-    for (const float s : {-1.f, 1.f}) {
-        b.line({p(116 * s, 8), p(116 * s, 338)}, hex(0xE9F4FA, .4f), 1.3f);
-        b.line({p(116 * s, 372), p(116 * s, 444), p(32 * s, 526), p(32 * s, 545)}, edge, 1.8f);
-    }
-    art.rect(p(-119, 338), {238 * k, 34 * k}, hex(0xF5D06E));
-    b.label(HudArt::Medium, 11.5f * k, p(0, 355.5f), kit.shortened(HudArt::Medium, 11.5f * k, c.me.name, 210 * k), hex(0x2A2A22), Brush::Middle, .4f);
-    b.label(HudArt::Medium, 9 * k, p(0, 388), upper(c.me.title), hex(0xECE8E1, .85f), Brush::Middle, 1.6f);
+    const float m = x + wide / 2;
+    kit.middle(HudArt::Title, 25, {m, 146}, "PLAYER CARDS", MenuKit::cream());
+    const bool opens = kit.zone("player card", {m - 103, 185}, {206, 500}, nullptr, HudArt::GunHover, HudArt::GunSelect);
+    drawCard(b, {c.me.card, c.me.name, c.me.title, c.me.level(), false, c.me.showsRank ? c.me.ranked.bestRank() : 0}, {m, 190}, .84f, 1);
+    if (const float w = kit.warm(); w > .01f) kit.border({m - 104, 186}, {208, 420}, hex(0xECE8E1, .8f * w));
     if (opens) c.picksCard = true;
 
-    const float r = 128 * k;
-    const ImVec2 wheel{m, 882};
-    kit.middle(HudArt::Title, 25 * std::min(k * 1.1f, 1.f), {m, 882 - r - 28}, "EXPRESSIONS", MenuKit::cream());
+    constexpr float r = 121;
+    const ImVec2 wheel{m, 872};
+    kit.middle(HudArt::Title, 25, {m, 722}, "EXPRESSIONS", MenuKit::cream());
     int lit = -1;
     float strong = 0;
     for (size_t n = 0; n < Profile::kSprays; n++) {

@@ -31,6 +31,8 @@ static class Refresh {
         var stem = Path.GetFileNameWithoutExtension(file);
         switch (name) {
             case "Game.hud": return Hud.Read(p, file);
+            case "Client.hud": return Client.Read(p, file);
+            case "Buddies.hud": return Weapon.Buddies(p, file);
             case "Sky.map": new Map(p, "Ascent").ConvertSky(file); return 0;
             case "Bot.bot": new Weapon(p).Bot(file); return 0;
             case "Spike.spike": new Weapon(p).Spike(file); return 0;
@@ -46,6 +48,8 @@ static class Refresh {
             case "hands": return Weapon.Hands(p, data, stem, true);
             case "agents": return Weapon.AgentBodies(p, data, stem, true);
             case "voices": return Weapon.Voices(p, data, stem, true);
+            case "buddies": return Weapon.Buddy(p, stem, file);
+            case "music": return Sounds.Music(p, Path.GetDirectoryName(file)!);
             case "icons": return Icons.Everything(p, data, stem);
             case "skins":
                 var l = Directory.GetFiles(data, "*.skins").SelectMany(File.ReadAllLines).Select(x => x.Split('\t'))

@@ -20,6 +20,9 @@ if (args.Length < 1) {
           impacts <output.fx>                            marks and blood
           hud <output.hud>                               drawings and fonts of the HUD
           client <output.hud>                            what the main menu shows: lobby, queues, cards, agents and bundles
+          buddies <output.hud>                           pictures and names of what may hang from a weapon
+          buddy <name> <output.buddy>                    one of them
+          music <folder>                                 the music of the menus
           icons <data folder> [part of the name]         pictures of the skins, for the Collection
           bot <output.bot>                               the bot
           spike <output.spike>                           the spike and its defuser
@@ -91,6 +94,9 @@ if (args[0] == "bot") {
 if (args[0] == "table") return Keep(args[1], Stats.Table(p, args[1]));  // stats of the 20 weapons, for the weapons panel: table <file>
 if (args[0] == "hud") return Keep(args[1], Hud.Read(p, args[1]));
 if (args[0] == "client") return Keep(args[1], Client.Read(p, args[1]));
+if (args[0] == "buddies") return Keep(args[1], Weapon.Buddies(p, args[1]));
+if (args[0] == "buddy") return Keep(args[2], Weapon.Buddy(p, args[1], args[2]));
+if (args[0] == "music") return Keep(Path.Combine(args[1], "home.music"), Sounds.Music(p, args[1]));
 if (args[0] == "icons") return Icons.Everything(p, args[1], args.ElementAtOrDefault(2));
 if (args[0] == "spike") {
     new Weapon(p).Spike(args[1]);

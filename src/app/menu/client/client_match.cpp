@@ -1,15 +1,12 @@
 // Around a match: it was found, who plays it, and how it ended.
 #include "app/app.h"
+#include "app/menu/client/client_parts.h"
 #include <algorithm>
 #include <cmath>
 
 namespace {
     struct Shown { std::string name, agent, card, title; };
 
-    std::string upper(std::string t) {
-        for (char& c : t) c = char(std::toupper(static_cast<unsigned char>(c)));
-        return t;
-    }
 }
 
 // Over the lobby, until the place starts to open.
@@ -150,7 +147,7 @@ void App::clientResult() {
         b.label(HudArt::Medium, 12, {x, top + 127}, "SCORE", faint, Brush::Middle, .9f);
         b.label(HudArt::Medium, 19.5f, {x, top + 162}, std::to_string(r.score), white, Brush::Middle, .7f);
         b.label(HudArt::Medium, 12, {x, top + 196}, "KDA", faint, Brush::Middle, .9f);
-        b.label(HudArt::Medium, 19.5f, {x, top + 228}, std::to_string(r.kills) + " / " + std::to_string(r.deaths) + " / 0", white, Brush::Middle, .7f);
+        b.label(HudArt::Medium, 19.5f, {x, top + 228}, std::to_string(r.kills) + " / " + std::to_string(r.deaths) + " / " + std::to_string(r.assists), white, Brush::Middle, .7f);
     }
     const float last = eased(.9f, .4f);
     const bool skips = kit.zone("skip", {m - 178, 944}, {302, 70}, nullptr, HudArt::MenuHover, HudArt::MenuClick);
@@ -159,6 +156,7 @@ void App::clientResult() {
     b.label(HudArt::Medium, 18, {m - 27, 980}, "SKIP", hex(0x1B2A30, last), Brush::Middle, 1.2f);
     const long earned = r.xp() + r.kills * 20;
     b.label(HudArt::Medium, 12, {m - 27, 1046}, "+" + std::to_string(earned) + " XP   -   " + r.mode + "   -   " + upper(mapTitle(std::wstring(r.map.begin(), r.map.end()))), hex(0xFFFFFF, .7f * last), Brush::Middle, 1);
+    clientRating({m + 520, 640}, r, eased(.7f, .9f));
     if (!skips) return;
     c.result.reset();
     c.go(Client::Lobby, time);

@@ -26,7 +26,7 @@ App::App(Options o, Program& p)
       abilitiesReader(dataFolder, L"abilities.log"),
       surfacesFolder(dataFolder / L"surfaces"), surfacesReader(dataFolder, L"surfaces.log"),
       narrator(dataFolder / L"voices"), voicesReader(dataFolder, L"voices.log"),
-      skyReader(dataFolder, L"sky.log"),
+      skyReader(dataFolder, L"sky.log"), musicReader(dataFolder, L"music.log"), buddyReader(dataFolder, L"buddies.log"),
       statsFile(dataFolder / L"WeaponStats.txt"), statsReader(dataFolder, L"stats.log"), bannersFolder(dataFolder / L"banners"),
       bannerReader(dataFolder, L"banners.log"), hudFile(dataFolder / L"Game.hud"), hudReader(dataFolder, L"hud.log"),
       handsFolder(dataFolder / L"hands"), handsReader(dataFolder, L"hands.log"),
@@ -71,6 +71,7 @@ int App::run(HINSTANCE instance) {
     if (!isOpen || !startRhythm()) return 1;
     mode = makeGameMode(level);
     kit.say = [this](MenuKit::Cue cue) { say(cue); };
+    kit.picture = [this](const char* name) -> const HudImage* { return hasClient() ? program.client->art.find(name) : nullptr; };
     pictures.init(renderer.dev(), dataFolder / L"icons");
     if (rhythm || level.isMenu) ui.menuOpen = true;  // to pick a song, or where to go
     backToStart();
@@ -304,6 +305,7 @@ bool App::frame() {
     pollSpike();
     pollAbilities();
     pollWeapons();
+    pollBuddies();
     // in a drill, the end of the round is what brings the player back
     if (playing() && (drill ? drill->over() : life <= 0 && time - diedAt > mode->respawnDelay())) respawn();
     alive = life > 0;
@@ -347,6 +349,7 @@ bool App::frame() {
     updateChat();
     sound.update(test.on ? test.volume : settings.volume);
     menuSounds();
+    menuMusic();
     if (test.on) testSound();
 
     beginInterface();

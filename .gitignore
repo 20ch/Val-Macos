@@ -33,6 +33,9 @@ play/
 /banners/
 /surfaces/
 /voices/
+/sprays/
+/buddies/
+/music/
 /WeaponStats.txt
 *.weapon
 *.hands
@@ -45,6 +48,9 @@ play/
 *.fx
 *.hud
 *.spike
+*.spray
+*.buddy
+*.music
 *.abilities
 *.tex
 *.sounds
