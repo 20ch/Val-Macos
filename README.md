@@ -1,0 +1,140 @@
+<div align="center">
+
+<img src="assets/logo.png" width="140" alt="Val-Macos">
+
+# Val-Macos
+
+**An aim and skins trainer with the feel, the weapons and the look of VALORANT, on your Mac.**<br>
+No Windows, no Vanguard, and VALORANT does not have to be installed.
+
+<p>
+<img alt="macOS 14 or newer" src="https://img.shields.io/badge/macOS-14%2B-0f1923?style=flat-square&logo=apple&logoColor=white">
+<img alt="Apple silicon" src="https://img.shields.io/badge/Apple%20silicon-only-0f1923?style=flat-square">
+<img alt="C++20 and Direct3D 11" src="https://img.shields.io/badge/C%2B%2B20-Direct3D%2011%20on%20Metal-0f1923?style=flat-square">
+<img alt="GPL 3.0" src="https://img.shields.io/badge/License-GPL%203.0-ff4655?style=flat-square">
+</p>
+
+[Install](#install) · [Play](#play) · [Update](#update) · [How it works](#how-it-works) · [Problems](#problems) · [Credits](#credits)
+
+<img src="assets/screenshot.jpg" width="900" alt="A Vandal with a skin on Ascent, with an enemy ahead">
+
+</div>
+
+## What is in it
+
+- **Ascent**, with its doors, its glass and its light, to walk or to train in
+- **Every weapon and skin**, with its animations, sounds, effects and kill banners
+- **Drills** you make yourself: attack or defense, with or without the spike, and a code to share them
+- **Bots** that peek, sidestep, listen and trade
+- **Jett**, with her four abilities
+- **Rhythm mode**: orbs to shoot, to the music of a video
+
+## Install
+
+You need a Mac with Apple silicon, macOS 14 or newer and **45 GB free**.
+
+```sh
+softwareupdate --install-rosetta        # once, if you never did
+xcode-select --install                  # the same
+brew install gh zstd && gh auth login
+
+gh repo clone 20ch/Val-Macos ~/Games/Val-Macos
+cd ~/Games/Val-Macos
+mac/install.sh
+```
+
+Keep it out of iCloud Drive. The script stops once to ask for the key: write it in `.env` and run it again.
+
+| In `.env` | |
+| --- | --- |
+| `VAL_AES_KEY` | The key of the packages of VALORANT, for its current version: `0x` and 64 hexadecimal digits. This project does not provide it |
+| `VAL_MAPPINGS` | Leave it as it is: the script downloads the right ones |
+
+Then open **Val-Macos** in Applications. The first time, it reads the map, the weapons and the sounds, which takes about a minute.
+
+The script can be stopped and run again at any time, and goes on from where it was. Everything stays in this folder, except
+`/Applications/Val-Macos.app`; to uninstall, delete both.
+
+## Play
+
+| Key | | Key | |
+| --- | --- | --- | --- |
+| `B` | Buy menu | `C` | Smoke, hold to bend it |
+| `Esc` | Match, Collection and settings | `Q` | Updraft |
+| `F5` | Start the drill again | `E` | Tailwind, and again to dash |
+| `F` | Use a door | `X` | Blade Storm |
+| `Y` | Inspect the weapon | `Space` | Jump, hold to glide |
+| `Tab` | Scoreboard | `4` | Hold to defuse |
+| `Enter` | Chat, with everything that was said | `G` | Plant the spike, in the editor |
+
+They can be changed in the Controls page.
+
+- **Skins:** Collection, in the main menu or with `Esc`. A new skin takes a few seconds the first time.
+- **Your own drill:** choose *Walk the map*, press `Esc` and open the editor in the Match page. Place the bots, say where they look and where they
+  come out, and mark where you start.
+- **If it stutters:** lower the resolution in the Video page.
+
+Your settings, drills and songs are in `play/settings.ini`, `drills/` and `beatmaps/`.
+
+## Update
+
+```sh
+cd ~/Games/Val-Macos && git pull && mac/install.sh
+```
+
+Do the same after a patch of VALORANT. Only what changed is downloaded, with the new mappings. Some patches change the key: the script
+says so, and then it goes in `.env`.
+
+## How it works
+
+```
+Val-Macos.app ─▶ Wine + Game Porting Toolkit ─▶ the game, in C++ and Direct3D 11
+                                                  │  asks for a map, a weapon, a skin
+                                                  ▼
+  valorant/  ─▶ the extractor, native on Apple silicon ─▶ data/
+```
+
+The game is a Windows program, and the Game Porting Toolkit of Apple turns its Direct3D 11 into Metal. What reads the files of VALORANT runs
+directly on the Mac. The files come from the same public servers as the ones of the Riot Client, and are only read.
+
+| Folder | |
+| --- | --- |
+| `src/engine`, `src/game`, `src/app` | Video, sound and collision; weapons, bots and modes; menus and main loop |
+| `tools/extractor` | Reads the files of VALORANT |
+| `mac` | Everything that is only for the Mac: installer, launcher, bridge and downloads |
+| `tests` | Automatic tests, run by GitHub on every change |
+
+More in [Architecture](docs/ARCHITECTURE.md), [Testing](docs/TESTING.md), [Adding an agent](docs/NEW_AGENT.md),
+[Adding a mode](docs/NEW_MODE.md) and [Beatmaps](docs/BEATMAPS.md).
+
+## Problems
+
+| | |
+| --- | --- |
+| *SOMETHING IS MISSING* when it opens | `Enter` tries again. The reason is in the last lines of `data/setup*.log` |
+| The key does not open the files | It is from another version of VALORANT |
+| It does not open at all | Look at `build/last-run.log`. Some antivirus programs put files of Wine in quarantine |
+| The video of a song does not show | Videos depend on Media Foundation, which Wine only has in part. Not tested yet |
+
+## What never goes here
+
+The key, the mappings and everything read from VALORANT stay on your computer: git ignores them, and a check stops a push that has any of them.
+Do not send them to anyone, not even in an issue.
+
+## Credits
+
+Val-Macos is built on **[ValEngine](https://github.com/koalabrezo/ValEngine)** 1.14.02, by **[koalabrezo](https://github.com/koalabrezo)**.
+The engine, the game, its modes and the extractor are that work. Thank you.
+
+Changed here, since January 2027: the native extractor and the bridge to it, the installer, the launcher and the downloads for macOS, the build, the name, the
+logo and this documentation. The updater of Windows is off.
+
+It also stands on [CUE4Parse](https://github.com/FabianFG/CUE4Parse), [Dear ImGui](https://github.com/ocornut/imgui), [Wine](https://www.winehq.org) and
+the [builds of Gcenx](https://github.com/Gcenx/game-porting-toolkit). The whole list is in [THIRD_PARTY.md](THIRD_PARTY.md).
+
+## License
+
+[GNU GPL 3.0](LICENSE), the same as the original.
+
+A free project made by fans, not affiliated with Riot Games nor endorsed by it. VALORANT and everything read from it belong to Riot Games,
+whose terms do not allow extracting its files: use it at your own discretion.

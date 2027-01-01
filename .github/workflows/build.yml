@@ -1,0 +1,54 @@
+# Builds and tests the programs that run under Wine. A tag such as v1.00.00 also publishes them, and mac/install.sh takes them from there.
+name: Build
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+    paths-ignore: ['**.md', 'assets/screenshot*', 'docs/**']
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  programs:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: No key and nothing of the game
+        shell: powershell
+        run: tools/check_clean.ps1
+      - name: What a change of the extractor affects
+        shell: powershell
+        run: tools/affected.ps1
+      - name: The tag is the version
+        if: github.ref_type == 'tag'
+        shell: bash
+        run: test "$GITHUB_REF_NAME" = "v$(cut -d. -f1-3 VERSION | tr -d '\r\n')"
+      # with its runtime inside: Wine does not have the one of Visual C++
+      - name: Build
+        shell: bash
+        run: |
+          cmake -S . -B build -A x64 -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded
+          cmake --build build --config Release --parallel
+      - name: Test
+        shell: bash
+        run: ctest --test-dir build -C Release --output-on-failure
+      - name: Package
+        shell: bash
+        run: |
+          mkdir -p package/play/extractor
+          cp build/launcher/Release/Val-Macos.exe package/
+          cp build/Release/Val-Macos.exe package/play/
+          cp build/bridge/Release/extractor.exe package/play/extractor/
+          cp VERSION package/play/version.txt
+          cd package && 7z a -tzip ../Val-Macos.zip .
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Val-Macos
+          path: Val-Macos.zip
+      - name: Release
+        if: github.ref_type == 'tag'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" Val-Macos.zip --title "Val-Macos ${GITHUB_REF_NAME#v}" --notes 'Installed by `mac/install.sh`. See the README.'

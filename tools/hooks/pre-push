@@ -1,0 +1,3 @@
+#!/bin/sh
+# What goes to GitHub has to pass tools/check_clean.py. mac/install.sh turns this on.
+exec /usr/bin/python3 -I tools/check_clean.py
