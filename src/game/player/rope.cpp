@@ -18,8 +18,10 @@ namespace {
         return n.z > .7f ? Vec3{0, 0, 1} : n;
     }
 
+    // away from the first point; not too close to the ends, where there is nothing on one side
     Vec3 towards(const RopeCpu& r, float along) {
-        const Vec3 d = ropePoint(r, along + 5) - ropePoint(r, along - 5);
+        const float most = std::max(5.f, r.lengths.back() - 5), at = along < 5 ? 5 : along > most ? most : along;
+        const Vec3 before = ropePoint(r, at - 5), after = ropePoint(r, at + 5), d = after - before;
         return d * (1 / std::max(1e-3f, lengthOf(d)));
     }
 
@@ -36,12 +38,13 @@ namespace {
 }
 
 Vec3 ropePoint(const RopeCpu& r, float along) {
-    if (along <= 0) return r.way.front();
-    const auto k = std::upper_bound(r.lengths.begin(), r.lengths.end(), along);
-    if (k == r.lengths.end()) return r.way.back();
-    const size_t i = size_t(k - r.lengths.begin());
-    const float from = r.lengths[i - 1], t = (along - from) / std::max(1e-3f, r.lengths[i] - from);
-    return r.way[i - 1] + (r.way[i] - r.way[i - 1]) * t;
+    const size_t last = std::min(r.way.size(), r.lengths.size()) - 1;
+    for (size_t i = 1; i <= last; i++) {
+        if (along > r.lengths[i]) continue;
+        const float from = r.lengths[i - 1], t = std::max(0.f, along - from) / std::max(1e-3f, r.lengths[i] - from);
+        return r.way[i - 1] + (r.way[i] - r.way[i - 1]) * t;
+    }
+    return r.way[last];
 }
 
 float ropeNearest(const RopeCpu& r, const Vec3& p) {
@@ -109,7 +112,7 @@ bool stepRope(Player& j, const Command& c, const std::vector<RopeCpu>& ropes, fl
     }
     j.ride = wanted > j.ride ? std::min(wanted, j.ride + kAcceleration * dt) : std::max(wanted, j.ride - kAcceleration * dt);
     j.along += j.ride * dt;
-    const Vec3 way = towards(r, std::clamp(j.along, 5.f, std::max(5.f, whole - 5)));
+    const Vec3 way = towards(r, j.along);
     const bool start = j.along <= 0, end = j.along >= whole;
     j.along = std::clamp(j.along, 0.f, whole);
     j.aside = j.aside * std::exp(-kGathers * dt);

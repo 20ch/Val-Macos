@@ -97,6 +97,7 @@ static void ropes(const MovementSettings& a) {
 }
 
 int main() {
+    std::setvbuf(stdout, nullptr, _IONBF, 0);  // what was said before a crash is seen
     const MovementSettings a;
     ropes(a);
     const Box surface{{-9000, -9000, -50}, {9000, 9000, 0}};
