@@ -38,7 +38,6 @@ bool RhythmStage::init(Renderer& renderer, const WallScreen& wall, const std::fi
     std::string& error) {
     wall_ = wall;
     folder_ = folder;
-    window_ = window;
     canvas_ = std::make_unique<ImDrawList>(ImGui::GetDrawListSharedData());
     listSongs();
     return screen_.init(renderer.dev(), {wall.center, wall.width}, {wall.videoCenter, wall.videoWidth}, error) && space_.init(renderer, wall, error)
@@ -301,7 +300,7 @@ void RhythmStage::edit(const std::filesystem::path& file, bool isNew) {
     if (video_.isOnlySound()) video_.open(map_.video);  // the editor always needs the image
     video_.pause();
     phase_ = Phase::Loading;
-    editor_ = std::make_unique<RhythmEditor>(file_, map_, isNew, video_, picker_, window_);
+    editor_ = std::make_unique<RhythmEditor>(file_, map_, isNew, video_, picker_);
 }
 
 void RhythmStage::closeEditor() {
@@ -326,7 +325,7 @@ bool RhythmStage::drawEditor(Renderer& renderer, MenuKit& kit, Settings& setting
 bool RhythmStage::drawSongs(MenuKit& kit, Settings& settings) {
     // files put in the folder by hand show up by themselves
     if (ImGui::GetTime() - listedAt_ > 2 && !ImGui::IsAnyItemActive()) listSongs();
-    if (kit.side("NEW SONG FROM A VIDEO")) picker_.open(window_);
+    if (kit.side("NEW SONG FROM A VIDEO")) picker_.open();
     if (kit.side("OPEN THE FOLDER")) {
         std::error_code e;
         std::filesystem::create_directories(folder_, e);

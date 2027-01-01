@@ -23,6 +23,9 @@ The game is a Windows program that runs under Wine, where the Game Porting Toolk
   the code it leaves in `build/run`. The extractor takes the paths of Wine (`Z:\...`) as paths of the Mac.
 - **The chunks of the skins are LZ4**, opened by `src/engine/core/lz4.h`: this Wine has no decompression of Windows.
 - **Shaders** are compiled by the `d3dcompiler_47.dll` of Microsoft, in `play/`: the one of Wine does not know all of HLSL.
+- **Songs** are decoded by macOS: the Media Engine of Windows is empty in this Wine. `mac/media.swift` sends the whole sound and then the images, one by
+  one, through a local connection (`src/engine/video/mac_media.cpp`), and `VideoPlayer` plays them: the sound says what time it is. It also opens the
+  window that chooses a file. A slower song in the editor sounds lower too.
 - **VALORANT is not installed.** `mac/manifest.py` downloads only its packages, from the servers the Riot Client uses, and after a
   game update only what changed.
 - The programs are built by GitHub (`.github/workflows/build.yml`), with the runtime of Visual C++ inside. `mac/install.sh` takes the latest release.

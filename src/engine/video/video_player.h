@@ -1,5 +1,5 @@
-// Plays a video file, with its sound, into a texture. Decoding, sound output and synchronization are done by Windows (Media
-// Foundation); the application only asks for the image of each frame.
+// Plays a video file, with its sound, into a texture. macOS decodes it (mac_media.h), the sound goes out through XAudio2 and says what time it
+// is, and the images follow it; the application only asks for the image of each frame.
 #pragma once
 #include "engine/audio/sound_track.h"
 #include <d3d11.h>

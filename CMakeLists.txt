@@ -73,10 +73,11 @@ add_library(val_engine STATIC
   src/engine/render/glass.cpp
   src/engine/render/sign.cpp
   src/engine/render/ball_paint.cpp
+  src/engine/video/mac_media.cpp
   src/engine/video/video_player.cpp)
 target_include_directories(val_engine PRIVATE ${IMGUI})
 target_compile_definitions(val_engine PUBLIC UNICODE _UNICODE NOMINMAX WIN32_LEAN_AND_MEAN)
-target_link_libraries(val_engine PUBLIC val_rules gdi32 d3d11 dxgi d3dcompiler xaudio2 ole32 oleaut32 mfplat mfuuid mfreadwrite)
+target_link_libraries(val_engine PUBLIC val_rules gdi32 d3d11 dxgi d3dcompiler xaudio2 ole32 oleaut32 ws2_32)
 
 # Weapons, bots, levels and modes on top of the engine.
 add_library(val_game STATIC

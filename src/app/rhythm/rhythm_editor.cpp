@@ -24,9 +24,8 @@ namespace {
     }
 }
 
-RhythmEditor::RhythmEditor(const std::filesystem::path& file, const Beatmap& map, bool isNew, VideoPlayer& video, FilePicker& picker,
-    HWND window)
-    : file_(file), map_(map), saved_(map), video_(video), picker_(picker), window_(window) {
+RhythmEditor::RhythmEditor(const std::filesystem::path& file, const Beatmap& map, bool isNew, VideoPlayer& video, FilePicker& picker)
+    : file_(file), map_(map), saved_(map), video_(video), picker_(picker) {
     reading_ = std::async(std::launch::async, readAudioPeaks, map.video, kPeaksPerSecond);
     if (isNew) listen();
     video_.setRate(rate_);
@@ -568,7 +567,7 @@ void RhythmEditor::songRows(MenuKit& kit, ImVec2 at, ImVec2 size) {
     char title[128]{};
     std::snprintf(title, sizeof title, "%s", map_.title.c_str());
     if (kit.text("Title", title, sizeof title)) map_.title = title;
-    if (kit.buttons({"CHANGE THE VIDEO"}, {}, copying_.valid()) == 0) picker_.open(window_);
+    if (kit.buttons({"CHANGE THE VIDEO"}, {}, copying_.valid()) == 0) picker_.open();
     kit.note(kit.shortened(HudArt::Regular, 10.5f, textOf(map_.video.filename()), size.x - 10));
     videoCopy(kit);
     kit.slider("Preparation", map_.approach, 300, 2000, 0, "From the orb appearing to its timing", nullptr, " ms");

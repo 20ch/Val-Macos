@@ -27,7 +27,7 @@ No Windows, no Vanguard, and VALORANT does not have to be installed.
 - **Drills** you make yourself: attack or defense, with or without the spike, and a code to share them
 - **Bots** that peek, sidestep, listen and trade
 - **Jett**, with her four abilities
-- **Rhythm mode**: orbs to shoot, to the music of a video. It does not play yet on the Mac: see [Problems](#problems)
+- **Rhythm mode**: orbs to shoot, to the music of a video.
 
 ## Install
 
@@ -73,6 +73,8 @@ They can be changed in the Controls page.
   20 GB: what the variants of a skin have in common is kept only once, compressed.
 - **Your own drill:** choose *Walk the map*, press `Esc` and open the editor in the Match page. Place the bots, say where they look and where they
   come out, and mark where you start.
+- **Your own song:** in the Rhythm mode, press *New song from a video* and choose an MP4 with music, such as a music video. The orbs are placed by
+  themselves, from what it hears: shoot the taps on time and keep firing on the holds. Move them in the editor, or just play. *Show the Video* puts the video behind them.
 - **If it stutters:** lower the resolution in the Video page.
 
 Your settings, drills and songs are in `play/settings.ini`, `drills/` and `beatmaps/`.
@@ -115,7 +117,8 @@ More in [Architecture](docs/ARCHITECTURE.md), [Testing](docs/TESTING.md), [Addin
 | *SOMETHING IS MISSING* when it opens | `Enter` tries again. The reason is in the last lines of `data/setup*.log` |
 | The key does not open the files | It is from another version of VALORANT |
 | It does not open at all | Look at `build/last-run.log`. Some antivirus programs put files of Wine in quarantine |
-| A song of the rhythm mode never starts | Known: it plays the video with the Media Engine of Windows, which is empty in this Wine |
+| *macOS cannot read this video* | Songs play what QuickTime plays: MP4, M4V and MOV. Convert MKV, WebM or AVI first |
+| The orbs are late or early | *Timing Offset*, in the settings of the `Esc` menu: a few milliseconds, or more with Bluetooth headphones |
 
 ## What never goes here
 

@@ -90,7 +90,6 @@ private:
     std::vector<SpaceScene::Ball> balls() const;
 
     std::filesystem::path folder_, file_;
-    HWND window_ = nullptr;
     std::vector<Song> songs_;
     double listedAt_ = -9;
     char filter_[64]{};

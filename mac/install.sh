@@ -1,7 +1,7 @@
 #!/bin/zsh
 # Installs Val-Macos in this folder, or brings it up to date. What is already there is not done again, so it can be stopped and called again.
 #   mac/install.sh              everything
-#   mac/install.sh game app     only these steps, in this order: tools wine programs extractor settings game app
+#   mac/install.sh game app     only these steps, in this order: tools wine programs media extractor settings game app
 # Nothing is written outside this folder, except /Applications/Val-Macos.app.
 set -e -u -o pipefail
 root=${0:A:h:h}
@@ -61,6 +61,15 @@ step_programs() {
     fi
     [[ -f play/d3dcompiler_47.dll ]] || fetch https://github.com/mozilla/fxc2/raw/master/dll/d3dcompiler_47.dll play/d3dcompiler_47.dll \
         ad8c7ce7f6f353da5e2cf816e1a69f1ec14011612e8041e4f9bb6ebed3e0fa4e4ebc069155a0c66e23811467012c201893b9b3b7a947d089ce2c749d5e8910c6
+}
+
+# What plays the songs of the rhythm mode, with the video decoder of macOS
+step_media() {
+    local code=$(shasum mac/media.swift | cut -d' ' -f1)
+    [[ -x build/media && $(cat build/media.txt 2>/dev/null) == $code ]] && return
+    say "The video reader"
+    swiftc -O -suppress-warnings -o build/media mac/media.swift
+    print $code > build/media.txt
 }
 
 step_extractor() {
@@ -126,8 +135,8 @@ exec ${(q)root}/mac/launch.sh" > $new/Contents/MacOS/Val-Macos
 
 manifest= branch=
 steps=($@)
-(( $#steps )) || steps=(tools wine programs extractor settings game app)
-pgrep -f "Val-Macos.exe" >/dev/null && die "Close Val-Macos first."
+(( $#steps )) || steps=(tools wine programs media extractor settings game app)
+ps -axo command= | grep "Val-Macos\.exe" | grep -vqE "grep|zsh|bash" && die "Close Val-Macos first."
 for s in $steps; do
     (( $+functions[step_$s] )) || die "There is no step called $s. See the top of this file."
     step_$s

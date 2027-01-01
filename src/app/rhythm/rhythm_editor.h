@@ -17,7 +17,7 @@ public:
     enum class Exit { None, Menu, Play, PlayFromHere };
 
     // isNew: the first orbs are placed by listening to the song.
-    RhythmEditor(const std::filesystem::path& file, const Beatmap& map, bool isNew, VideoPlayer& video, FilePicker& picker, HWND window);
+    RhythmEditor(const std::filesystem::path& file, const Beatmap& map, bool isNew, VideoPlayer& video, FilePicker& picker);
     void update(float dt);
     // place: image of the room, for who prefers it to the video.
     Exit draw(MenuKit& kit, Settings& settings, ID3D11ShaderResourceView* place);
@@ -57,7 +57,6 @@ private:
     std::vector<Beatmap> undo_, redo_;
     VideoPlayer& video_;
     FilePicker& picker_;
-    HWND window_;
     SongClock clock_;
     std::future<std::vector<float>> reading_;
     std::vector<float> peaks_;  // loudness of the song, for the timeline
