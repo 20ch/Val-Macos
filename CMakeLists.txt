@@ -142,6 +142,7 @@ add_executable(Val-Macos WIN32
   src/app/menu/client/client_art.cpp
   src/app/menu/client/client_home.cpp
   src/app/menu/client/client_lobby.cpp
+  src/app/menu/client/client_loadout.cpp
   src/app/menu/client/client_match.cpp
   src/app/menu/client/client_pages.cpp
   src/app/menu/collection.cpp

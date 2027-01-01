@@ -256,10 +256,13 @@ private:
     void endMatch();
     void watchMatch();
     void sayClient(int sound);
-    std::optional<Client::Going> findMatch(const Queue& queue);
+    std::optional<Client::Going> findMatch();
     void startSearch();
     void pollSearch();
     void drawClient();
+    bool closePicker();
+    std::string chosenDrill();
+    void chooseDrill(const std::filesystem::path& file);
     bool clientBack();  // false: there was nothing open
     void testClient();
     void clientBar(int current);
@@ -267,8 +270,9 @@ private:
     void clientBackdrop();
     void clientHome();
     void clientLobby();
-    void clientQueues();
     void clientCards();
+    void clientSprays();
+    void clientLoadout(float x, float wide);
     void clientFound();
     void clientVersus(float done, float alpha);
     void clientResult();
@@ -303,7 +307,7 @@ private:
     void collectionSlot(const std::string& weaponName, ImVec2 at, ImVec2 size);
     void collectionSkins();
     void collectionAgents();
-    void collectionReading(ImVec2 at, float wide);
+    void collectionReading();
     void collectionCard(ImVec2 at, ImVec2 size, const std::string& name);
     void collectionSquare(ImVec2 at, const std::string& weaponName, const Skin* look, bool isOpen, bool isWorn);
     void deleteAllSkins();

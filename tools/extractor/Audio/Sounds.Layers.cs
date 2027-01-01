@@ -73,6 +73,17 @@ sealed partial class Sounds {
         return r;
     }
 
+    // One recording of an event, by a part of its name: the music of the menus is chosen by the state of the game, which is not followed here.
+    public List<Voice> Recording(string evt, string part, float db) {
+        foreach (var (name, d) in Event(evt).Where(s => s.Name.Contains(part, StringComparison.OrdinalIgnoreCase))) {
+            var (pcm, channels, rate) = WwiseVorbis.Read(d);
+            Log.Step("Recording read", $"{name}: {pcm.Length / (float)Math.Max(1, channels * rate):0.0} s");
+            return [new(db, 0, 0, 0, [new(pcm, channels, rate)], [])];
+        }
+        Log.Step("Notice", $"{evt} has no recording called {part}");
+        return [];
+    }
+
     // Two poles, 12 dB per octave. cutoff: part of the sample rate.
     static void Filter(short[] pcm, int channels, float cutoff, bool high) {
         var w = 2 * MathF.PI * Math.Clamp(cutoff, 1e-4f, .49f);

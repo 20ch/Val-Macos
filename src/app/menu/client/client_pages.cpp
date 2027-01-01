@@ -279,7 +279,7 @@ void App::clientStore() {
     }
 }
 
-// The list of maps and drills of this trainer, as the page to prepare a custom game.
+// The drills, by site: the one chosen waits in the lobby. The places that are not a drill open at once.
 void App::clientCustom() {
     Client& c = *program.client;
     const Brush b{kit, kit.art, c.art};
@@ -292,6 +292,11 @@ void App::clientCustom() {
     b.line({{59 - 4 * w, 30}, {31 - 4 * w, 58.5f}, {59 - 4 * w, 87}}, hex(0xFFFFFF), 4.2f);
     b.diamond({50, 58.5f}, 3.5f, hex(0xFFFFFF));
     art.rect({84, 33}, {1, 52}, hex(0xFFFFFF, .35f));
-    b.label(HudArt::Title, 33, {98, 58}, "CUSTOM GAME", hex(0xDCD9D2));
+    b.label(HudArt::Title, 33, {98, 58}, "CHOOSE A DRILL", hex(0xDCD9D2));
     mapsPage();
+    constexpr float kLeft = 76, kWide = 372;
+    const bool any = c.me.drill.empty();
+    if (kit.button(any ? "RANDOM DRILL: ON" : "RANDOM DRILL", {kLeft, 624}, {kWide, 46}, any ? MenuKit::Look::Main : MenuKit::Look::Plain)) chooseDrill({});
+    if (placeCard(L"Rhythm", {kLeft, 692}, {kWide, 120}, "RHYTHM", "")) go(L"Rhythm");
+    if (placeCard(L"Skins", {kLeft, 832}, {kWide, 120}, "SKINS RANGE", "")) go(L"Skins");
 }

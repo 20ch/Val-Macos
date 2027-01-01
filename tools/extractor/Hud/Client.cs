@@ -5,7 +5,7 @@ using CUE4Parse.UE4.Assets.Exports;
 using CUE4Parse.UE4.Assets.Exports.Texture;
 using CUE4Parse.UE4.Objects.Core.i18N;
 
-// What the main menu shows as the one of the game does: its backgrounds, the frames of the lobby, the queues, the ranks, the player cards, the agents
+// What the main menu shows as the one of the game does: its backgrounds, the frames of the lobby, the player cards, the sprays, the agents
 // with their words, the bundles and its sounds. The places and sizes are in src/app/menu/client*.cpp.
 // "TRC1"; the images, as in Game.hud; then how many texts, each with its name; then the sounds.
 static class Client {
@@ -19,18 +19,7 @@ static class Client {
         ("frame_side", Lobby + "Lobby_PlayercardFrame_Side"), ("frame_accent", Lobby + "Lobby_PlayercardFrame_BtmAccent"),
         ("frame_diamond", Lobby + "Lobby_PlayercardFrame_BtmDiamondBG1"), ("frame_diamond_other", Lobby + "Lobby_PlayercardFrame_BtmDiamondBGOther"),
         ("frame_pattern", Lobby + "Lobby_AddPlayerBG_Pattern"), ("frame_shadow", Lobby + "Lobby_Dropshadow"),
-        ("plus", Lobby + "TX_UI_Invite"), ("tile_selected", Ui + "Textures/GameModes/TX_UI_TileSelectedCover"),
-        ("tile:unrated", Ui + "Textures/GameModes/TX_UI_GameMode_Cover_Unrated"), ("tile:competitive", Ui + "Textures/GameModes/TX_UI_GameMode_Cover_Competitive"),
-        ("tile:swiftplay", Ui + "Textures/GameModes/TX_UI_GameMode_Cover_Swiftplay"), ("tile:spikerush", Ui + "Textures/GameModes/TX_UI_GameMode_Cover_SpikeRush"),
-        ("tile:deathmatch", Ui + "Textures/GameModes/TX_UI_GameMode_Cover_Deathmatch"), ("tile:teamdeathmatch", Ui + "Textures/GameModes/TX_UI_GameMode_Cover_TeamDeathmatch"),
-        ("tile:premier", Ui + "Textures/GameModes/TX_UI_GameMode_Premier"), ("tile:custom", Ui + "Textures/GameModes/TX_UI_GameMode_Cover_CustomGame"),
-        ("tile:escalation", Ui + "Textures/GameModes/TX_UI_GameMode_Cover_Escalation"), ("tile:range", Ui + "Textures/GameModes/TX_UI_GameMode_Range"),
-        ("tile:rhythm", Ui + "Textures/GameModes/TX_UI_GameMode_AROS"),
-        ("mode:unrated", Icons + "Modes/UI_Icon_Modes_Competitive"), ("mode:swiftplay", Icons + "Modes/TX_UI_Icon_Modes_SwiftPlay"),
-        ("mode:spikerush", Icons + "Modes/UI_Icon_Modes_SpikeRush"), ("mode:deathmatch", Icons + "Modes/TX_FFAModeIcon"),
-        ("mode:teamdeathmatch", Icons + "Modes/TX_UI_Icon_Modes_HURM"), ("mode:premier", Ui + "Textures/Icons/GameModes/TX_UI_Icon_GameMode_Premier"),
-        ("mode:custom", Ui + "Textures/Icons/GameModes/TX_UI_Icon_CustomGame"), ("mode:escalation", Ui + "Textures/Icons/GameModes/TX_UI_Icon_GameMode_Skirmish"),
-        ("mode:range", Icons + "HAL_Icons/TX_UI_Icon_GoToRange"),
+        ("mode:drills", Icons + "Modes/UI_Icon_Modes_Competitive"), ("mode:spikerush", Icons + "Modes/UI_Icon_Modes_SpikeRush"),
         ("icon:daily", Screens + "Progression/UniversalProgressionWidget/assets/UI_Icon_Missions_DailiesV2"),
         ("icon:clock", Screens + "Progression/UniversalProgressionWidget/assets/UI_Icon_Missions_Dailies"),
         ("icon:weekly", Screens + "Progression/UniversalProgressionWidget/assets/UI_Icon_Missions_Weeklies"),
@@ -45,6 +34,10 @@ static class Client {
     // the cards of the first seasons, and a few of later ones
     static readonly Regex Picked = new(@"^(Contracts/Character|Battlepass|Default|EpisodeKeyArt|Act1_[23]_BP|Bloomline/|SkinCards/LosMuertos"
         + "|Ep4_Act[123]_BP/(PowerFantasy|BindSchema|WeaponManufacturer|AscentMap|HavenSat|MapSchema|KAYOvs)|Ep2_Act1_BP/(OmenSage|Warriors)|Ep6_Act1_BP/(SageAndBrim|JettKJ)|Ep5_Act1_BP/UnstoppableJett)");
+    // the ones of the first seasons
+    static readonly Regex Sprayed = new(@"^(Act1_[123]_BP|Ep[2-5]_Act[123]_BP)/");
+    // what its screen plays: the announcer, two effects and the music, which goes on while the map opens
+    const string MatchFound = "Play_VO_Announcer_MatchFound+Play_UI_MatchFound_Sweetener+Play_UI_Mech_PlayButton_Mech+Play_Music_OutOfGame:MatchFound:-7";
     static readonly string[] Bundles = ["Oni", "Dragon", "Soulstealer", "Sovereign", "Hypebeast", "Cyberpunk", "Sakura", "Anime1", "Fallen", "Arcade", "Urf", "King", "Infantry2", "Wasteland",
         "Minima", "Unstoppable", "LosMuertos", "Spikes"];
 
@@ -64,10 +57,9 @@ static class Client {
             }
             images.Add((name, known));
         }
-        for (var i = 0; i <= 27; i++)
-            if (i is not (1 or 2)) images.Add(($"rank:{i}", $"/Game/UI/Shared/Competitive/CompetitiveTiers/Large/TX_CompetitiveTier_Large_{i}"));
         ReadAgents(game, images, texts);
         ReadCards(game, images, texts);
+        ReadSprays(game, images, texts);
         ReadBundles(game, images, texts);
 
         using var body = new MemoryStream();
@@ -90,7 +82,7 @@ static class Client {
                 Weapon.Text(s, text.Replace("\r\n", "\n"));
             }
             // in the order of ClientArt::Sounds
-            Weapon.SaveSounds(game, s, ["UI_HAL_Intro", "Play_UI_FindMatch_Click", "Play_UI_MainLobby_StartGameHover", "Play_UI_MainLobby_CreateLobbyCancelClick", "Play_UI_MatchFound_Sweetener",
+            Weapon.SaveSounds(game, s, ["UI_HAL_Intro", "Play_UI_FindMatch_Click", "Play_UI_MainLobby_StartGameHover", "Play_UI_MainLobby_CreateLobbyCancelClick", MatchFound,
                 "Play_UI_PlayScreen_OpenParty", "UI_Empty_Slot_Appear", "Play_UI_EoG_ScreenStart", "Play_UI_Val_MVP_Sweetener", "UI_HomeScreenVideo_SFX"], layeredFrom: 0);
         }
         File.Move(output + ".partial", output, true);
@@ -150,6 +142,22 @@ static class Client {
             var ui = new[] { stem + (number == "" ? "" : "_" + number) + "_UIData", stem + "_UIData" }.FirstOrDefault(u => Has(game, u));
             var title = ui == null ? "" : Words(Stats.Inheritance(Stats.Standard(game, ui)), "DisplayName");
             texts[$"card:{name}"] = title.Length > 0 ? title : name;
+        }
+    }
+
+    static void ReadSprays(DefaultFileProvider game, List<(string, string)> images, SortedDictionary<string, string> texts) {
+        const string folder = "/Game/Personalization/Sprays/";
+        foreach (var key in game.Files.Keys.Where(k => k.Contains("/Personalization/Sprays/") && k.EndsWith("_DisplayIcon.uasset")).Order(StringComparer.Ordinal)) {
+            var icon = Named(key);
+            if (!icon.StartsWith(folder) || !Sprayed.IsMatch(icon[folder.Length..])) continue;
+            var home = Regex.Replace(icon, "(/Materials)?/[^/]+$", "");
+            var name = home[(home.LastIndexOf('/') + 1)..];
+            if (texts.ContainsKey($"spray:{name}")) continue;
+            var ui = new[] { "_UIData", "_Level1_UIData" }.Select(e => $"{home}/{name}{e}").FirstOrDefault(u => Has(game, u));
+            var title = ui == null ? "" : Words(Stats.Inheritance(Stats.Standard(game, ui)), "DisplayName");
+            if (title.EndsWith(" Spray")) title = title[..^6];
+            images.Add(($"spray:{name}", icon));
+            texts[$"spray:{name}"] = title.Length > 0 ? title : name;
         }
     }
 

@@ -288,8 +288,9 @@ bool App::frame() {
         ui.menuOpen = test.menu || level.isMenu;
         ui.shopOpen = test.shop;
     }
-    // the main menu never closes: Esc goes back to its first page
-    if (level.isMenu && !ui.menuOpen) {
+    // the main menu never closes: Esc goes back to its first page. What is open over a page goes first
+    if (!ui.menuOpen && closePicker()) ui.menuOpen = true;
+    else if (level.isMenu && !ui.menuOpen) {
         ui.menuOpen = true;
         if (page != MatchPage || !hasClient() || !clientBack()) page = MatchPage;
     }

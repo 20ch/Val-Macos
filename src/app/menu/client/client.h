@@ -1,4 +1,4 @@
-// What the main menu remembers from one place to the next: who plays, the party, the queue chosen, the match being looked for and how the last one ended.
+// What the main menu remembers from one place to the next: who plays, the drill chosen, the match being looked for and how the last one ended.
 #pragma once
 #include "app/menu/client/client_art.h"
 #include "engine/video/video_player.h"
@@ -16,7 +16,9 @@ struct Profile {
     long xp = 0;
     bool liveHome = false;  // the video of the season behind the home, and not the picture
     bool closedParty = true;
-    std::vector<int> party{1, 0};  // places in Client::kFriends
+    std::string drill;  // the name of its file; empty: a different one each time
+    static constexpr size_t kSprays = 4;
+    std::array<std::string, kSprays> sprays{"FacePalmBrim", "ThumbsUp_KJ", "CryingJett", "LaughingFrog"};  // from the top, clockwise
 
     enum Count { Abilities, Damage, Games, Purchases, Headshots, kCounts };
     std::array<long, kCounts> counts{};
@@ -44,30 +46,18 @@ struct Profile {
     void count(Count what, long more);
 };
 
-struct Queue {
-    const char *id, *name, *about;  // id: of its picture
-    const char* icon;
-    int rounds;  // to win
-    const char* minutes;
-};
-
-struct Friend {
-    const char *name, *card, *title, *agent;
-    int level, rank;
-};
-
 struct Client {
     enum Screen { Home, Lobby, Agents, Career, Store, Custom };
-    static const std::vector<Queue> kQueues;
-    static const std::vector<Friend> kFriends;  // nobody is on the other side: they are bots, and say so
+    static constexpr const char *kMode = "DRILLS", *kIcon = "mode:drills";  // the only mode there is
+    static constexpr int kRounds = 13;  // to win
 
     ClientArt art;
     Profile me;
     std::filesystem::path file;
     Screen screen = Home;
-    int queue = 1;
-    bool choosing = false, social = true, picksCard = false, renames = false;  // what is open over the screen
-    double openedAt = -9, screenAt = -9;
+    bool social = true, picksCard = false, renames = false;  // what is open over the screen
+    int picksSpray = -1;  // the place of the wheel being chosen
+    double openedAt = -9, screenAt = -9;  // openedAt: of the screen with both teams
     std::string agent;  // looked at in the page of the agents
     int power = -1;     // of its abilities; -1: what it says of itself
 
@@ -78,8 +68,9 @@ struct Client {
         std::filesystem::path drill;
         std::string mode, title;
         bool defends = false;
-        int rounds = 13;
+        int rounds = kRounds, against = 5;  // against: the most bots of a round
     };
+    static constexpr double kFoundLasts = 3.4;  // seconds of its screen: the voice is heard whole, and the music goes on with both teams
     std::optional<Going> going;  // until the player comes back to the menu
     bool intro = false;          // the screen with both teams has to be seen
 
@@ -88,9 +79,9 @@ struct Client {
     std::mt19937 rng{std::random_device{}()};
     VideoPlayer video;
     bool videoTried = false;
-    char typed[32]{}, chat[128]{};
+    char typed[32]{}, chat[128]{}, wanted[48]{};  // wanted: the spray being looked for
 
-    const Queue& chosen() const { return kQueues[size_t(queue)]; }
+    bool picks() const { return picksCard || picksSpray >= 0; }
     bool searches() const { return since >= 0; }
-    void go(Screen s, double now) { if (screen != s) screen = s, screenAt = now; choosing = picksCard = false; }
+    void go(Screen s, double now) { if (screen != s) screen = s, screenAt = now; }
 };

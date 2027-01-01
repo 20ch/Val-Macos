@@ -85,11 +85,12 @@ App::CardPress App::drillCard(ImVec2 at, ImVec2 size, const SavedDrill& d) {
     if (kit.zone("share", {at.x + left, at.y}, {end, size.y}, nullptr, HudArt::MenuHover, HudArt::MenuClick)) press = CardPress::Share;
     const float s = kit.warm(), sHeld = kit.held();
     ImGui::EndDisabled();
-    const bool open = on && (std::max(w, s) > .3f || copied);
+    const bool open = on && (std::max(w, s) > .3f || copied), chosen = hasClient() && d.file.filename().string() == program.client->me.drill;
     art.rect(at, size, MenuKit::cream(.08f + .05f * std::max(w, s)));
     if (w > .01f) art.rect(at, {left, size.y}, MenuKit::green(.16f * w + .16f * held));
     if (s > .01f) art.rect({at.x + left, at.y}, {end, size.y}, MenuKit::green(.16f * s + .16f * sHeld));
-    art.rect(at, {3, size.y}, w > .01f ? MenuKit::green(std::max(w, .25f)) : MenuKit::cream(.25f));
+    if (chosen) art.rect(at, size, MenuKit::green(.22f));
+    art.rect(at, {3, size.y}, chosen ? MenuKit::green() : w > .01f ? MenuKit::green(std::max(w, .25f)) : MenuKit::cream(.25f));
     // on a narrow screen the name takes the place of the number
     const bool tight = kit.width() < 1700 && art.measure(HudArt::Medium, 12, d.name).x > size.x - a.x - 46;
     if (open) {
@@ -122,7 +123,8 @@ void App::mapsPage() {
     // all of them at once, with no scrolling
     const int n = int(mapNames.size()), columns = n > 6 ? 2 : 1, rows = (n + columns - 1) / columns;
     constexpr float kApart = 10;
-    const float wide = (kListWide - kApart * float(columns - 1)) / float(columns), tall = std::min(120.f, (kBottom - kTopY - kApart * float(rows - 1)) / float(rows));
+    const float wide = (kListWide - kApart * float(columns - 1)) / float(columns), end = hasClient() ? 604 : kBottom,  // under them, what is not a drill
+        tall = std::min(120.f, (end - kTopY - kApart * float(rows - 1)) / float(rows));
     for (int k = 0; k < n; k++) {
         const auto& [map, title] = mapNames[size_t(k)];
         if (placeCard(map, {kListX + (wide + kApart) * float(k % columns), kTopY + (tall + kApart) * float(k / columns)}, {wide, tall}, title, "", map == chosen)) chosen = map;
@@ -199,7 +201,7 @@ void App::mapDrills(const std::wstring& map, const std::string& title) {
             if (!kit.shows(top, kRow)) continue;
             ImGui::PushID(int(k));
             const CardPress press = drillCard({left, top}, {across, kRow}, d);
-            if (press == CardPress::Play) go(map, d.file);
+            if (press == CardPress::Play) hasClient() ? chooseDrill(d.file) : go(map, d.file);
             else if (press == CardPress::Share) shareDrill(d.file);
             ImGui::PopID();
         }

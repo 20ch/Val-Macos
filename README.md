@@ -27,7 +27,7 @@ No Windows, no Vanguard, and VALORANT does not have to be installed.
 - **23 attack drills** on Ascent, ready to play, and an editor to make your own: attack or defense, with or without the spike, and a code to share them
 - **Bots** that peek, sidestep, listen and trade
 - **Jett**, with her four abilities
-- **A main menu** with a home, a lobby, queues, missions, a career and a result screen. Everybody else in it is a bot, and it stays on your Mac
+- **A main menu** with a home, a lobby, missions, a career, a result screen, and your player card and sprays in the Collection. It stays on your Mac
 - **Rhythm mode**: orbs to shoot, to the music of a video.
 
 ## Install
@@ -72,7 +72,7 @@ They can be changed in the Controls page.
 
 - **Skins:** Collection, in the main menu or with `Esc`. A new skin takes a few seconds the first time. All of them at once take about
   20 GB: what the variants of a skin have in common is kept only once, compressed.
-- **Ready drills:** `PLAY`, `CHANGE QUEUE`, `CUSTOM GAME`, by site. In a match, `Esc`. The other queues pick one for you. *Main take*, *Site execute*, *Through Tree*, *Post plant*, *Operators*, *Pistol round*... The bots hold real
+- **Ready drills:** `PLAY`, `CHANGE DRILL`, by site, and then `START`. In a match, `Esc`. Rhythm and the skins range are in the same page. *Main take*, *Site execute*, *Through Tree*, *Post plant*, *Operators*, *Pistol round*... The bots hold real
   angles, and each round draws some of them: they peek, walk out, jump or crouch, hear your steps, fall back and, after the plant, come to defuse.
 - **Your own drill:** choose *Walk the map*, press `Esc` and open the editor in the Match page. Place the bots, say where they look and where they
   come out, and mark where you start.

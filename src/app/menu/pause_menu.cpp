@@ -39,6 +39,8 @@ void App::drawMenu() {
         drawClient();
         return kit.end();
     }
+    const bool over = page == CollectionPage && program.client && program.client->picks();
+    if (over) ImGui::BeginDisabled();
     if (client && page == CollectionPage) clientBar(1);
     else if (client) {
         // the settings, by themselves
@@ -65,6 +67,8 @@ void App::drawMenu() {
     // apart from the page: it stays where it is when the page changes
     if (!playing && !inside && !(client && page == CollectionPage)
         && kit.bottom(client ? "CLOSE SETTINGS" : level.isMenu ? "BACK TO PLAY" : page == MatchPage ? "RESUME" : page == CollectionPage ? "CLOSE COLLECTION" : "CLOSE SETTINGS", 0, MenuKit::Look::Main)) closes();
+
+    if (over) ImGui::EndDisabled();
 
     if (client && page >= GeneralPage) {
         bool& live = program.client->me.liveHome;

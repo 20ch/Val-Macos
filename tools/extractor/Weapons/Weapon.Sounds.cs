@@ -181,13 +181,14 @@ sealed partial class Weapon {
         }
     }
 
-    // layeredFrom: the sounds from this one on are read by layers
+    // layeredFrom: the sounds from this one on are read by layers. There, "a+b" is both at once, and "a:part:dB" the recording of a with that in its name.
     public static void SaveSounds(DefaultFileProvider game, BinaryWriter w, List<string> sounds, bool enemy = false, int layeredFrom = int.MaxValue) {
         w.Write(sounds.Count);
         var soundsReader = sounds.Count > 0 ? new Sounds(game) { Enemy = enemy } : null;
         foreach (var (k, s) in sounds.Index()) {
             Text(w, s);
-            var vz = k >= layeredFrom ? soundsReader!.Layers(s, s.Contains("ModelViewer")) : soundsReader!.Voices(s);
+            var vz = k >= layeredFrom ? s.Split('+').SelectMany(e => e.Split(':') is [var whole, var part, var db]
+                ? soundsReader!.Recording(whole, part, float.Parse(db)) : soundsReader!.Layers(e, e.Contains("ModelViewer"))).ToList() : soundsReader!.Voices(s);
             WriteVoices(w, vz);
             if (enemy)
                 foreach (var v in vz)

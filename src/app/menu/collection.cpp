@@ -59,7 +59,13 @@ void App::collectionPage() {
     if (shelf.agents || !shelf.weapon.empty()) showcase.room.panels = showcase.room.platform = 1;
     if (shelf.agents) return collectionAgents();
     if (!shelf.weapon.empty()) return collectionSkins();
+    const bool over = hasClient() && program.client->picks();
+    if (over) ImGui::BeginDisabled();
     collectionGrid();
+    if (over) ImGui::EndDisabled();
+    if (!over) return;
+    if (program.client->picksCard) clientCards();
+    else clientSprays();
 }
 
 // The card of a slot: it lights up in the green of the game under the mouse.
@@ -95,9 +101,15 @@ void App::collectionGrid() {
     static const std::vector<std::vector<Group>> kColumns{{{"Sidearms", 149, 120}}, {{"SMGs", 149, 122}, {"Shotguns", 489, 122}, {"Melee", 827, 122}},
         {{"Rifles", 149, 147}}, {{"Sniper Rifles", 149, 135}, {"Machine Guns", 664, 135}}};
     // narrower on the screens that are not 16:9
-    const float room = kit.width() - 2 * kListX, gap = std::min(40.f, room * .02f), last = std::min(240.f, room * .15f);
-    const float wide = std::min(300.f, (room - 4 * gap - last) / 4);
-    float x = kit.center() - (4 * wide + 4 * gap + last) / 2;
+    const float room = kit.width() - 2 * kListX, gap = std::min(38.f, room * .02f), last = std::min(240.f, room * .135f), aside = std::min(112.f, room * .05f);
+    const float wide = std::min(335.f, (room - 3 * gap - aside - last - 20) / 4);
+    float x = kit.center() - (4 * wide + 3 * gap + aside + last + 20) / 2;
+    if (hasClient() && level.isMenu) {
+        // the blue of the page of the game
+        const Brush b{kit, kit.art, program.client->art};
+        b.shade({0, 52}, {kit.width(), 560}, hex(0x0B4A70, .42f), hex(0x0B4A70, .1f));
+        b.shade({0, 612}, {kit.width(), 468}, hex(0x0B4A70, .1f), hex(0x0A2338, .3f));
+    }
     const auto title = [&](const char* text, float middle, float y) { kit.middle(HudArt::Title, 25, {middle, y}, upper(text), MenuKit::cream()); };
     for (const auto& column : kColumns) {
         for (const Group& g : column) {
@@ -112,19 +124,20 @@ void App::collectionGrid() {
         }
         x += wide + gap;
     }
-    title("Agent", x + last / 2, 116);
-    const ImVec2 at{x, 149}, size{last, 300};
-    if (kit.zone("agent", at, size, nullptr, HudArt::GunHover, HudArt::GunSelect)) shelf = {"", "", true, agentInUse};
-    collectionCard(at, size, upper(agentName()));
-    kit.fit(kit.art.find("face:" + agentInUse), {at.x + 20, at.y + 30}, {size.x - 40, size.y - 70});
-    title("Skins", x + last / 2, 497);
-    collectionReading({x, 530}, last);
+    if (hasClient()) clientLoadout(x - gap + aside, last);
+    collectionReading();
 }
 
-// Reading every skin at once, so that changing them is instant, and deleting what was read.
-void App::collectionReading(ImVec2 at, float wide) {
+// Under the weapons: the agent, and reading every skin at once, so that changing them is instant, or deleting what was read.
+void App::collectionReading() {
     HudArt& art = kit.art;
-    const ImVec2 size{wide, 52};
+    // the middle is of the button that closes the Collection over a match
+    const float middle = kit.width() / 2, each = std::min(212.f, (middle - 130 - kListX - 20) / 3), tall = 46, y = 991, right = middle + 130;
+    const float noted = std::min(520.f, kit.width() - right - 330);
+    std::string agent = std::string("Agent: ") + agentName();
+    for (char& c : agent) c = char(std::toupper(static_cast<unsigned char>(c)));
+    if (kit.button(agent.c_str(), {kListX, y}, {each, tall})) shelf = {"", "", true, agentInUse};
+    const ImVec2 at{kListX + each + 10, y}, size{each, tall};
     if (extracting == 0) {
         const float part = extraction.total ? float(extraction.doneCount) / float(extraction.total) : 0;
         std::string now = extraction.total ? std::to_string(extraction.doneCount) + " of " + std::to_string(extraction.total) + " skins" : "Listing the skins";
@@ -133,23 +146,21 @@ void App::collectionReading(ImVec2 at, float wide) {
             extractor.stop();
             extracting = -1;
         }
-        at.y += size.y + 14;
-        art.rect(at, {wide, 3}, MenuKit::cream(.2f));
-        art.rect(at, {wide * part, 3}, MenuKit::green());
-        art.text(HudArt::Regular, 9.75f, {at.x, at.y + 12}, kit.shortened(HudArt::Regular, 9.75f, now, wide), MenuKit::cream(.75f));
-        art.text(HudArt::Regular, 9, {at.x, at.y + 36}, kit.shortened(HudArt::Regular, 9, extraction.name, wide), MenuKit::cream(.5f));
+        art.rect({right, y + 2}, {noted, 3}, MenuKit::cream(.2f));
+        art.rect({right, y + 2}, {noted * part, 3}, MenuKit::green());
+        art.text(HudArt::Regular, 9.75f, {right, y + 12}, kit.shortened(HudArt::Regular, 9.75f, now, noted), MenuKit::cream(.75f));
+        art.text(HudArt::Regular, 9, {right, y + 32}, kit.shortened(HudArt::Regular, 9, extraction.name, noted), MenuKit::cream(.5f));
     } else {
         if (kit.button("READ ALL SKINS", at, size) || std::exchange(test.download, false)) {
             extraction = {};
             extracting = extractor.init({"all", textOf(dataFolder)}) ? 0 : 2;
         }
-        at.y += size.y + 10;
-        if (kit.button("DELETE SKINS READ", at, size, MenuKit::Look::Plain, !request.reading)) kit.ask("delete skins");
+        if (kit.button("DELETE SKINS READ", {at.x + each + 10, y}, size, MenuKit::Look::Plain, !request.reading)) kit.ask("delete skins");
         const std::string text = !weaponNotice.empty() ? weaponNotice : extracting == 1
             ? std::to_string(extraction.doneCount) + " of " + std::to_string(extraction.total) + " skins are ready." + (extraction.failures ? " Some failed: see extraction.log in the data folder." : "")
             : extracting == 2 ? "The reading stopped. Read again to go on from where it was."
             : "A skin is read from your VALORANT when you equip it. Reading all of them makes it instant, and takes 30 to 40 GB and about one hour.";
-        kit.paragraph(HudArt::Regular, 9.75f, {at.x, at.y + size.y + 16}, wide, text, MenuKit::cream(.6f));
+        kit.paragraph(HudArt::Regular, 9.75f, {right, y + 4}, noted, text, MenuKit::cream(.6f));
     }
     if (kit.confirm("delete skins", "DELETE THE SKINS READ",
         "Deletes the skins of all weapons and of the melee from this PC. Each one is read again when you equip it, and everything goes back to the standard look. Maps, bots, kill banners and your settings stay.", "DELETE"))

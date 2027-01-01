@@ -118,9 +118,9 @@ The game is a Windows program that runs under Wine, where the Game Porting Toolk
   the same order. `MenuKit::body` makes a page arrive.
 - **Skin on display:** `showcase.cpp`. A skin already read is drawn by `Weapon::display`, which finds its side by itself and frames it
   (`weapon_display.cpp`); until then, there is its picture. `App::swingShowcase` is the magnet that brings it back to its pose.
-- **Main menu:** `src/app/menu/client`. `Client` keeps what goes from one place to the next: the profile (`data/profile.txt`), the queue, the match
+- **Main menu:** `src/app/menu/client`. `Client` keeps what goes from one place to the next: the profile (`data/profile.txt`), the match
   being looked for and how the last one ended. Its drawings and texts come from `Client.hud`, which `tools/extractor/Hud/Client.cs` writes. Without that
-  file, the plain menu of `main_menu.cpp` shows. A queue is a line of `Client::kQueues`, and `App::findMatch` says which drills it plays.
+  file, the plain menu of `main_menu.cpp` shows. `App::findMatch` says which drill is played.
 - **Room of the menus:** `Renderer::room` (`psRoom`), drawn over the world and under the skin and the menu. Over a match, a little of it is
   seen through (`kMenuCover`), but not in the Collection. It has the backdrop of the lobby, the picture the game keeps for the line of the skin and, for the ones that have none, the platform.
 - **Loading:** `App::whileLoading` (`loading.cpp`) does the jobs in other threads while the window draws the picture and the bar, which goes

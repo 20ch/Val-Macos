@@ -6,22 +6,6 @@
 #include <cmath>
 #include <sstream>
 
-const std::vector<Queue> Client::kQueues{
-    {"unrated", "UNRATED", "Any drill of the map, first to 13.", "mode:unrated", 13, "30-40 MINS"},
-    {"competitive", "COMPETITIVE", "Take a site or mid, first to 13.", "mode:unrated", 13, "30-40 MINS"},
-    {"swiftplay", "SWIFTPLAY", "Execute on a site, first to 5.", "mode:swiftplay", 5, "10-15 MINS"},
-    {"spikerush", "SPIKE RUSH", "The spike is planted: hold it. First to 4.", "mode:spikerush", 4, "8-12 MINS"},
-    {"deathmatch", "DEATHMATCH", "Close angles and many enemies, first to 7.", "mode:deathmatch", 7, "7-9 MINS"},
-    {"teamdeathmatch", "TEAM DEATHMATCH", "Half of the map in one go, first to 5.", "mode:teamdeathmatch", 5, "10-15 MINS"},
-    {"premier", "PREMIER", "Against snipers, first to 7.", "mode:premier", 7, "15-20 MINS"},
-    {"escalation", "PISTOL ROUND", "Only pistols on the other side, first to 7.", "mode:escalation", 7, "10-12 MINS"},
-    {"range", "THE RANGE", "Five still targets, to try weapons and skins.", "mode:range", 0, "ANY TIME"},
-    {"rhythm", "RHYTHM", "Shoot the orbs of a song.", "mode:spikerush", 0, "ONE SONG"},
-    {"custom", "CUSTOM GAME", "Choose the map, the side and the drill.", "mode:custom", 0, "ANY TIME"}};
-
-const std::vector<Friend> Client::kFriends{{"SAGE BOT", "PowerFantasySage", "Techie", "Thorne", 325, 19}, {"OMEN BOT", "Woah", "Ballistic", "Wraith", 87, 19},
-    {"JETT BOT", "Jett2", "Deadeye", "Wushu", 204, 24}, {"REYNA BOT", "LosMuertos", "Champion", "Vampire", 156, 22}};
-
 void Profile::load(const std::filesystem::path& file) {
     std::ifstream in(file);
     std::string line;
@@ -38,10 +22,9 @@ void Profile::load(const std::filesystem::path& file) {
         else if (what == "live") s >> liveHome;
         else if (what == "closed") s >> closedParty;
         else if (what == "days") s >> day >> week;
-        else if (what == "party") {
-            party.clear();
-            for (int k; s >> k && party.size() < 4;)
-                if (k >= 0 && k < int(Client::kFriends.size()) && std::find(party.begin(), party.end(), k) == party.end()) party.push_back(k);
+        else if (what == "drill") std::getline(s, drill);
+        else if (what == "spray") {
+            if (size_t k; s >> k && k < kSprays) s >> sprays[k];
         } else if (what == "counts") for (long& c : counts) s >> c;
         else if (what == "paid") for (bool& p : paid) s >> p;
         else if (what == "match" && matches.size() < 50) {
@@ -58,8 +41,8 @@ void Profile::save(const std::filesystem::path& file) const {
     fresh += L".tmp";
     std::ofstream out(fresh, std::ios::trunc);
     out << "name " << name << "\ntag " << tag << "\ncard " << card << "\ntitle " << title << "\nxp " << xp << "\nlive " << liveHome << "\nclosed " << closedParty
-        << "\ndays " << day << ' ' << week << "\nparty";
-    for (int k : party) out << ' ' << k;
+        << "\ndays " << day << ' ' << week << "\ndrill " << drill;
+    for (size_t k = 0; k < kSprays; k++) out << "\nspray " << k << ' ' << sprays[k];
     out << "\ncounts";
     for (long c : counts) out << ' ' << c;
     out << "\npaid";
@@ -89,6 +72,13 @@ void Profile::count(Count what, long more) {
     xp += kMissions[what].xp;
 }
 
+namespace {
+    std::string upper(std::string t) {
+        for (char& c : t) c = char(std::toupper(static_cast<unsigned char>(c)));
+        return t;
+    }
+}
+
 bool App::hasClient() const { return program.client && program.client->art.ready() && gameHud.art.ready(); }
 
 // Read once, and kept while the program is open. The menus work without it, with the plain face.
@@ -102,10 +92,10 @@ void App::startClient() {
     std::string error;
     if (isCurrent(pack, ClientArt::kVersion)) c.art.read(renderer.dev(), pack, error);
     if (test.client == "vs") {
-        c.going = Client::Going{L"Ascent", {}, "COMPETITIVE", "", true, 13};
+        c.going = Client::Going{L"Ascent", {}, Client::kMode, "A - Main take"};
         c.intro = true;
     }
-    if (plays) c.going = Client::Going{L"Ascent", {}, "SWIFTPLAY", "", false, 1};
+    if (plays) c.going = Client::Going{L"Ascent", {}, Client::kMode, "", false, 1};
     c.file = (test.on ? test.folder : dataFolder) / L"profile.txt";
     c.me.load(c.file);
 }
@@ -116,7 +106,7 @@ void App::saveProfile() { program.client->me.save(program.client->file); }
 void App::endMatch() {
     if (!hasClient() || level.isMenu) return;
     Client& c = *program.client;
-    const auto going = std::exchange(c.going, std::nullopt);
+    c.going.reset();
     const auto score = drill ? drill->score() : std::nullopt;
     Profile& me = c.me;
     me.count(Profile::Abilities, abilitiesUsed);
@@ -129,7 +119,7 @@ void App::endMatch() {
     if (score && score->first + score->second > 0) {
         Profile::Match m;
         m.map = textOf(level.name);
-        m.mode = going ? going->mode : "CUSTOM GAME";
+        m.mode = upper(drillTitle);
         m.agent = agentInUse;
         std::tie(m.won, m.lost) = *score;
         m.kills = scoreboard.kills;
@@ -148,7 +138,6 @@ void App::endMatch() {
     saveProfile();
 }
 
-// The queue decides how many rounds win the match.
 void App::watchMatch() {
     if (!hasClient() || !program.client->going || !drill || !drill->over()) return;
     const auto score = drill->score();
@@ -160,32 +149,33 @@ void App::sayClient(int sound) {
     if (Client& c = *program.client; size_t(sound) < c.art.sounds.size()) program.menuSound.play(c.art.sounds[size_t(sound)]);
 }
 
-// What a queue has to offer: one of its drills, chosen when the match is found.
-std::optional<Client::Going> App::findMatch(const Queue& q) {
-    const std::string id = q.id;
-    if (id == "range" || id == "rhythm") return Client::Going{id == "range" ? L"Skins" : L"Rhythm", {}, q.name, "", false, 0};
-    const auto fits = [&](const SavedDrill& d) {
-        const auto says = [&](const char* word) { return d.name.find(word) != std::string::npos; };
-        if (d.defense || d.spots == 0) return id == "unrated" && d.defense && d.spots > 0;
-        if (id == "unrated") return true;
-        if (id == "swiftplay") return says("execute");
-        if (id == "spikerush") return says("plant");
-        if (id == "deathmatch") return says("Close");
-        if (id == "teamdeathmatch") return d.site.empty();
-        if (id == "premier") return says("Operators");
-        if (id == "escalation") return says("Pistol");
-        return !d.site.empty() && !says("plant") && !says("Close") && !says("Operators") && !says("Pistol");
-    };
-    std::vector<std::pair<std::wstring, const SavedDrill*>> all, good;
+// The drill that was chosen, or any of them.
+std::optional<Client::Going> App::findMatch() {
+    Client& c = *program.client;
+    std::vector<std::pair<std::wstring, const SavedDrill*>> all;
     for (const auto& [map, title] : mapNames)
         for (const SavedDrill& d : drillsOf(textOf(map))) {
-            if (d.spots > 0) all.emplace_back(map, &d);
-            if (fits(d)) good.emplace_back(map, &d);
+            if (d.spots == 0) continue;
+            if (d.file.filename().string() == c.me.drill) {
+                all = {{map, &d}};
+                break;
+            }
+            all.emplace_back(map, &d);
         }
-    if (good.empty()) good = all;
-    if (good.empty()) return std::nullopt;
-    const auto& [map, d] = good[program.client->rng() % good.size()];
-    return Client::Going{map, d->file, q.name, d->title, d->defense, q.rounds};
+    if (all.empty()) return std::nullopt;
+    const auto& [map, d] = all[c.rng() % all.size()];
+    Client::Going g{map, d->file, Client::kMode, d->title, d->defense};
+    DrillPlan plan;
+    if (loadPlan(plan, d->file)) g.against = std::max(plan.bots().second, 1);
+    return g;
+}
+
+// From the list of drills: the lobby plays it. An empty file is any of them.
+void App::chooseDrill(const std::filesystem::path& file) {
+    Client& c = *program.client;
+    c.me.drill = file.filename().string();
+    saveProfile();
+    c.go(Client::Lobby, time);
 }
 
 void App::pollSearch() {
@@ -193,30 +183,28 @@ void App::pollSearch() {
     if (!c.searches()) return;
     if (c.found < 0) {
         if (time - c.since < c.lasts) return;
-        c.going = findMatch(c.chosen());
+        c.going = findMatch();
         if (!c.going) {
             c.since = -1;
             return;
         }
         c.found = time;
-        c.intro = !c.going->drill.empty();
+        c.intro = true;
         sayClient(ClientArt::MatchFound);
         return;
     }
-    if (time - c.found < 2.2) return;
+    if (time - c.found < Client::kFoundLasts) return;
     c.since = c.found = -1;
     const Client::Going g = *c.going;
-    if (g.rounds == 0) c.going.reset();
     go(g.map, g.drill);
 }
 
 void App::startSearch() {
     Client& c = *program.client;
     if (c.searches()) return;
-    if (std::string(c.chosen().id) == "custom") return c.go(Client::Custom, time);
     c.since = time;
     c.found = -1;
-    c.lasts = c.chosen().rounds ? std::uniform_real_distribution<double>(2.5, 6)(c.rng) : .4;
+    c.lasts = std::uniform_real_distribution<double>(1.5, 3.5)(c.rng);
     sayClient(ClientArt::StartPressed);
 }
 
@@ -292,7 +280,7 @@ void App::clientBar(int current) {
     }
 }
 
-// Who is there: the player, the bots of the party and the ones that wait.
+// Who is there: only the player, who plays alone.
 void App::clientSocial() {
     Client& c = *program.client;
     const Brush b{kit, kit.art, c.art};
@@ -308,35 +296,19 @@ void App::clientSocial() {
     b.label(HudArt::Medium, 13, {x + 63, 26}, "SOCIAL", hex(0xE6E4F2, .9f), Brush::Left, 1.3f);
 
     float y = 53;
-    const std::string doing = c.searches() ? "In Queue (" : "In Party (";
-    std::string mode = c.chosen().name;
-    for (size_t k = 1; k < mode.size(); k++)
-        if (mode[k - 1] != ' ') mode[k] = char(std::tolower(static_cast<unsigned char>(mode[k])));
-    const auto person = [&](const std::string& name, const std::string& card, const std::string& status, bool isMe, bool leads, bool here) {
+    const auto person = [&](const std::string& name, const std::string& card, const std::string& status) {
         art.rect({x, y}, {kWide - 5, 53}, hex(0x626675, .75f));
         art.rect({x, y}, {55, 53}, hex(0x8A8E99, .8f));
-        const float light = here ? 1.f : .5f;
-        b.picture("card:" + card + ":S", {x + 5, y + 4}, {45, 45}, {light, light, light});
-        if (leads) b.picture("icon:leader", {x + 4, y + 3}, {15, 15});
+        b.picture("card:" + card + ":S", {x + 5, y + 4}, {45, 45});
+        b.picture("icon:leader", {x + 4, y + 3}, {15, 15});
         b.disc({x + 49, y + 38}, 5.2f, hex(0x3B404D));
-        b.disc({x + 49, y + 38}, 4.2f, here ? hex(0x5FC9B1) : hex(0x8A8E99));
-        b.label(HudArt::Medium, 11.5f, {x + 60, y + 20}, kit.shortened(HudArt::Medium, 11.5f, name, 180), isMe ? hex(0xF2EDB0) : hex(0xFFFFFF));
-        b.label(HudArt::Medium, 8.8f, {x + 60, y + 37}, status, here ? hex(0x62C2AD) : hex(0xA0A4B0));
+        b.disc({x + 49, y + 38}, 4.2f, hex(0x5FC9B1));
+        b.label(HudArt::Medium, 11.5f, {x + 60, y + 20}, kit.shortened(HudArt::Medium, 11.5f, name, 180), hex(0xF2EDB0));
+        b.label(HudArt::Medium, 8.8f, {x + 60, y + 37}, status, hex(0x62C2AD));
         y += 55;
     };
     if (kit.zone("me", {x, y}, {kWide, 53})) c.picksCard = true;
-    person(c.me.name, c.me.card, doing + mode + ")", true, true, true);
-    for (int k : std::vector<int>(c.me.party)) {
-        ImGui::PushID(k);
-        const bool leaves = kit.zone("member", {x, y}, {kWide, 53});
-        const Friend& f = Client::kFriends[size_t(k)];
-        person(f.name, f.card, doing + mode + ")", false, false, true);
-        if (kit.warm() > .3f) b.picture("icon:close", {x + kWide - 34, y - 40}, {18, 18}, hex(0xFFFFFF, kit.warm()));
-        ImGui::PopID();
-        if (!leaves) continue;
-        std::erase(c.me.party, k);
-        saveProfile();
-    }
+    person(c.me.name, c.me.card, c.searches() ? "In Queue (Drills)" : "In Lobby (Drills)");
     const auto head = [&](const char* name, int many, bool open) {
         art.rect({x, y}, {kWide - 5, 39}, hex(0x2B2F38, .95f));
         b.label(HudArt::Medium, 10.5f, {x + 24, y + 20}, std::to_string(many), hex(0xFFFFFF));
@@ -345,21 +317,7 @@ void App::clientSocial() {
         b.line({{x + 222, y + 20 - d}, {x + 229, y + 20 + d}, {x + 236, y + 20 - d}}, hex(0xFFFFFF), 2.4f);
         y += 40;
     };
-    std::vector<int> waits;
-    for (int k = 0; k < int(Client::kFriends.size()); k++)
-        if (std::find(c.me.party.begin(), c.me.party.end(), k) == c.me.party.end()) waits.push_back(k);
-    head("FRIENDS", int(waits.size()), !waits.empty());
-    for (int k : waits) {
-        ImGui::PushID(100 + k);
-        const bool comes = kit.zone("waits", {x, y}, {kWide, 53});
-        const Friend& f = Client::kFriends[size_t(k)];
-        person(f.name, f.card, "Available - click to invite", false, false, true);
-        ImGui::PopID();
-        if (!comes || c.me.party.size() >= 4) continue;
-        c.me.party.push_back(k);
-        saveProfile();
-        sayClient(ClientArt::PartyOpens);
-    }
+    head("FRIENDS", 0, false);
     head("OFFLINE", 0, false);
     art.rect({x + kWide - 4, 53}, {3, 985}, hex(0xFFFFFF, .28f));
     art.rect({x, 1038}, {kWide, 42}, hex(0x2B2F38, .95f));
@@ -376,7 +334,7 @@ void App::drawClient() {
     if (program.next) return;
     if (c.result) return clientResult();
     ImGui::PushID("client");
-    const bool over = c.choosing || c.picksCard;
+    const bool over = c.picks();
     if (over) ImGui::BeginDisabled();
     switch (c.screen) {
     case Client::Home: clientHome(); break;
@@ -387,17 +345,24 @@ void App::drawClient() {
     case Client::Custom: clientCustom(); break;
     }
     if (over) ImGui::EndDisabled();
-    if (c.choosing) clientQueues();
     if (c.picksCard) clientCards();
     if (c.found >= 0) clientFound();
     ImGui::PopID();
 }
 
+// The cards and the sprays open over the page. False: neither was open.
+bool App::closePicker() {
+    if (!program.client || !program.client->picks()) return false;
+    Client& c = *program.client;
+    c.picksCard = c.renames = false;
+    c.picksSpray = -1;
+    saveProfile();
+    return true;
+}
+
 bool App::clientBack() {
     Client& c = *program.client;
     if (c.result) c.result.reset();
-    else if (c.picksCard) c.picksCard = false;
-    else if (c.choosing) c.choosing = false;
     else if (c.found < 0 && c.searches()) c.since = -1, sayClient(ClientArt::Cancelled);
     else if (c.screen == Client::Custom) c.go(Client::Lobby, time);
     else if (c.screen != Client::Home) c.go(Client::Home, time);
@@ -416,17 +381,17 @@ void App::testClient() {
     c.me.xp = 14200;
     c.me.counts = {44, 4652, 1, 0, 0};
     c.screenAt = time - 9;
-    if (what == "lobby" || what == "queue" || what == "search" || what == "found") c.screen = Client::Lobby;
+    if (what == "lobby" || what == "search" || what == "found") c.screen = Client::Lobby;
     if (what == "agents") c.screen = Client::Agents;
     if (what == "career" || what == "store") c.screen = what == "store" ? Client::Store : Client::Career;
     if (what == "custom") c.screen = Client::Custom;
     c.me.liveHome = what == "live";
-    c.choosing = what == "queue";
     c.picksCard = what == "cards";
-    if (what == "queue") c.queue = 0, c.openedAt = time - 9;
+    if (what == "collection" || what == "sprays") page = CollectionPage;
+    if (what == "sprays") c.picksSpray = 1;
     if (what == "search") c.since = time - 325, c.lasts = 9e9;
     if (what == "found") c.since = time, c.lasts = 0;
-    if (what == "victory" || what == "defeat") c.result = Profile::Match{"Ascent", "COMPETITIVE", "Wushu", what == "victory" ? 13 : 11, what == "victory" ? 11 : 13, 18, 6, 364, 31, 0};
+    if (what == "victory" || what == "defeat") c.result = Profile::Match{"Ascent", Client::kMode, "Wushu", what == "victory" ? 13 : 11, what == "victory" ? 11 : 13, 18, 6, 364, 31, 0};
     for (int k = 0; k < 6; k++)
-        c.me.matches.push_back({"Ascent", Client::kQueues[size_t(k)].name, "Wushu", k % 3 ? 13 : 7, k % 3 ? 5 + k : 13, 14 + k * 2, 9 + k, 190 + k * 17, 22 + k * 3, long(std::time(nullptr)) - k * 40000});
+        c.me.matches.push_back({"Ascent", k % 2 ? "B - MAIN TAKE" : "A - SITE EXECUTE", "Wushu", k % 3 ? 13 : 7, k % 3 ? 5 + k : 13, 14 + k * 2, 9 + k, 190 + k * 17, 22 + k * 3, long(std::time(nullptr)) - k * 40000});
 }
