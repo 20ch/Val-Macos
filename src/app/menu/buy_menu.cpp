@@ -52,13 +52,13 @@ void App::drawShop() {
     }
     HudArt& art = kit.art;
     kit.begin("buy", 0);
-    art.blur({0, 0}, {kit.width(), 1080}, 6);
-    art.rect({0, 0}, {kit.width(), 1080}, {0, 0, 0, .75f});
+    art.blur({0, 0}, {kit.width(), kit.height()}, 6);
+    art.rect({0, 0}, {kit.width(), kit.height()}, {0, 0, 0, .75f});
     kit.body("buy", true);
     const HudImage* corner = art.find("shop_frame");
     for (int k = 0; k < 4; k++) {
         const bool right = k & 1, low = k & 2;
-        art.image(corner, {right ? kit.width() - 420 : 0.f, low ? 1001.f : 0.f}, {420, 79}, HudColor{1, 1, 1, .5f}, right, low);
+        art.image(corner, {right ? kit.width() - 420 : 0.f, low ? kit.height() - 79.f : 0.f}, {420, 79}, HudColor{1, 1, 1, .5f}, right, low);
     }
 
     struct Column {

@@ -50,15 +50,15 @@ void App::clientFound() {
     Client& c = *program.client;
     const Brush b{kit, kit.art, c.art};
     HudArt& art = kit.art;
-    const float age = float(time - c.found), m = kit.center(), wide = kit.width(), side = m - 960;
+    const float age = float(time - c.found), m = kit.center(), wide = kit.width(), tall = kit.height(), side = m - 960, dy = (tall - 1080) / 2;
     const auto soft = [](float t) { return t = std::clamp(t, 0.f, 1.f), t * t * (3 - 2 * t); };
     const HudColor red = hex(kFoundRed), teal = hex(kFoundTeal);
     if (age > .12f) {
-        art.rect({0, 0}, {wide, 1080}, hex(0x1A2124, .91f));
+        art.rect({0, 0}, {wide, tall}, hex(0x1A2124, .91f));
         // the strips of both sides, at the top and at the bottom
         const float grown = 153 + 400 * (1 - std::exp(-(age - .12f) * 16)), seen = .55f * (1 - soft((age - .36f) / .2f));
         if (seen > 0)
-            for (const float y : {0.f, 1053.f}) {
+            for (const float y : {0.f, tall - 27}) {
                 const float top = y > 0 ? -31 : 0, low = y > 0 ? 0 : -31;
                 b.fill({{0, y}, {grown + top, y}, {grown + low, y + 27}, {0, y + 27}}, hex(0x66F1D5, seen));
                 b.fill({{wide - grown - top, y}, {wide, y}, {wide, y + 27}, {wide - grown - low, y + 27}}, hex(kFoundRed, seen));
@@ -66,17 +66,17 @@ void App::clientFound() {
     }
     if (age > .36f) {
         const float grows = .945f + .055f * soft((age - .36f) / .55f), glow = 1 - .85f * soft((age - .5f) / .6f);
-        b.glow({m, 441}, 560, hex(kFoundRed, .3f * glow), .3f, .35f);
+        b.glow({m, dy + 441}, 560, hex(kFoundRed, .3f * glow), .3f, .35f);
         const float points = 130 * 1.285f * grows;
-        b.label(HudArt::Title, points * std::min(1.f, 807 * grows / std::max(art.measure(HudArt::Title, points, "MATCH FOUND").x, 1.f)), {m, 441}, "MATCH FOUND", red, Brush::Middle);
+        b.label(HudArt::Title, points * std::min(1.f, 807 * grows / std::max(art.measure(HudArt::Title, points, "MATCH FOUND").x, 1.f)), {m, dy + 441}, "MATCH FOUND", red, Brush::Middle);
     }
     // the block comes in from both ends of the screen, and then grows from the middle and opens over the letters
     if (age < .13f) {
         const float in = std::max(age - .03f, 0.f) / .1f;
         if (in > 0) {
-            art.rect({0, 321}, {320 * in, 239}, red);
-            art.rect({wide - 560 * in, 321}, {270 * in, 239}, red);
-            art.rect({wide - 290 * in, 321}, {41, 239}, teal);
+            art.rect({0, dy + 321}, {320 * in, 239}, red);
+            art.rect({wide - 560 * in, dy + 321}, {270 * in, 239}, red);
+            art.rect({wide - 290 * in, dy + 321}, {41, 239}, teal);
         }
     } else if (age < std::end(kBlock)[-1].at) {
         size_t k = 0;
@@ -85,40 +85,44 @@ void App::clientFound() {
         const float f = (age - p.at) / (n.at - p.at);
         const auto now = [&](float Cover::*v) { return side + p.*v + (n.*v - p.*v) * f; };
         const float left = now(&Cover::left), right = now(&Cover::right), from = now(&Cover::from), to = now(&Cover::to);
-        art.rect({left, 321}, {std::max(from - left, 0.f), 239}, red);
-        art.rect({to, 321}, {std::max(right - to, 0.f), 239}, red);
+        art.rect({left, dy + 321}, {std::max(from - left, 0.f), 239}, red);
+        art.rect({to, dy + 321}, {std::max(right - to, 0.f), 239}, red);
         for (const Piece& q : kPieces)
             if (age >= q.from && age < q.to) {
                 const float a = std::max(side + q.x, left), z = std::min(side + q.x + q.wide, right);
-                if (z > a) art.rect({a, q.y}, {z - a, q.tall}, teal);
+                if (z > a) art.rect({a, dy + q.y}, {z - a, q.tall}, teal);
             }
     }
     const int left = std::clamp(int(std::ceil(Client::kFoundLasts - .6 - age)), 0, 5);
     const float lit = soft((age - .42f) / .1f) * (1 - soft((age - .6f) / .5f));
-    if (lit > 0) b.glow({m, 690}, 130, hex(0xFFFFFF, .2f * lit));
-    b.label(HudArt::Title, 118 * 1.285f, {m, 649}, std::to_string(left), hex(0xFBFBFB), Brush::Middle);
+    if (lit > 0) b.glow({m, dy + 690}, 130, hex(0xFFFFFF, .2f * lit));
+    b.label(HudArt::Title, 118 * 1.285f, {m, dy + 649}, std::to_string(left), hex(0xFBFBFB), Brush::Middle);
 
     if (age < .45f) return;
     const float shown = soft((age - .45f) / .12f), dims = soft((age - .75f) / .35f);
-    b.diamond({m, 845}, 69, hex(kFoundRed, shown * (.95f - .8f * dims)), 1.3f);
-    b.fill({{m - 10.5f, 815}, {m + 10.5f, 815}, {m, 826}}, hex(kFoundRed, .62f * shown));
+    b.diamond({m, dy + 845}, 69, hex(kFoundRed, shown * (.95f - .8f * dims)), 1.3f);
+    b.fill({{m - 10.5f, dy + 815}, {m + 10.5f, dy + 815}, {m, dy + 826}}, hex(kFoundRed, .62f * shown));
     for (const float s : {-1.f, 1.f}) {
-        b.line({{m + s * 66, 811}, {m + s * 47, 831}}, hex(kFoundRed, .45f * shown), 1.4f);
+        b.line({{m + s * 66, dy + 811}, {m + s * 47, dy + 831}}, hex(kFoundRed, .45f * shown), 1.4f);
         for (const auto& [line, from, last] : {std::tuple{&kInside, .95f, .62f}, std::tuple{&kOutside, 1.f, .38f}}) {
             const float part = 1 - std::pow(1 - std::clamp((age - from) / 1.3f, 0.f, 1.f), 2.2f);
             if (part <= 0) continue;
             auto points = begun(*line, part);
-            for (ImVec2& q : points) q.x = m + s * q.x;
+            for (ImVec2& q : points) {
+                q.x = m + s * q.x;
+                q.y += dy;
+            }
             b.line(points, hex(kFoundRed, .95f + (last - .95f) * soft((age - from - .3f) / .9f)), 1.8f);
         }
     }
     // the little marks that go by
     const float goes = 1 - std::exp(-(age - .45f) * 3.5f), faint = .7f * (1 - soft((age - .8f) / .6f));
     if (faint > 0) {
+        const float bottom = tall - 1080;
         for (const float x : {1690 - 360 * goes, 1772 - 392 * goes})
             for (const float y : {46.f, 62.f}) art.rect({side + x, y}, {4, 4}, hex(0xFFFFFF, faint));
-        for (const float x : {20 + 60 * goes, 76 + 62 * goes}) art.rect({side + x, 998}, {5, 5}, hex(0xFFFFFF, faint));
-        art.rect({side + 1800 - 130 * goes, 1000}, {148, 2}, hex(0xFFFFFF, .5f * faint));
+        for (const float x : {20 + 60 * goes, 76 + 62 * goes}) art.rect({side + x, bottom + 998}, {5, 5}, hex(0xFFFFFF, faint));
+        art.rect({side + 1800 - 130 * goes, bottom + 1000}, {148, 2}, hex(0xFFFFFF, .5f * faint));
     }
 }
 
@@ -129,7 +133,7 @@ void drawBurst(const Brush& b, ImVec2 middle, float wide, float age) {
     const float grows = part(0, .31f), goes = part(.31f, .35f);
     if (goes < 1) {
         const float seen = 1 - goes, wider = grows * grows * grows;
-        b.art.rect({0, 0}, {wide, 1080}, hex(0xC98C60, .5f * std::pow(grows, 5.f) * seen));
+        b.art.rect({0, 0}, {wide, b.art.height()}, hex(0xC98C60, .5f * std::pow(grows, 5.f) * seen));
         b.glow(middle, 40 + 1500 * std::pow(grows, 3.5f), hex(0xD98A4E, .85f * seen), 1, .1f * wider);
         b.glow(middle, 22 + 620 * wider, hex(0xFFC78E, seen), 1.15f, .25f);
         b.glow({middle.x, middle.y + 10}, 9 + 400 * wider, hex(0xFFFBF2, seen), 1.15f, .45f + .2f * grows);
@@ -148,10 +152,10 @@ void App::clientBoot(float done, float alpha) {
     Client& c = *program.client;
     const Brush b{kit, kit.art, c.art};
     HudArt& art = kit.art;
-    const float wide = art.width(), side = wide / 2 - 960;
+    const float wide = art.width(), tall = art.height(), side = wide / 2 - 960;
     const HudColor ink = hex(0xC6A3D2, alpha);
-    art.rect({0, 0}, {wide, 1080}, hex(0x0C0910, alpha));
-    art.cover(c.art.find("boot"), {0, 0}, {wide, 1080}, {1, 1, 1, alpha}, 1);
+    art.rect({0, 0}, {wide, tall}, hex(0x0C0910, alpha));
+    art.cover(c.art.find("boot"), {0, 0}, {wide, tall}, {1, 1, 1, alpha}, 1);
     const float points = 86 * 478 / std::max(art.measure(HudArt::Title, 86, "VAL-MACOS").x, 1.f);
     b.label(HudArt::Title, points, {side + 554, 540}, "VAL-MACOS", ink, Brush::Middle);
     const auto bar = [&](float to, const HudColor& color) {
@@ -170,17 +174,17 @@ void App::clientVersus(float, float alpha) {
     Client& c = *program.client;
     const Brush b{kit, kit.art, c.art};
     HudArt& art = kit.art;
-    const float wide = art.width(), m = wide / 2, age = float(now() - c.openedAt);
+    const float wide = art.width(), tall = art.height(), m = wide / 2, age = float(now() - c.openedAt);
     const auto color = [&](unsigned rgb, float a = 1) { return hex(rgb, a * alpha); };
     const std::string map = textOf(level.name);
-    art.rect({0, 0}, {wide, 1080}, color(0x04080F));
+    art.rect({0, 0}, {wide, tall}, color(0x04080F));
     const HudImage* place = art.find("loading:" + map);
-    art.cover(place ? place : art.find("mode:" + map), {0, 0}, {wide, 1080}, {.13f, .145f, .175f, alpha}, 1.12f);
+    art.cover(place ? place : art.find("mode:" + map), {0, 0}, {wide, tall}, {.13f, .145f, .175f, alpha}, 1.12f);
     b.shade({0, 0}, {wide, 330}, color(0x02070D, .97f), color(0x02070D, .25f));
     b.shade({0, 330}, {wide, 430}, color(0x02070D, .25f), color(0x02070D, 0));
-    b.shade({0, 760}, {wide, 320}, color(0x0A0E1C, 0), color(0x0A0E1C, .85f));
-    b.across({0, 0}, {wide * .36f, 1080}, color(0x061019, .85f), color(0x061019, 0));
-    b.across({wide * .64f, 0}, {wide * .36f, 1080}, color(0x0A0A14, 0), color(0x0A0A14, .85f));
+    b.shade({0, 760}, {wide, tall - 760}, color(0x0A0E1C, 0), color(0x0A0E1C, .85f));
+    b.across({0, 0}, {wide * .36f, tall}, color(0x061019, .85f), color(0x061019, 0));
+    b.across({wide * .64f, 0}, {wide * .36f, tall}, color(0x0A0A14, 0), color(0x0A0A14, .85f));
     art.image(c.art.find("glow_green"), {0, 280}, {800, 800}, {1, 1, 1, .8f * alpha});
     art.image(c.art.find("glow_red"), {wide - 800, 280}, {800, 800}, {1, 1, 1, .95f * alpha});
 
@@ -240,7 +244,7 @@ void App::clientVersus(float, float alpha) {
     b.label(HudArt::Title, 88, {m, 559}, "VS", color(0xF6F4EF), Brush::Middle);
 
     // it comes out of the dark
-    if (age < .25f) art.rect({0, 0}, {wide, 1080}, hex(0x000000, 1 - std::clamp((age - .03f) / .2f, 0.f, 1.f)));
+    if (age < .25f) art.rect({0, 0}, {wide, tall}, hex(0x000000, 1 - std::clamp((age - .03f) / .2f, 0.f, 1.f)));
     drawBurst(b, {m + 8, 430}, wide, age);
 }
 
@@ -255,18 +259,18 @@ void App::clientResult() {
         sayClient(ClientArt::ResultOpens);
     }
     const bool wins = r.isWin(), draw = r.won == r.lost;
-    const float age = float(time - c.resultAt), wide = kit.width(), m = kit.center();
+    const float age = float(time - c.resultAt), wide = kit.width(), screenH = kit.height(), m = kit.center();
     const auto eased = [&](float from, float lasts) {
         const float t = std::clamp((age - from) / lasts, 0.f, 1.f);
         return 1 - (1 - t) * (1 - t) * (1 - t);
     };
     const unsigned deep = wins ? 0x0B2D33 : 0x1A0F1E, body = wins ? 0x19705F : 0x571528, word = wins ? 0x55BD9C : 0xF0384F;
-    b.shade({0, 0}, {wide, 1080}, hex(body), hex(deep));
-    b.across({0, 0}, {wide * .4f, 1080}, hex(deep, .75f), hex(deep, 0));
-    b.across({wide * .6f, 0}, {wide * .4f, 1080}, hex(deep, 0), hex(deep, .75f));
+    b.shade({0, 0}, {wide, screenH}, hex(body), hex(deep));
+    b.across({0, 0}, {wide * .4f, screenH}, hex(deep, .75f), hex(deep, 0));
+    b.across({wide * .6f, 0}, {wide * .4f, screenH}, hex(deep, 0), hex(deep, .75f));
     // the large pieces of the background
     b.fill({{0, 620}, {m - 420, 0}, {m - 60, 0}, {0, 900}}, hex(0xFFFFFF, .025f));
-    b.fill({{wide, 380}, {m + 260, 1080}, {m + 700, 1080}, {wide, 700}}, hex(0xFFFFFF, .025f));
+    b.fill({{wide, screenH - 700}, {m + 260, screenH}, {m + 700, screenH}, {wide, screenH - 380}}, hex(0xFFFFFF, .025f));
 
     const float grown = eased(0, .5f);
     b.label(HudArt::Title, 330, {m - 27, 150 + 40 * (1 - grown)}, draw ? "DRAW" : wins ? "VICTORY" : "DEFEAT", hex(word, grown), Brush::Middle, 4);
