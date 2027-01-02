@@ -1,5 +1,6 @@
 // Reads the bot file and draws the bots on the map.
 #pragma once
+#include <optional>
 #include "game/bots/agent_pool.h"
 #include "game/bots/bots.h"
 #include "engine/render/model.h"
@@ -29,6 +30,8 @@ public:
     bool init(Renderer& v, const std::wstring& file, BotSkeleton& skeleton, std::string& error);
     void draw(Renderer& v, const Bots& bots, float k, const Camera& cam, const Light& light, const World& world, const Vec3& sun,
         bool hasSun, const AirLight& air, ID3D11ShaderResourceView* reflection, float dt);
+    bool ownGun = false;  // the body of the player keeps the weapon it had, which somebody else draws: its hand is here, if it is seen
+    std::optional<Matrix> hand;
     BotHighlight highlight;
     AgentPool agents;
     std::vector<SoundEvent> sounds;  // body hit, head hit, kill

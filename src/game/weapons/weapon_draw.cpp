@@ -297,7 +297,7 @@ void Weapon::draw(Renderer& v, const Camera& cam, const Light& light, const Vec3
     if (!noEffects && !display_) drawAir(v, cam, light, air, sunVisible, sun);
     // The weapon is drawn over the scene, with the depth cleared, so it does not go through walls.
     const bool inLens = scope();  // at full zoom the game hides the weapon and shows the scope border
-    v.clearDepth();
+    if (!display_ || !display_->held) v.clearDepth();
     Camera cam1 = cam;
     cam1.fovH = display_ ? cam.fovH : kWeaponFov;
     if (!num().zoom.empty())
@@ -413,7 +413,10 @@ void Weapon::draw(Renderer& v, const Camera& cam, const Light& light, const Vec3
         worldB = worldB * recovery * Matrix{cg * ci, sg * ci, si, 0, -sg, cg, 0, 0, -cg * si, -sg * si, ci, 0, 0, 0, 0, 1} * eye;
     }
     Matrix onStage{};
-    if (display_) {
+    if (display_ && display_->held) {
+        const int root = model(1).bone("Root");
+        worldB = rigidInverse(inSocket() * socket) * (root < 0 ? Matrix{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1} : model(1).inverse[size_t(root)]) * *display_->held;
+    } else if (display_) {
         if (seenOf_ != &package(1)) {
             poseOthers(0, gb, ga, worldB);
             seeSide(ga);

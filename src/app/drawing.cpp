@@ -20,6 +20,8 @@ void App::renderWorld(bool advance) {
     botRenderer.highlight.color = int(settings.outlineColor);
     botRenderer.highlight.allies = spikeMatch ? SpikeMatch::kAllies : 0;
     const Vec3& sun = level.map.sun;
+    // with the skin, the buddy and all
+    botRenderer.ownGun = bots.fallen && weapon.ready() && weapon.name() == gunName(bots.fallen->gun);
     // the built-in rooms reflect what the weapons do
     ID3D11ShaderResourceView* reflection = level.hasMap ? scene.reflection() : weapon.reflection();
     if (botsActive())
@@ -30,6 +32,11 @@ void App::renderWorld(bool advance) {
     const SpikeView::Frame spikeFrame{view, light, air, sunVisible, sun, reflection, advance ? dt : 0.f};
     const SpikeView::Frame inHands{camera, light, air, sunVisible, sun, reflection, advance ? dt : 0.f, settings.leftHanded > 0};
     spikeView.draw(renderer, spikeFrame);
+    if (botRenderer.hand && botsActive()) {
+        Weapon::Display d;
+        d.held = &*botRenderer.hand;
+        weapon.display(renderer, view, light, air, sun, d, advance ? dt : 0.f);
+    }
     drawFinisher(spikeFrame);
     if (usesAbilities()) abilityView.draw(renderer, spikeFrame, *abilities, shown.pos);
     const bool isShielded = alive && brawl && brawl->isShielded(Deathmatch::kPlayer);

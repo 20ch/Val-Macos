@@ -110,6 +110,7 @@ public:
         float x = 0, y = 0;            // where its middle shows, from -1 to 1 on the screen
         float wide = .5f, tall = .5f;  // the most it takes, as a part of half of the screen
         float turn = 0, lift = 0;      // radians
+        const Matrix* held = nullptr;  // in the map, by this bone of a hand, and nothing of the above
     };
     void display(Renderer& v, const Camera& cam, const Light& light, const Vec3& air, const Vec3& sun, const Display& d, float dt);
     void forget();  // lets go of everything that was loaded

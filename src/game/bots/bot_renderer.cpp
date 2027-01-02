@@ -205,6 +205,7 @@ void BotRenderer::draw(Renderer& v, const Bots& bots, float k, const Camera& cam
         float t, spin;
     };
     std::vector<Flash> flashes;
+    hand.reset();
     // the first one is the body of the player
     const size_t all = bots.list.size() + 1;
     if (sun_.size() < all) sun_.resize(all);
@@ -259,7 +260,8 @@ void BotRenderer::draw(Renderer& v, const Bots& bots, float k, const Camera& cam
             BoneMatrices os{};
             os.fill(place);
             for (bool t : {false, true}) pi_.draw(x, *defuser.model, os, *defuser.mat, *defuser.tex, *defuser.pin, place, t);
-        } else drawGun(x, gun, b, hand);
+        } else if (!which && ownGun) this->hand = g[size_t(hand_)];
+        else drawGun(x, gun, b, hand);
         if (agent && !agent->fx.places.empty()) {
             if (worn_.size() < all) worn_.resize(all);
             auto& worn = worn_[which];
