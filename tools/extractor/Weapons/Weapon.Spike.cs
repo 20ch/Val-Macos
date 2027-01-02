@@ -1,19 +1,21 @@
 using CUE4Parse.UE4.Assets.Exports.StaticMesh;
+using CUE4Parse.UE4.Assets.Objects;
+using CUE4Parse.UE4.Objects.UObject;
 using CUE4Parse.UE4.Objects.Core.Math;
 
 // The spike already planted, and the device that defuses it. Goes only to the local data folder.
 sealed partial class Weapon {
-    // "TRS2"; textures; materials; paints; planted spike (model, idle, the pulse added to it, how it opens, its two poses while it is
-    // defused and how it closes); material slot of its core, and what that slot wears while somebody defuses it and once defused; the
+    // "TRS3"; textures; materials; paints; planted spike (model, idle, the pulse added to it, how it opens, its two poses while it is
+    // defused, how it closes, and how it is planted in the hands of the player and of the others); material slot of its core, and what that slot wears while somebody defuses it and once defused; the
     // ring of its reach and the cracks under it, each with its place; bomb sites (map, letter and corners); defuser (in the hands of the player, of the others, its screen and
-    // the numbers of the screen from the start to the end of the defuse); arms (names, parents, pose, start, loop and stop); effects;
-    // sounds, each voice with how much its volume varies and its volume by distance.
+    // the numbers of the screen from the start to the end of the defuse); arms (names, parents, pose, start, loop and stop of the defuse, and planting); effects;
+    // sounds, each voice with how much its volume varies and its volume by distance; sounds of the hands that plant it, with their second.
     const string Bomb = "/Game/Equippables/Bomb/S0/", RadianiteVfx = "/Game/VFX/Radianite/";
     // Seconds between the beeps, from the calmest: the light of each one lasts as long.
     static readonly float[] Beeps = [1, .5f, .25f, .15f];
     static readonly string[] SpikeSounds = ["Play_Bomb_Beep", "Play_Bomb_Beep_Long", "Play_Rad_Trans_Stage_1", "Play_Rad_Trans_Stage_2",
         "Play_Rad_Trans_Stage_3", "Play_Rad_Trans_Stage_4", "Play_Rad_Trans_Stage_5", "Play_Rad_Bomb_Explosion", "Play_Bomb_Explo",
-        "Play_Rad_Bomb_Ring", "Play_Spike_Defuse_Start", "Play_Bomb_Defuse_Shut_Down", "Play_Rad_Bomb_Kill_1P", "Play_Rad_Bomb_Kill_3P"];
+        "Play_Rad_Bomb_Ring", "Play_Spike_Defuse_Start", "Play_Bomb_Defuse_Shut_Down", "Play_Rad_Bomb_Kill_1P", "Play_Rad_Bomb_Kill_3P", "Play_Spike_Plant_Start"];
 
     // Where the logic of the effects names each particle, by the name of its file.
     string? ParticleOf(string fxc, string name) => Uses(fxc).FirstOrDefault(u => Brief(u).Equals(name, StringComparison.OrdinalIgnoreCase));
@@ -70,6 +72,7 @@ sealed partial class Weapon {
         who = 0;
         foreach (var clip in new[] { "Plant_Idle", "Plant_Idle_Add", "Plant_Intro", "Defuse01_Idle", "Defuse02_Idle", "Plant_Outro" })
             WriteClip(w, SequenceAt($"{Bomb}3P/Anims/EQTP_Core_Bomb_S0_{clip}"), [spike]);
+        foreach (var clip in new[] { "1P/Anims/EQ", "3P/Anims/EQTP" }) WriteClip(w, SequenceAt($"{Bomb}{clip}_Core_Bomb_S0_Activate"), [spike]);
         const int core = 2;
         w.Write(owners.First(o => o.Place == core).Mat);
         owners.Clear();
@@ -110,8 +113,8 @@ sealed partial class Weapon {
             w.Write(arms.Parents[i]);
             Write(w, arms.Base[i]);
         }
-        foreach (var clip in new[] { "Start", "Loop", "Stop" })
-            WriteClip(w, SequenceAt($"{Bomb}1P/Anims/FP_Core_Bomb_S0_Defusal_{clip}"), [arms]);
+        foreach (var clip in new[] { "Defusal_Start", "Defusal_Loop", "Defusal_Stop", "Activate" })
+            WriteClip(w, SequenceAt($"{Bomb}1P/Anims/FP_Core_Bomb_S0_{clip}"), [arms]);
 
         var part = new Effects(game);
         void Add(string action, string fxc, string name, string point = "Root", Dictionary<string, (float T, float V)[]>? enters = null) {
@@ -152,9 +155,21 @@ sealed partial class Weapon {
             }
             Log.Step("Sound of the spike", $"{name}: {string.Join(", ", voices.Select(v => $"{v.Lag:0.00} s + {v.Variants.Max(x => x.Pcm.Length / (float)(x.Channels * x.Rate)):0.0} s at {v.Db:0.0} dB"))}");
         }
+        // what the hands do with it
+        var marks = new List<(float T, string Event)>();
+        foreach (var n in Montage(game.LoadPackage(Bomb + "1P/Anims/FP_Core_Bomb_S0_Activate_Montage"))!.GetOrDefault<FStructFallback[]>("Notifies", []))
+            if (n.GetOrDefault<FPackageIndex>("Notify")?.Load() is {} a && a.TryGetValue<FPackageIndex>(out var ev, "Event") && ev.Name is { Length: > 0 } sound)
+                marks.Add((n.GetOrDefault<float>("LinkValue"), sound));
+        w.Write(marks.Count);
+        foreach (var (t, name) in marks.OrderBy(x => x.T)) {
+            w.Write(t);
+            Text(w, name);
+            WriteVoices(w, new Sounds(game) { Surface = 0 }.Voices(name).Where(v => v.Variants.Count > 0).ToList());
+        }
+        Log.Step("Planting read", $"{marks.Count} sounds of the hands");
         var tmp = output + ".parcial";
         using (var o = new BinaryWriter(File.Create(tmp))) {
-            o.Write("TRS2"u8);
+            o.Write("TRS3"u8);
             Map.WriteMaterials(o, mats.Textures, allReady);
             Paints.Write(o, paints);
             o.Write(body.ToArray());

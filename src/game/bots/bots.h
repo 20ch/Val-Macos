@@ -76,6 +76,7 @@ struct Bot {
     // what a pilot decides
     bool holdsFire = false, zoomed = false, dozes = false;  // dozes: notices nobody
     bool defuses = false;  // the spike, with the device in its hands
+    bool plants = false;  // the same, putting it on the ground
     float nods = 0;  // while it looks where the pilot says, how far up or down
     float ready = 1;  // lifelike: times the reaction, by how far off the aim was when it saw the player
     bool dissolves = false;  // killed by the explosion of the spike
@@ -156,7 +157,8 @@ public:
         time_ = 0;
     }
 
-    std::vector<OtherBody> bodies(const Bot* less = nullptr) const;  // living bots, minus one: who blocks the way
+    std::vector<OtherBody> bodies(const Bot* less = nullptr, int squadOf = -1) const;  // living bots, minus one: who blocks the way. Nobody is in the way of its own team
+    std::vector<OtherBody> blocks() const;  // the same for the player, who goes through its squad
     void step(const World& m, const Player& player, const MovementSettings& mov, float dt = kStep);
     // k same as in drawing: hits what is on screen.
     // the bot in front of the ray: body part and distance, without firing

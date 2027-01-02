@@ -126,6 +126,7 @@ void App::simulate() {
     c.yaw = yaw;
     c.pitch = pitch;
     if (drill) c = drill->steer(c);
+    if (brawl) brawl->playerLooks(yaw);
     stepTime += dt;
     abilityKeys();
     MovementSettings mov = settings.mov;
@@ -140,7 +141,7 @@ void App::simulate() {
     for (; stepTime >= kStep; stepTime -= kStep, steps++) {
         previousPlayer = player;
         c.jump = std::exchange(jumpRequested, false);
-        const auto others = botsActive() ? bots.bodies() : std::vector<OtherBody>{};
+        const auto others = botsActive() ? bots.blocks() : std::vector<OtherBody>{};
         holdDefuse(c);
         Command pushed = c;
         pushAbilities(pushed, kStep);
@@ -195,7 +196,7 @@ void App::lookAhead(Command c, const MovementSettings& mov) {
         c.jump = false;
         c.crouch = true;
     }
-    const auto others = botsActive() ? bots.bodies() : std::vector<OtherBody>{};
+    const auto others = botsActive() ? bots.blocks() : std::vector<OtherBody>{};
     pushAbilities(c, float(stepTime));
     if (!stepRope(shown, c, level.map.ropes, float(stepTime))) stepMovement(shown, c, mov, level.world(), float(stepTime), &others);
 }

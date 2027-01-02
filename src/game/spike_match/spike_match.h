@@ -1,6 +1,7 @@
 // Five against five with the spike, as a match of the game: the player and four bots against five. The attackers carry it to a site, plant it and hold
 // it; the defenders keep them out, or take it back. First to 13, the sides change after 12 rounds, and at 12 to 12 one round decides. Only rules: no
 // video, sound or window. How each bot sees, hears and fights is the one of the deathmatch; here is what they do as a team.
+// The squad plays with the player: one of them stays close, and the attackers go to the site the player chooses.
 #pragma once
 #include "game/deathmatch/deathmatch.h"
 #include <algorithm>
@@ -36,12 +37,10 @@ public:
     bool canPlant(const Vec3& feet) const;  // of the player, who has it
     void plant() { asksPlant_ = true; }  // on every step the player holds the key
     float planting() const { return planter_ == kPlayer ? planting_ : 0; }
-    bool isPlanting(int who) const { return planter_ == who && planting_ > 0; }
+    int planter() const { return planter_; }
 
-    // The player goes on in the body of an ally, until that one dies or the round ends.
-    bool canTake(int who) const;
-    void take(int who);
-    int taken() const { return taken_; }
+    int partner() const { return partner_; }  // the ally that stays close to the player
+    size_t target() const { return target_; }  // the site the attackers go to
 
     bool spotted(int who) const;  // somebody of the team sees that enemy
     bool hasRounds() const override { return true; }
@@ -60,7 +59,7 @@ public:
     void tick(float dt) override;
     std::optional<Vec3> appear(size_t which, const std::vector<Bot>& list, const Vec3& eye) override;
     void prepare(size_t which, Bot& b, float dt) override;
-    bool arrived(size_t which, const Bot& b) override;
+    bool arrived(size_t, const Bot&) override { return false; }
     void died(size_t which) override;
     bool over() const override { return phase_ == Phase::Over && since_ > kAfter && !ended_; }
     bool holds() const override { return wait_ > 0 || ended_; }
@@ -97,6 +96,9 @@ private:
     void finish(bool mine, How how);
     void carrySpike(float dt);
     void tell();
+    void together(float dt);
+    void goTo(size_t site);
+    std::optional<Vec3> beside(const Vec3& feet);  // a place next to the player, out of its aim
     std::optional<Vec3> watches(const Vec3& at, float least, float most, const Vec3& feet);  // a place with that one in sight
     std::vector<std::pair<Vec3, float>> starts_[2];  // of the attackers and of the defenders
     std::vector<Site> sites_;
@@ -107,9 +109,10 @@ private:
     int won_[2]{};
     float since_ = 0;
     size_t target_ = 0;  // the site of this round
-    int carrier_ = kNobody, planter_ = kNobody, defuser_ = kNobody, taken_ = kNobody;
+    int carrier_ = kNobody, planter_ = kNobody, defuser_ = kNobody, partner_ = kNobody;
     float planting_ = 0, calm_ = 0;
     Vec3 dropped_, plantAt_, inside_;  // inside_: the last place of the player behind the barrier of its start
+    float looksAgain_ = 0;  // seconds until the squad looks again at what the player does
     float refuses_ = 0;  // seconds until the player may take again what it dropped
     float plantYaw_ = 0;
     float alarm_[4]{99, 99, 99, 99};  // seconds since the enemy was seen near each site

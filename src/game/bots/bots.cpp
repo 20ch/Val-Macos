@@ -572,6 +572,7 @@ void Bots::animate(Bot& b, float dt) {
     m.look = b.yaw;
     m.shot = b.tFlash;
     if (b.defuses) {
+        m.plants = b.plants;
         m.defuse = m.letsGo > 0 ? dt : m.defuse + dt;
         m.letsGo = 0;
     } else if (m.defuse > 0 && (m.letsGo += dt) >= BotMotion::kLetsGo) m.defuse = m.letsGo = 0;
@@ -648,10 +649,17 @@ void Bots::walk(Bot& b, const World& m, const Vec3& eye, bool looks, float dt, C
     c.forward = forward;
 }
 
-std::vector<OtherBody> Bots::bodies(const Bot* less) const {
+std::vector<OtherBody> Bots::bodies(const Bot* less, int squadOf) const {
     std::vector<OtherBody> r;
-    for (const Bot& b : list)
-        if (b.alive && &b != less) r.push_back({b.j.pos, b.j.height});
+    for (size_t i = 0; i < list.size(); i++)
+        if (const Bot& b = list[i]; b.alive && &b != less && !(squadOf >= 0 && together(squadOf, int(i)))) r.push_back({b.j.pos, b.j.height});
+    return r;
+}
+
+std::vector<OtherBody> Bots::blocks() const {
+    std::vector<OtherBody> r;
+    for (size_t i = 0; i < list.size(); i++)
+        if (list[i].alive && !isAlly(int(i))) r.push_back({list[i].j.pos, list[i].j.height});
     return r;
 }
 
@@ -716,8 +724,8 @@ void Bots::step(const World& m, const Player& player, const MovementSettings& mo
         c.yaw = b.yaw;
         if (pilot) c = pilot->drive(which, b, dt);
         else walk(b, m, eye, looks, dt, c);
-        auto others = bodies(&b);
-        others.push_back({player.pos, player.height});
+        auto others = bodies(&b, rules.allies > 0 ? int(which) : -1);
+        if (!isAlly(int(which))) others.push_back({player.pos, player.height});
         MovementSettings own = mov;
         own.weaponFactor = b.dazed > 0 ? w.speed * .5f : w.speed;
         b.dazed = std::max(0.f, b.dazed - dt);

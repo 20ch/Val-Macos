@@ -188,11 +188,9 @@ private:
     void playSkirmish();
     void standAtStart();
     void nextRound();
-    void giveBackLoadout();
     const Bot* watched();
     void watchSquad();
     void squadKeys();
-    void takeOver(int who);
     void hudSquad();
     void hudWatched();
     void hudBeam();
@@ -201,11 +199,9 @@ private:
     void roundsRows();
     struct Squad {
         int who = -1;  // the ally being watched
-        bool smooth = false, seen = false, took = false;
+        bool smooth = false, seen = false;
         float yaw = 0, tilt = 0;
         Camera camera;  // the last one
-        std::array<std::string, 2> loadout;  // what the player had before taking an ally
-        int hand = 0;
     } squad;
     bool wantsSpikeMatch = false;  // it starts as soon as the spike is read
 
@@ -637,6 +633,7 @@ private:
         float since = -1, leaves = -1;  // seconds since it began and since it was let go; below 0: no
         bool plants = false;
     } defuse;
+    int planter = Spike::kNobody;  // of the last frame
 
     // The abilities of the agent in use; null: it has none yet.
     std::unique_ptr<AbilityKit> abilities;

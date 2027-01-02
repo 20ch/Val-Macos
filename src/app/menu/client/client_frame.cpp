@@ -359,7 +359,7 @@ void App::clientNews() {
     art.rect({m - 420, y}, {5, 600}, hex(0xFF4655));
     b.label(HudArt::Title, 34, {m - 376, y + 58}, std::string("PATCH NOTES ") + kNews, kCream);
     static constexpr std::pair<const char*, const char*> kLines[]{
-        {"SPIKE 5V5", "Four bots at your side against five, first to 13. Plant, defuse, watch your squad once you are out, and take control of whoever is still alive."},
+        {"SPIKE 5V5", "Four bots at your side against five, first to 13. Your squad covers you and goes to the site you choose. Plant, defuse, and watch them once you are out."},
         {"SKIRMISH", "One against one in five arenas that change from match to match. The ends alternate, and the first to 10 wins. You choose the rank of the bots."},
         {"NEON", "High Gear and its slide, Fast Lane, Relay Bolt and Overdrive, with the numbers, hands, effects and voice of the game."},
         {"MAPS AND SCREEN", "Grass, snow and loose decorations no longer stop you, and glass can be seen through. Stretched resolutions, letterbox, sharpening, clarity, FXAA, V-Sync and limits of frames are in the video settings."}};

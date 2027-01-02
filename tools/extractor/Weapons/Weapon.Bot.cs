@@ -59,6 +59,7 @@ sealed partial class Weapon {
             yield return ($"DefuserAim{way}_UB", $"{defuse}Defuser_S0_CrouchAim{way}_UB");
             yield return ($"DefuserCrouchAim{way}_UB", $"{defuse}Defuser_S0_CrouchAim{way}_UB");
         }
+        foreach (var part in new[] { "UB", "LB" }) yield return ($"Planting_{part}", $"{defuse}Bomb_S0_Activate_{part}");
         foreach (var part in new[] { "UB", "LB" })
             foreach (var clip in new[] { "Start", "Loop" }) yield return ($"Defusal{clip}_{part}", $"{defuse}Bomb_S0_Defusal_{clip}_{part}");
     }

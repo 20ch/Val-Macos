@@ -24,7 +24,8 @@ public:
         const std::vector<MaterialCpu>* mat = nullptr;
         const std::vector<P<ID3D11ShaderResourceView>>* tex = nullptr;
         const std::vector<Paint>* pin = nullptr;
-    } defuser;
+        const BotClip* clip = nullptr;  // what it does in their hands
+    } defuser, spike;  // spike: while it is being planted
     bool init(Renderer& v, const std::wstring& file, BotSkeleton& skeleton, std::string& error);
     void draw(Renderer& v, const Bots& bots, float k, const Camera& cam, const Light& light, const World& world, const Vec3& sun,
         bool hasSun, const AirLight& air, ID3D11ShaderResourceView* reflection, float dt);
@@ -72,7 +73,7 @@ private:
         Particles fx;
     };
     std::vector<std::unique_ptr<Worn>> worn_;
-    int hand_ = -1;
+    int hand_ = -1, left_ = -1;  // left_: where the spike is held
     bool ok_ = false;
     P<ID3D11VertexShader> vsC_;
     P<ID3D11PixelShader> psC_;

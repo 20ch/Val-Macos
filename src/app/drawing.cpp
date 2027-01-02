@@ -32,8 +32,9 @@ void App::renderWorld(bool advance) {
     spikeView.draw(renderer, spikeFrame);
     drawFinisher(spikeFrame);
     if (usesAbilities()) abilityView.draw(renderer, spikeFrame, *abilities, shown.pos);
-    const bool plants = defuse.since >= 0 && defuse.plants;  // the spike goes to the ground from hands nobody sees
-    if (defuse.since >= 0 && !plants && weapon.hands && spikeView.isReady() && !editor && !bots.fallen)
+    const bool plants = defuse.since >= 0 && defuse.plants;
+    if (plants && weapon.hands && spikeView.isReady() && !bots.fallen) spikeView.drawPlanting(renderer, inHands, *weapon.hands, defuse.since);
+    else if (defuse.since >= 0 && !plants && weapon.hands && spikeView.isReady() && !editor && !bots.fallen)
         spikeView.drawHands(renderer, inHands, *weapon.hands, defuse.since, defuse.leaves,
             spikeHere() ? spikeHere()->progress() : 0);
     else if (abilityInHand() && abilityView.isReady() && weapon.hands && !bots.fallen)

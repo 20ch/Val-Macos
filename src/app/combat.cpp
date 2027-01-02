@@ -54,7 +54,6 @@ void App::restartBots() {
     bots.reset(test.on ? 7u : std::random_device{}());
     if (drill) drill->reset(test.on ? 7u : std::random_device{}());
     if (brawl && brawl->hasRounds()) {
-        giveBackLoadout();
         squad = {};
         standAtStart();
     }

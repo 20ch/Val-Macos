@@ -1,5 +1,5 @@
 // The matches in rounds played by the bots of the deathmatch: five against five with the spike, and the skirmish of one against one. How they start,
-// the next round, planting, and, once the player is out, looking over the shoulder of its squad or going on in the body of one of them.
+// the next round, planting, and, once the player is out, looking over the shoulder of its squad.
 // The rules are in game/spike_match and game/skirmish.
 #include "app/app.h"
 #include "app/hud_style.h"
@@ -26,7 +26,10 @@ bool App::playMatch(const std::filesystem::path& what) {
 // Where the spike goes is in its own file, which is read from the game the first time: until then it waits (pollSpike calls again).
 void App::playSpikeMatch() {
     if (!level.hasMap || level.isBackdrop) return;
-    if (!spikeView.isReady() && isCurrent(spikeFile, SpikeView::kVersion) && spikeView.init(renderer, spikeFile, spikeError)) botRenderer.defuser = spikeView.defuser();
+    if (!spikeView.isReady() && isCurrent(spikeFile, SpikeView::kVersion) && spikeView.init(renderer, spikeFile, spikeError)) {
+        botRenderer.defuser = spikeView.defuser();
+        botRenderer.spike = spikeView.inTheirHands();
+    }
     wantsSpikeMatch = !spikeView.isReady();
     if (wantsSpikeMatch) return;
     std::vector<Deathmatch::Spot> starts;
@@ -73,7 +76,6 @@ void App::standAtStart() {
 }
 
 void App::nextRound() {
-    giveBackLoadout();
     if (skirmish) skirmish->arm(gunInHand());
     brawl->nextRound();
     squad = {};
@@ -85,17 +87,6 @@ void App::nextRound() {
     bots.wounds.clear();
     bots.steps.clear();
     if (weapon.ready()) weapon.reset();
-}
-
-// The player took the weapon of the ally it went on with.
-void App::giveBackLoadout() {
-    if (!squad.took) return;
-    squad.took = false;
-    const auto had = squad.loadout;
-    const int which = std::min(squad.hand, 1);
-    loadout = had;
-    if (!had[size_t(which)].empty()) use(had[size_t(which)], skinInUse[had[size_t(which)]]);
-    hand = squad.hand;
 }
 
 // The ally the player looks at; null: nobody, or it is not time yet.
@@ -163,31 +154,6 @@ void App::squadKeys() {
         squad.smooth = false;
         break;
     }
-    if (clicked[ActUse]) takeOver(squad.who);
-}
-
-void App::takeOver(int who) {
-    if (!spikeMatch || !spikeMatch->canTake(who) || size_t(who) >= bots.list.size()) return;
-    Bot& b = bots.list[size_t(who)];
-    if (!b.alive) return;
-    const std::string gun = gunName(b.gun);
-    dropDefuse(false);
-    player = previousPlayer = shown = b.j;
-    yaw = b.yaw;
-    pitch = b.motion.pitch;
-    life = std::clamp(b.life, 1.f, kFullLife);
-    alive = true;
-    const auto* body = botRenderer.agents.at(b.agent);
-    chat.say(ChatLog::Channel::Match, "You go on as " + (body ? nameOf(body->file) : std::string("your ally")), time);
-    spikeMatch->take(who);
-    b.alive = b.exists = false;
-    b.tDeath = 0;
-    bots.rise();
-    if (!std::exchange(squad.took, true)) squad.loadout = loadout, squad.hand = hand;
-    squad.seen = false;
-    weapon.refill(gun);
-    use(gun, skinInUse[gun]);
-    triggerReleased = false;
 }
 
 // Over the head of each ally: who it is, as far as it may be.
@@ -224,7 +190,7 @@ void App::hudSquad() {
     keyIcon::draw(art, key, {box.x + 43 - wide / 2 / .7f, box.y + 44}, .9f);
 }
 
-// Who is being watched, and what can be done about it.
+// Who is being watched.
 void App::hudWatched() {
     const Bot* b = watched();
     if (!b) return;
@@ -252,10 +218,9 @@ void App::hudWatched() {
         art.text(HudArt::Medium, 11, {at + icon + 6, top + kTall + 17}, what, HudColor{1, 1, 1, .9f}, HudColor{0, 0, 0, .4f});
         return at + icon + 6 + art.measure(HudArt::Medium, 11, what).x + 26;
     };
-    float at = m - 250;
+    float at = m - 110;
     at = hint(at, ActFire, "NEXT");
-    at = hint(at, ActAim, "PREVIOUS");
-    if (spikeMatch->canTake(squad.who)) hint(at, ActUse, "TAKE CONTROL");
+    hint(at, ActAim, "PREVIOUS");
 }
 
 // Both teams, each one with its color.
@@ -301,7 +266,7 @@ void App::roundsRows() {
     kit.section(spikeMatch ? "SPIKE 5V5" : "SKIRMISH");
     if (kit.dropdown("Difficulty of the Bots", rank, ranks)) settings.botsRank = float(rank);
     kit.onOff("Show Hitboxes", settings.botsHitboxes);
-    if (spikeMatch) kit.note("Four bots play with you against five. First to 13, the sides change after 12 rounds, and at 12 to 12 one round decides. Hold the spike key on a site "
-        "to plant, or next to it to defuse. Once you are out, you watch your squad and can take control of whoever is still alive.");
+    if (spikeMatch) kit.note("Four bots play with you against five: one of them stays close to you, and when you attack they go to the site you choose. First to 13, the sides change after 12 rounds, and at 12 to 12 one round decides. Hold the spike key on a site "
+        "to plant, or next to it to defuse. Once you are out, you watch your squad until the next round.");
     else kit.note("You against one bot with the same weapon. The ends change after each round, and the first to 10 wins.");
 }

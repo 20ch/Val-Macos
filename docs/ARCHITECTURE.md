@@ -82,6 +82,8 @@ Before 2.00 the game ran under Wine. That version is still built (`Val-Macos.zip
   `SpikeRoutes` finds the way to it from anywhere, for the bots who leave their places, and the `posts` to hold it from: something to
   stand by, the spike in sight, and the place where one of the ways to it comes into view. Only one bot goes to the spike; the others
   that move each take a post, of different ways first, and one of them takes over if it falls.
+  Planting it is the animation of the game: `SpikeView::drawPlanting` for the player, and the clips `Planting_LB` and `Planting_UB` of `Bot.bot` with the
+  spike in the left hand for the bots (`Bot::plants`).
   After the spike the weapon comes back with the instant equip of the game (`Weapon::Draw::Instant`), and after an ability with the
   quick one, which is the same animation at a slower pace. `App::pickStrongest` says which weapon, by the setting "Auto-Equip
   Prioritizes".
@@ -101,7 +103,8 @@ Before 2.00 the game ran under Wine. That version is still built (`Val-Macos.zip
   (`SurfaceSounds::muffle`, with the curves and the equalizer read from the game).
 - **Matches in rounds:** `src/game/spike_match` (five against five) and `src/game/skirmish` (one against one) derive from `Deathmatch`, which gives each
   bot its eyes, ears and memory, and change what it says is virtual: who is a foe (`areFoes`), where one goes with nobody around (`roam`) and the rounds
-  (`hasRounds`, `start`, `nextRound`). `src/app/rounds.cpp` is the player in them: planting, watching the squad and going on as an ally. In the application
+  (`hasRounds`, `start`, `nextRound`). `src/app/rounds.cpp` is the player in them: planting and watching the squad. `SpikeMatch::together`
+  is how the squad plays with the player: one of them stays close, and the attackers go to the site the player chooses. In the application
   `brawl` is any of the three, and `deathmatch`, `spikeMatch` and `skirmish` only its own. The arenas are blocks made by `src/game/skirmish/arenas.cpp`
   (`Arena1` to `Arena5`), drawn by `psArena` over the sky of the skins map.
 - **Deathmatch:** `src/game/deathmatch`, a `Drill` that is not made in the editor (`App::playDeathmatch`). With `BotRules::everyone` each bot has somebody

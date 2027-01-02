@@ -30,6 +30,7 @@ public:
     int streakOf(int who) const { return body(who).streak; }
     void playerHurt(int by, float taken) { wound(by, kPlayer, taken); }
     void playerKilled(int by);  // before playerDied
+    void playerLooks(float yaw) { me_.yaw = yaw; }
     float lasted() const { return kSeconds - left_; }
     struct Spot { Vec3 pos; float yaw = 0; };
     std::optional<Spot> playerSpot();  // where the player comes back

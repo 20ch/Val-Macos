@@ -22,6 +22,7 @@ void App::pollSpike() {
     if (!isCurrent(spikeFile, SpikeView::kVersion)) readingSpike = spikeReader.init({"spike", textOf(spikeFile)});
     else if (spikeView.init(renderer, spikeFile, spikeError)) {
         botRenderer.defuser = spikeView.defuser();
+        botRenderer.spike = spikeView.inTheirHands();
         if (wantsSpikeMatch) playSpikeMatch();
     }
 }
@@ -38,12 +39,14 @@ void App::holdDefuse(Command& c) {
         letDefuse();
         return;
     }
+    if (plants && defuse.since > 0) spikeView.plants(hasSound ? &sound : nullptr, defuse.since, defuse.since + kStep);
     if (defuse.since < 0) {
         defuse.since = 0;
         defuse.plants = plants;
         (hand == 2 ? knife : weapon).store(sound);
         if (settings.autoEquip > 0) pickStrongest();
-        if (!plants && narrates()) narrator.say(sound, narration.defuse(spikeHere()->left()));
+        if (plants) spikeView.plants(hasSound ? &sound : nullptr, 0, 0);
+        else if (narrates()) narrator.say(sound, narration.defuse(spikeHere()->left()));
     }
     defuse.since += kStep;
     c.forward = c.side = 0;
@@ -55,7 +58,10 @@ void App::holdDefuse(Command& c) {
 // The defuser goes down before the weapon comes back.
 void App::letDefuse() {
     if (defuse.since < 0) return;
-    if (defuse.leaves < 0) defuse.leaves = 0;
+    if (defuse.plants) {  // what it sounds like ends with it, unless it is already on the ground
+        if (!spikeHere()) spikeView.stopsPlanting(hasSound ? &sound : nullptr);
+        dropDefuse();
+    } else if (defuse.leaves < 0) defuse.leaves = 0;
     else if ((defuse.leaves += kStep) >= SpikeView::kLeaves) dropDefuse();
 }
 
@@ -98,6 +104,11 @@ void App::seeSpike(bool runs) {
     if (editor && editor->plan.spike) spikeView.show(*editor->plan.spike);
     else if (const auto lies = spikeMatch ? spikeMatch->dropped() : std::nullopt) spikeView.show({*lies, 0, Spike::kFuse});
     else spikeView.update(spikeHere(), runs, hasSound ? &sound : nullptr, spikeEar());
+    // one of the others planting it
+    const int who = spikeMatch ? spikeMatch->planter() : Spike::kNobody;
+    if (const int before = std::exchange(planter, who); before == who) return;
+    else if (before >= 0 && !spikeHere()) spikeView.stopsPlanting(hasSound ? &sound : nullptr);
+    if (who >= 0 && size_t(who) < bots.list.size()) spikeView.plantsAway(hasSound ? &sound : nullptr, spikeEar(), bots.list[size_t(who)].j.pos);
 }
 
 void App::hudSpike() {

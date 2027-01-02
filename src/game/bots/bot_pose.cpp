@@ -80,6 +80,7 @@ void BotPose::init(const BotSkeleton& s) {
     }
     for (int up = 0; up < 2; up++)
         for (int k = 0; k < 2; k++) defusal_[up][k] = s.clip(std::string(k ? "DefusalLoop" : "DefusalStart") + (up ? "_UB" : "_LB"));
+    for (int up = 0; up < 2; up++) planting_[up] = s.clip(up ? "Planting_UB" : "Planting_LB");
     breathe_ = s.clip("Idle_UB");
     jump_ = s.clip("Jump_LB");
     land_ = s.clip("JumpLandAdd");
@@ -263,9 +264,11 @@ std::vector<Bone> BotPose::of(const BotMotion& m, const Vec3& velocity, float cr
     }
     const auto defuse = [&](Pose& r, int up) {
         const BotClip *start = defusal_[up][0], *loop = defusal_[up][1];
+        const float weight = std::min(1.f, m.defuse / .2f) * (1 - m.letsGo / BotMotion::kLetsGo);
+        if (m.plants && m.defuse > 0 && planting_[up]) return join(r, planting_[up], m.defuse, false, body, weight);
         if (m.defuse <= 0 || !start || !loop) return;
         const bool first = m.defuse < start->dur;
-        join(r, first ? start : loop, first ? m.defuse : m.defuse - start->dur, !first, body, std::min(1.f, m.defuse / .2f) * (1 - m.letsGo / BotMotion::kLetsGo));
+        join(r, first ? start : loop, first ? m.defuse : m.defuse - start->dur, !first, body, weight);
     };
     defuse(legs, 0);
     if (m.air > .1f) join(legs, jump_, m.air, false, body, std::min(1.f, (m.air - .1f) / .15f));

@@ -46,6 +46,7 @@ struct BotMotion {
     float shot = 9, hit = 9, reload = 9, death = 0;
     float defuse = 0, letsGo = 0;  // seconds defusing the spike, and since it let go of it
     static constexpr float kLetsGo = .2f;
+    bool plants = false;  // or putting it on the ground
     const char* gun = "Vandal";  // what the clips of the weapon in hand have before their names
     float zoom = 0;  // the weapon raised to the eye
     const char *hitClip = "", *deathClip = "";
@@ -92,5 +93,6 @@ private:
     const BotSkeleton* s_ = nullptr;
     std::vector<char> upper_;  // bones from the chest up, and the weapon
     const BotClip* defusal_[2][2]{};  // legs and chest: start and what repeats
+    const BotClip* planting_[2]{};  // legs and chest
     const BotClip *breathe_ = nullptr, *jump_ = nullptr, *land_ = nullptr;
 };

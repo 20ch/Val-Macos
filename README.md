@@ -93,7 +93,7 @@ Delete Val-Macos from Applications, and the folder `~/Library/Application Suppor
 | | |
 | --- | --- |
 | **13 maps** | With their light, doors, glass, ropes, ziplines and the teleporters of Bind |
-| **Spike 5v5** | Four bots with you against five: plant, defuse, sides that change after 12 rounds, first to 13. Once you are out, watch your squad or take control of one of them |
+| **Spike 5v5** | Four bots with you against five: plant, defuse, sides that change after 12 rounds, first to 13. Your squad covers you and goes to the site you choose, and you watch it once you are out |
 | **Skirmish** | One against one in five arenas that are never quite the same, first to 10, against bots of the rank you choose |
 | **200+ drills** | Takes, executes, retakes, post plants, operators, pistol rounds and sites to hold |
 | **Drill editor** | Make your own, attack or defense, with or without the spike, and share them with a code |

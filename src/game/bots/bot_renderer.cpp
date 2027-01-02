@@ -1,5 +1,6 @@
 #include "game/bots/bot_renderer.h"
 #include "game/weapons/clip_pose.h"
+#include "game/weapons/weapon_internal.h"
 #include <cstring>
 
 // Where a bone of the model is, in the place of the model.
@@ -95,6 +96,8 @@ bool BotRenderer::init(Renderer& v, const std::wstring& file, BotSkeleton& skele
     }
     const auto hand = std::find(skeleton.names.begin(), skeleton.names.end(), "R_WeaponPoint");
     hand_ = hand == skeleton.names.end() ? -1 : int(hand - skeleton.names.begin());
+    const auto left = std::find(skeleton.names.begin(), skeleton.names.end(), "L_WeaponMaster");
+    left_ = left == skeleton.names.end() ? -1 : int(left - skeleton.names.begin());
     for (Gun& g : guns_) {
         g.root = g.model.bone("Root");
         if (hand_ < 0 || g.root < 0) throw std::runtime_error("missing bot bones");
@@ -232,7 +235,15 @@ void BotRenderer::draw(Renderer& v, const Bots& bots, float k, const Camera& cam
             pi_.draw(x, body, bodyBones, bodyMaterials, agent ? agent->tex : tex_, agent ? agent->pin : pin_, pe, t);
         const Gun& gun = guns_[size_t(b.gun)];
         const Matrix hand = gun.model.inverse[size_t(gun.root)] * g[size_t(hand_)];
-        if (b.defuses && defuser.model) {
+        if (b.defuses && b.plants && spike.model && left_ >= 0) {
+            std::vector<Bone> pose = spike.model->base;
+            play(*spike.model, *spike.clip, b.motion.defuse, false, 1, pose);
+            const std::vector<Matrix> own = placed(*spike.model, pose);
+            const Matrix place = inSocket() * g[size_t(left_)];
+            BoneMatrices os{};
+            for (size_t i = 0; i < own.size(); i++) os[i] = spike.model->inverse[i] * own[i] * place;
+            for (bool t : {false, true}) pi_.draw(x, *spike.model, os, *spike.mat, *spike.tex, *spike.pin, place, t);
+        } else if (b.defuses && defuser.model) {
             // it hangs from the hand by its root too, and never moves
             const Matrix place = defuser.model->inverse[size_t(std::max(0, defuser.model->bone("Root")))] * g[size_t(hand_)];
             BoneMatrices os{};

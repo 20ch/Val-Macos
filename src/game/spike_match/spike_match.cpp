@@ -107,11 +107,11 @@ void SpikeMatch::begin() {
     left_ = kRound;
     since_ = sinceEnd_ = 0;
     spike_.reset();
-    planter_ = defuser_ = taken_ = kNobody;
+    planter_ = defuser_ = partner_ = kNobody;
     planting_ = calm_ = 0;
     asksPlant_ = false;
     for (float& a : alarm_) a = kNever;
-    refuses_ = 0;
+    refuses_ = looksAgain_ = 0;
     inside_ = start().pos;
     me_.out = false;
     me_.since = 0;
@@ -162,26 +162,10 @@ void SpikeMatch::finish(bool mine, How how) {
 void SpikeMatch::playerDied() {
     Deathmatch::playerDied();
     if (phase_ == Phase::Over && how_ == How::Exploded) me_.deaths++;  // nobody did it
-    taken_ = kNobody;
+    partner_ = kNobody;
 }
 
 void SpikeMatch::playerBack() { Deathmatch::playerBack(); }
-
-bool SpikeMatch::canTake(int who) const {
-    return phase_ == Phase::Live && me_.out && who >= 0 && who < kAllies && !bodies_[size_t(who)].out && minds_[size_t(who)].placed;
-}
-
-void SpikeMatch::take(int who) {
-    taken_ = who;
-    if (carrier_ == who) carrier_ = kPlayer;
-    if (planter_ == who) planter_ = kNobody;
-    if (defuser_ == who) defuser_ = kNobody;
-    bodies_[size_t(who)].out = true;
-    me_.out = false;
-    me_.since = 0;
-    for (Mind& m : minds_)
-        if (m.foe == who) m.foe = -2;
-}
 
 void SpikeMatch::struck(size_t which, int by, float taken, bool killed) {
     if (phase_ == Phase::Over && !killed) return;
@@ -274,6 +258,78 @@ void SpikeMatch::tell() {
     }
 }
 
+// The attackers change their mind: everybody to that one.
+void SpikeMatch::goTo(size_t site) {
+    target_ = site;
+    plantAt_ = sites_[site].plants[rng_() % sites_[site].plants.size()];
+    for (size_t i = 0; i < minds_.size(); i++) {
+        if (!isAttacker(int(i))) continue;
+        Task& t = tasks_[i];
+        t.site = site;
+        t.post = sites_[site].guards[rng_() % sites_[site].guards.size()];
+        t.lurks = t.there = false;
+        if (Mind& m = minds_[i]; m.does == Does::Roams || (m.does == Does::Holds && m.foe < -1)) m.runs = false, m.does = Does::Roams;
+    }
+}
+
+// What the squad does because of the player, some times per second.
+void SpikeMatch::together(float dt) {
+    if (partner_ != kNobody && (me_.out || body(partner_).out || partner_ == carrier_)) partner_ = kNobody;
+    if (me_.out || sites_.empty() || (looksAgain_ -= dt) > 0) return;
+    looksAgain_ = .25f;
+    if (partner_ == kNobody) {
+        float least = 1e9f;
+        for (int i = 0; i < kAllies; i++) {
+            if (bodies_[size_t(i)].out || i == carrier_ || busy(size_t(i))) continue;
+            if (const float d = flat(bodies_[size_t(i)].feet, me_.feet); d < least) least = d, partner_ = i;
+        }
+    } else if (Mind& m = minds_[size_t(partner_)]; m.foe < -1 && m.hurt > 1 && flat(m.runs ? m.goal : bodies_[size_t(partner_)].feet, me_.feet) > 900 && (!m.runs || m.does == Does::Roams))
+        m.runs = false, m.does = Does::Roams;  // the player went on
+
+    // what the player has in front, the ones around know too
+    constexpr float kSight = 50 * 3.1415927f / 180, kFar = 7000, kHelps = 2400;
+    const Vec3 eyes = me_.feet + up(me_.eye);
+    for (int who = kAllies; who < kBots; who++) {
+        const Body& o = bodies_[size_t(who)];
+        if (o.out || flat(o.feet, me_.feet) > kFar || std::fabs(std::remainder(side(me_.feet, o.feet) - me_.yaw, 6.2831853f)) > kSight) continue;
+        if (!world_->sees(eyes, o.feet + up(kHead)) && !world_->sees(eyes, o.feet + up(kChest))) continue;
+        for (size_t n = 0; n < size_t(kAllies); n++) {
+            if (bodies_[n].out || minds_[n].of.empty() || flat(bodies_[n].feet, me_.feet) > kHelps) continue;
+            if (Memory& q = minds_[n].of[placeOf(who)]; q.seen > 1 && q.heard > 1.5f) q.at = o.feet, q.way = {}, q.heard = .2f;
+        }
+    }
+
+    // the site the player goes to is the one of the attack, unless it is already being planted or too late
+    if (!attack_ || spike_ || planter_ != kNobody || flat(me_.feet, start().pos) < 1200) return;
+    const bool has = carrier_ == kPlayer;
+    if (!has && carrier_ != kNobody && flat(body(carrier_).feet, sites_[target_].middle) < 1200) return;
+    size_t to = target_;
+    float least = flat(me_.feet, sites_[target_].middle) - 700;
+    for (size_t k = 0; k < sites_.size(); k++)
+        if (const float d = flat(me_.feet, sites_[k].middle); k != target_ && d < least && d < (has ? 4000.f : 2800.f)) least = d, to = k;
+    if (to != target_) goTo(to);
+}
+
+std::optional<Vec3> SpikeMatch::beside(const Vec3& feet) {
+    constexpr size_t kMost = 260;
+    constexpr float kNear = 170, kAway = 560, kAim = .5f;
+    const int first = ways_->nearest(me_.feet);
+    if (first < 0) return {};
+    std::vector<int> all{first};
+    std::optional<Vec3> best;
+    float worth = 1e9f;
+    for (size_t i = 0; i < all.size(); i++) {
+        const Vec3& p = ways_->at(all[i]);
+        if (all.size() < kMost)
+            for (const int k : ways_->around(all[i]))
+                if (flat(ways_->at(k), me_.feet) < kAway && std::find(all.begin(), all.end(), k) == all.end()) all.push_back(k);
+        if (!isMain_[size_t(all[i])] || flat(p, me_.feet) < kNear || !world_->sees(me_.feet + up(kEyes), p + up(kChest))) continue;
+        const bool inTheWay = std::fabs(std::remainder(side(me_.feet, p) - me_.yaw, 6.2831853f)) < kAim;
+        if (const float cost = flat(p, feet) + between(0, 250) + (inTheWay ? 900 : 0); cost < worth) worth = cost, best = p;
+    }
+    return best;
+}
+
 void SpikeMatch::tick(float dt) {
     thought_ = false;
     if (wait_ > 0) {
@@ -305,6 +361,7 @@ void SpikeMatch::tick(float dt) {
     }
     carrySpike(dt);
     tell();
+    together(dt);
     if (!spike_) left_ = std::max(0.f, left_ - dt);
     if (spike_ && spike_->state() == Spike::Defused) return finish(!attack_, How::Defused);
     if (spike_ && spike_->state() == Spike::Exploded) return finish(attack_, How::Exploded);
@@ -325,8 +382,6 @@ std::optional<Vec3> SpikeMatch::appear(size_t which, const std::vector<Bot>&, co
     return at;
 }
 
-bool SpikeMatch::arrived(size_t which, const Bot&) { return bodies_[which].out && taken_ == int(which); }
-
 std::optional<Vec3> SpikeMatch::watches(const Vec3& at, float least, float most, const Vec3& feet) {
     constexpr int kTries = 40;
     std::optional<Vec3> best;
@@ -344,6 +399,7 @@ bool SpikeMatch::chases(const Mind& m, const Vec3& at) {
     const size_t which = placeIn(m);
     const Task& t = tasks_[which];
     if (phase_ != Phase::Live) return false;
+    if (int(which) == partner_ && !spike_ && !me_.out) return flat(at, me_.feet) < 2200;  // does not leave the player
     if (spike_) return flat(at, spike_->pos()) < 2200;
     if (isAttacker(int(which))) return carrier_ != int(which) && flat(at, sites_[t.site].middle) < 2600;
     return flat(at, sites_[t.site].middle) < 2300;  // does not leave its site alone
@@ -358,6 +414,19 @@ void SpikeMatch::roam(Mind& m, const Vec3& feet) {
     constexpr float kHere = 130, kFar = 40000;
     const auto goes = [&](const Vec3& to) { return go(m, feet, to, Does::Roams, kFar); };
     const auto guards = [&](size_t site) { return sites_[site].guards[rng_() % sites_[site].guards.size()]; };
+
+    // next to the player: where it goes, and covering the other side when it stops
+    const auto joins = [&] {
+        if (who != partner_ || me_.out || carrier_ == who) return false;
+        constexpr float kClose = 620;
+        if (flat(feet, me_.feet) > kClose || std::fabs(feet.z - me_.feet.z) > 250) {
+            if (const auto p = beside(feet); p && goes(*p)) return true;
+            return goes(me_.feet);
+        }
+        const Vec3 eyes = feet + up(kEyes), ahead = eyes + Vec3{std::cos(me_.yaw), std::sin(me_.yaw), 0} * 2500;
+        hold(m, between(.6f, 1.5f), between(0, 1) < .5f ? towards(*world_, eyes, ahead) : open(eyes));
+        return true;
+    };
 
     if (spike_) {
         const Vec3& at = spike_->pos();
@@ -378,20 +447,21 @@ void SpikeMatch::roam(Mind& m, const Vec3& feet) {
             if (flat(feet, at) < Spike::kReach - 50) return hold(m, .3f, at + up(40));
             if (goes(at)) return;
         }
-        if (t.post && flat(*t.post, feet) < kHere) return t.post.reset(), hold(m, between(2, 5), at + up(kChest));
+        if (t.post && flat(*t.post, feet) < kHere) return t.post.reset(), hold(m, between(2, 5), playerHas ? open(feet + up(kEyes)) : at + up(kChest));
         t.post = watches(at, 250, 1200, feet);
         if (t.post && goes(*t.post)) return;
         return hold(m, between(.6f, 1.5f), at + up(kChest));
     }
 
     if (isAttacker(who)) {
-        if (t.waits > 0) return hold(m, t.waits + .05f);
+        if (t.waits > 0 && who != partner_) return hold(m, t.waits + .05f);
         if (const auto lies = dropped()) {
             bool first = true;
             for (int i = 0; i < kBots; i++)
                 if (i != who && isAttacker(i) && !bodies_[size_t(i)].out && flat(bodies_[size_t(i)].feet, *lies) < flat(feet, *lies)) first = false;
             if (first && goes(*lies)) return;
         }
+        if (joins()) return;
         if (carrier_ == who) {
             // behind the others, unless there is nobody left or no time
             int ahead = 0, others = 0;
@@ -420,6 +490,7 @@ void SpikeMatch::roam(Mind& m, const Vec3& feet) {
     }
 
     // the defenders: to their place, and to the other site when that is where the enemy is
+    if (joins()) return;
     constexpr float kFresh = 5, kQuiet = 9;
     for (size_t k = 0; k < sites_.size(); k++)
         if (k != t.site && alarm_[k] < kFresh && alarm_[t.site] > kQuiet && left_ < kRound - 8 && between(0, 1) < .45f) {
@@ -476,10 +547,11 @@ void SpikeMatch::prepare(size_t which, Bot& b, float dt) {
     if (!busy(which)) return;
     m.runs = false;
     b.defuses = true;
+    b.plants = planter_ == who;
     b.holdsFire = true;
     const Vec3 at = defuser_ == who ? spike_->pos() : b.j.pos + Vec3{std::cos(plantYaw_), std::sin(plantYaw_), 0} * 60;
     b.faces = side(b.j.pos, at);
-    b.nods = -.6f;
+    b.nods = b.plants ? 0 : -.6f;
 }
 
 Drill::News SpikeMatch::news() const {

@@ -103,7 +103,7 @@ static void spikeMatch(const World& m) {
     verifies("the sides change once, or once more for the round that decides", float(swapped), 1, 2);
     verifies("each round counts once", float(rounds - kept), 0, 0);
 
-    // the player plants, and then goes on as an ally
+    // the player plants
     b.list.clear();
     b.rules.playerOut = false;
     d.forced = SpikeMatch::Spot{{2600, 2000, 0}, 0};
@@ -117,16 +117,38 @@ static void spikeMatch(const World& m) {
     for (; !d.spike() && t < 6; t += kStep) d.plant(), step();
     verifies("planting takes four seconds", t, SpikeMatch::kPlant - .02f, SpikeMatch::kPlant + .05f);
     verifies("   and the clock stops", d.clock().has_value(), 0, 0);
-    verifies("nobody takes an ally while it is alive", d.canTake(0), 0, 0);
-    d.playerDied();
-    verifies("once it is out, it can", d.canTake(0), 1, 1);
-    verifies("   but not one of the others", d.canTake(SpikeMatch::kAllies), 0, 0);
-    const int before = d.alive(true);
-    d.take(0);
-    b.list[0].alive = b.list[0].exists = false;
-    step();
-    verifies("the team is as many as before", float(d.alive(true) - before), 0, 0);
-    verifies("   and the body it left is empty", d.isOut(0), 1, 1);
+
+    // the squad plays with the player
+    d.forced.reset();
+    d.first = true;
+    int close = 0, looked = 0, followed = 0, tried = 0;
+    for (unsigned seed = 20; seed < 36; seed++) {
+        b.list.clear();
+        d.reset(seed);
+        player.pos = d.start().pos;
+        while (d.phase() == SpikeMatch::Phase::Buy) step();
+        const size_t wants = 1 - d.target();  // the other site
+        const Vec3 to{2600, wants ? -2000.f : 2000.f, 0};
+        const auto path = ways->walk(m, player.pos, to, 40000);
+        size_t at = 1;
+        float still = 0;
+        for (int k = 0; k < 128 * 60 && d.phase() == SpikeMatch::Phase::Live && !d.spike(); k++) {
+            if (at < path.size()) {
+                const Vec3 way = path[at] - player.pos;
+                const float far = std::hypot(way.x, way.y), pace = 540 * kStep;
+                if (far <= pace) at++;
+                else player.pos = player.pos + way * (pace / far);
+            }
+            step();
+            b.wounds.clear();
+            if (at < path.size() || (still += kStep) < 4 || d.partner() == SpikeMatch::kNobody) continue;
+            const Vec3 off = b.list[size_t(d.partner())].j.pos - player.pos;
+            looked++, close += std::hypot(off.x, off.y) < 1600;
+        }
+        tried++, followed += d.target() == wants;
+    }
+    verifies("one of the squad is with the player once it stops", float(close) / float(std::max(1, looked)), .6f, 1);
+    verifies("the attackers go to the site the player chooses", float(followed) / float(tried), .6f, 1);
 }
 
 static void skirmish(const World& m) {

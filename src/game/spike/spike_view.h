@@ -12,10 +12,11 @@
 
 class SpikeView {
 public:
-    static constexpr const char* kVersion = "TRS2";
+    static constexpr const char* kVersion = "TRS3";
     bool init(Renderer& v, const std::filesystem::path& file, std::string& error);
     bool isReady() const { return data_ != nullptr; }
     BotRenderer::Held defuser() const;  // as the others see it
+    BotRenderer::Held inTheirHands() const;  // the spike, while one of them plants it
     std::vector<BombSite> sites(const std::string& map) const;
 
     struct Ear {
@@ -28,6 +29,10 @@ public:
     void show(const SpikeSpot& at);  // only the model: the editor
     void kills(Sound* sound, const Ear& ear, const std::vector<Vec3>& bots);  // the explosion; the middle of each one
     void killsPlayer(Sound* sound);
+    // What planting it sounds like. before, now: seconds since it began, of the player; away: of somebody else, at its start
+    void plants(Sound* sound, float before, float now);
+    void plantsAway(Sound* sound, const Ear& ear, const Vec3& at);
+    void stopsPlanting(Sound* sound);
 
     struct Frame {
         const Camera& cam;
@@ -43,9 +48,10 @@ public:
     // The hands of the player on it. t: seconds since it began; leaves: seconds since it let go, or below 0
     static constexpr float kLeaves = .2f;
     void drawHands(Renderer& v, const Frame& f, const Hands& hands, float t, float leaves, float progress);
+    void drawPlanting(Renderer& v, const Frame& f, const Hands& hands, float t);
     void lowerHands() { inHands_.clear(); }
 private:
-    enum Sounds { Beep, LongBeep, Stage1, Stage5 = Stage1 + 4, Charge, Explosion, Ring, DefuseStart, ShutDown, KillsPlayer, KillsBot, kSounds };
+    enum Sounds { Beep, LongBeep, Stage1, Stage5 = Stage1 + 4, Charge, Explosion, Ring, DefuseStart, ShutDown, KillsPlayer, KillsBot, PlantStart, kSounds };
     struct Data;
     std::shared_ptr<Data> data_;
     Painter pi_;
@@ -55,6 +61,7 @@ private:
     void turnOff();
     std::vector<Bone> pose() const;
     void quiet(Sound* sound);
+    void inHands(Renderer& v, const Frame& f, const Hands& hands, const std::vector<Bone>& pose, float leaves, float progress, const std::vector<Bone>* spike);
     void effect(Particles& where, const std::string& action);
     void frame(Renderer& v, const Frame& f, const Camera& lens, float fov);
     float distance(const Ear& ear) const;
