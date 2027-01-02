@@ -22,6 +22,7 @@ Setup::Setup(const std::filesystem::path& data) : data_(data) {
     if (!App::isCurrent(data / "Bot.bot", BotRenderer::kVersion)) add("Bots", {"bot", file("Bot.bot")});
     if (!App::isCurrent(data / "Spike.spike", SpikeView::kVersion)) add("Spike", {"spike", file("Spike.spike")});
     if (!App::isCurrent(data / "Jett.abilities", AbilityView::kVersion)) add("Abilities", {"abilities", "Wushu", file("Jett.abilities")});
+    if (!App::isCurrent(data / "Neon.abilities", AbilityView::kVersion)) add("Abilities of Neon", {"abilities", "Sprinter", file("Neon.abilities")});
     // in groups, because each reader takes one weapon at a time
     struct Group {
         const char* name;

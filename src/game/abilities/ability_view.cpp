@@ -55,6 +55,7 @@ struct AbilityView::Data {
     std::vector<P<ID3D11ShaderResourceView>> tex;
     std::vector<Paint> pin;
     Model arms, held, thing;  // the first two are only bones
+    std::vector<Model> things;  // one; or the stretches of a wall, one after another
     int many = 0;
     struct Sway { float springs[2][2], looks[2][2]; };  // strength and damping; change per second and degrees
     std::map<std::string, Sway> sways;
@@ -81,7 +82,8 @@ bool AbilityView::init(Renderer& v, const std::filesystem::path& file, std::stri
     readBones(l, o->arms);
     readBones(l, o->held);
     o->many = l.one<int>();
-    if (l.one<int>()) o->thing = readModel(l, d, o->mat.size());
+    for (int left = l.one<int>(); left > 0; left--) o->things.push_back(readModel(l, d, o->mat.size()));
+    if (!o->things.empty() && o->many) o->thing = o->things[0];
     for (size_t left = l.count(36); left > 0; left--) {
         const std::string name = l.text();
         l.copy(&o->sways[name], sizeof(Data::Sway));
@@ -198,7 +200,7 @@ void AbilityView::effect(const std::string& name, int id, const Vec3& at) {
     const std::string there = name + '@' + std::to_string(id % kInWorld);
     bool inHands = false, onEyes = false, onGround = false;
     for (const FxPlace& p : data_->fx.places)
-        if (p.action == name) (p.point == "Held" ? inHands : p.point == "Ground" ? onGround : onEyes) = true;
+        if (p.action == name) (p.point == "Held" || data_->arms.bone(p.point.c_str()) >= 0 ? inHands : p.point == "Ground" ? onGround : onEyes) = true;
     if (inHands) held_.bind(data_, data_->fx, data_->pin, name, false, {});
     if (onEyes) mine_.bind(data_, data_->fx, data_->pin, name, false, {});
     if (onGround) world_.bind(data_, data_->fx, data_->pin, name, false, {});
@@ -326,7 +328,7 @@ void AbilityView::draw(Renderer& v, const Frame& f, const AbilityKit& kit, const
     }, eyeOf(f.cam));
     for (Flight& n : flights_) n.t += n.launched ? f.dt : 0;
     std::erase_if(flights_, [](const Flight& n) { return n.t > (n.sticks ? kStays : kTrip); });
-    if (!world_.count() && flights_.empty()) {
+    if (!world_.count() && flights_.empty() && kit.lanes.empty()) {
         fog(v, f, kit);
         return;
     }
@@ -340,6 +342,7 @@ void AbilityView::draw(Renderer& v, const Frame& f, const AbilityKit& kit, const
         pi_.originals.depth(z, mark);
     };
     ready();
+    for (const bool translucent : {false, true}) lanes(v, kit, translucent);
     for (const bool translucent : {false, true})
         for (const Flight& n : flights_) {
             if (!n.launched || data_->thing.sections.empty()) continue;
@@ -371,9 +374,27 @@ bool AbilityView::fog(Renderer& v, const Frame& f, const AbilityKit& kit) {
     return false;
 }
 
-const char* AbilityView::holding(const AbilityKit& kit) const {
-    if (kit.ammo >= 0) return "held";
-    return now_ && now_->name.starts_with("smoke") ? "smoke" : "";
+void AbilityView::strikes(const Vec3& to, bool hits) {
+    if (data_ && strikes_.size() < 8) strikes_.push_back({to, hits});
+}
+
+// The walls of Neon, a panel for each stretch of ground.
+void AbilityView::lanes(Renderer& v, const AbilityKit& kit, bool translucent) {
+    if (data_->many || data_->things.empty()) return;
+    for (const ElectricLane& l : kit.lanes)
+        for (const auto& wall : l.walls)
+            for (size_t k = 1; k < wall.size(); k++) {
+                const ElectricLane::Point &a = wall[k - 1], &b = wall[k];
+                const float tall = std::min(l.height(a.along), l.height(b.along)) * (1 - l.fade);
+                if (tall < 5 || b.along - a.along > 260) continue;
+                const Vec3 way = b.at - a.at, middle = (a.at + b.at) * .5f;
+                const Vec3 n{-way.y, way.x, 0};
+                const float wide = std::max(1.f, std::hypot(way.x, way.y));
+                BoneMatrices one{};
+                // the panel is 1 x 1, from 0 to 1 upwards
+                one[0] = {way.x, way.y, way.z, 0, n.x / wide, n.y / wide, 0, 0, 0, 0, tall, 0, middle.x, middle.y, middle.z, 1};
+                pi_.draw(v.ctx(), data_->things[(k - 1) % data_->things.size()], one, data_->mat, data_->tex, data_->pin, one[0], translucent);
+            }
 }
 
 // As in the program of the arms (FP_Core_AnimGraph), the same one of the weapons: see Weapon::applySway and Weapon::update.
@@ -389,7 +410,7 @@ void AbilityView::moves(const Frame& f, const AbilityKit& kit, float pace, bool 
     float turned[2];
     for (int e = 0; e < 2; e++) turned[e] = std::remainder(now[e] - std::exchange(s.looked[e], now[e]), 360.f);
     if (f.leftHanded) turned[0] = -turned[0];  // see Weapon::applySway
-    if (const auto q = data_->sways.find(holding(kit)); q != data_->sways.end())
+    if (const auto q = data_->sways.find(kit.holding()); q != data_->sways.end())
         for (size_t i = 0; i < 2; i++) {
             s.springs[i].step(turned, q->second.springs[i][0], q->second.springs[i][1], f.dt);
             // AB_Wushu_S0_AnimGraph: what is held follows half of it
@@ -411,8 +432,8 @@ void AbilityView::moves(const Frame& f, const AbilityKit& kit, float pace, bool 
     to(s.moves, going, .3f);
     to(s.slow, walks, .3f);
     // what is held has whole poses, one for each way of moving, .3 s from one to another
-    const Clip* land = clip("held.jumpland");
-    const int way = s.off ? Jumping : land && s.sinceGround < land->held.dur ? Landing : !going ? Still : walks ? Walking : Running;
+    const Clip* land = clip(std::string(kit.holding()) + ".jumpland");
+    const int way = s.off ? Jumping : land && s.sinceGround < (land->holds ? land->held.dur : land->arms.dur) ? Landing : !going ? Still : walks ? Walking : Running;
     if (way != s.way) {
         s.way = way;
         std::copy(std::begin(s.ways), std::end(s.ways), s.waysFrom);
@@ -427,7 +448,7 @@ void AbilityView::moves(const Frame& f, const AbilityKit& kit, float pace, bool 
 void AbilityView::besides(const AbilityKit& kit, std::vector<Bone>& arms, std::vector<Bone>& things) const {
     const Data& d = *data_;
     const Sway& s = sway_;
-    const std::string held = holding(kit);
+    const std::string held = kit.holding();
     if (held.empty()) return;
     const auto add = [&](const std::string& name, float t, bool repeats, float weight) {
         if (const Clip* c = clip(held + '.' + name)) ::play(d.arms, c->arms, t, repeats, weight, arms);
@@ -456,7 +477,7 @@ void AbilityView::drawHands(Renderer& v, const Frame& f, const Hands& hands, con
     t_ += f.dt * (now_ ? now_->rate : 1);
     if (now_ && !now_->repeats && t_ >= now_->arms.dur) {
         if (next_) start(next_);
-        else if (kit.ammo >= 0) start(nullptr);
+        else if (*kit.holding() && clip(kit.holding())) start(nullptr);
     }
 
     // what was thrown leaves from where it was in the last image: after a kill the hands are already taking out others
@@ -482,14 +503,28 @@ void AbilityView::drawHands(Renderer& v, const Frame& f, const Hands& hands, con
                 break;
             }
     }
+    if (!strikes_.empty()) {
+        const auto hand = limbs_.find("R_Hand");
+        const Vec3 from = hand != limbs_.end() ? fromEye(hand->second) : f.cam.eye;
+        for (const Strike& s : std::exchange(strikes_, {})) {
+            for (const FxPlace& p : d.fx.places)
+                if (p.action == names::kTracer) {
+                    world_.trace(data_, d.fx, d.pin, p, from, s.to, 0);
+                    break;
+                }
+            if (s.hits) world_.release(data_, d.fx, d.pin, "beam.hit@0", {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, s.to.x, s.to.y, s.to.z, 1});
+        }
+    }
     // under it all, what the hands do while they only hold
     std::vector<Bone> arms = d.arms.base, things = d.held.base;
-    if (const Clip* c = kit.ammo >= 0 ? clip("held") : nullptr) {
+    const std::string held = kit.holding();
+    const Clip* under = held.empty() ? nullptr : clip(held);
+    if (const Clip* c = under) {
         ::play(d.arms, c->arms, sway_.still, true, 1, arms);
         float sum = 0;
-        for (const auto& [name, way, t, repeats] : {std::tuple{"held", Still, sway_.still, true}, {"held.walk", Walking, sway_.steps, true},
-                 {"held.run", Running, sway_.steps, true}, {"held.jump", Jumping, sway_.inAir, false}, {"held.jumpland", Landing, sway_.sinceGround, false}}) {
-            const Clip* q = clip(name);
+        for (const auto& [name, way, t, repeats] : {std::tuple{"", Still, sway_.still, true}, {".walk", Walking, sway_.steps, true},
+                 {".run", Running, sway_.steps, true}, {".jump", Jumping, sway_.inAir, false}, {".jumpland", Landing, sway_.sinceGround, false}}) {
+            const Clip* q = clip(held + name);
             const float w = sway_.ways[way];
             if (!q || !q->holds || w <= 0) continue;
             std::vector<Bone> own = d.held.base;
@@ -500,7 +535,7 @@ void AbilityView::drawHands(Renderer& v, const Frame& f, const Hands& hands, con
     }
     if (now_) {
         const Clip& c = *now_;
-        const float ends = c.repeats || kit.ammo < 0 || c.leaves <= 0 ? 1 : std::clamp((c.arms.dur - t_) / (c.leaves * c.rate), 0.f, 1.f);
+        const float ends = c.repeats || !under || c.leaves <= 0 ? 1 : std::clamp((c.arms.dur - t_) / (c.leaves * c.rate), 0.f, 1.f);
         const auto put = [&](const BotClip& b, const Model& m, std::vector<Bone>& pose) {
             std::vector<Bone> own = m.base;
             ::play(m, b, t_, c.repeats, 1, own);
@@ -539,7 +574,14 @@ void AbilityView::drawHands(Renderer& v, const Frame& f, const Hands& hands, con
         const int bone = d.held.bone(("Knife" + std::to_string(k)).c_str());
         places_.push_back((bone >= 0 ? bones[size_t(bone)] : bones[0]) * socket);
     }
-    held_.step(f.dt, 0, [&](const std::string&, Matrix& at) {
+    limbs_.clear();
+    for (const FxPlace& p : d.fx.places)
+        if (const int b = d.arms.bone(p.point.c_str()); b >= 0) limbs_[p.point] = posed[size_t(b)] * body;
+    held_.step(f.dt, 0, [&](const std::string& point, Matrix& at) {
+        if (const auto limb = limbs_.find(point); limb != limbs_.end()) {
+            at = limb->second;
+            return true;
+        }
         at = inHand;
         const Vec3 from = transformPoint(left_, eyeOf(f.cam));
         at[12] = from.x;
@@ -547,7 +589,7 @@ void AbilityView::drawHands(Renderer& v, const Frame& f, const Hands& hands, con
         at[14] = from.z;
         return true;
     }, eyeOf(f.cam));
-    const int first = kit.ammo < 0 ? d.many : d.many - kit.ammo;  // the ones already thrown
+    const int first = kit.ammo < 0 ? d.many : std::max(0, d.many - kit.ammo);  // the ones already thrown
     for (const bool translucent : {false, true}) {
         if (translucent) {
             pi_.originals.scene(v.copyScene());

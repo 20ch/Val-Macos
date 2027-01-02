@@ -55,6 +55,7 @@ struct Level {
     bool isBackdrop = false;  // the map is only seen: one walks on the blocks
     bool hasSun() const { return hasMap; }  // places in the sun and places in the shade
     std::vector<World::Veil>& veils() { return (hasMap && !isBackdrop ? map.collision : blocksWorld).veils; }  // the smokes in it
+    std::vector<World::Curtain>& curtains() { return (hasMap && !isBackdrop ? map.collision : blocksWorld).curtains; }
     const World& world() const { return hasMap && !isBackdrop ? map.collision : blocksWorld; }
 };
 

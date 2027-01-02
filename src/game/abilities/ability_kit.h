@@ -34,6 +34,24 @@ struct SmokeCloud {
     bool gone() const;
 };
 
+// Two walls that hide what is behind them and hurt whoever goes through (Neon).
+struct ElectricLane {
+    int id = 0;
+    struct Point { Vec3 at; float along = 0; };  // on the ground; cm from where it was cast
+    std::array<std::vector<Point>, 2> walls;
+    Vec3 along{1, 0, 0};
+    float length = 0, age = 0;
+    float lowered = 0, fade = 0, tells = 0;  // how far its waves went, and how much of it is gone; from 0 to 1
+    bool hides = false, hurts = false;
+    float height(float along) const;  // now, at so many cm from its start
+};
+
+// What a burst does to whoever is near.
+struct AbilityShock {
+    Vec3 at;
+    float radius = 0, seconds = 0;
+};
+
 // Something thrown that is still in the air.
 struct Thrown {
     int id = 0;
@@ -48,6 +66,7 @@ struct AbilityShot {
     float spread = 0;  // degrees
     Vec3 from, dir;
     int first = 0;  // which of what is held left first: the hands may already have something else
+    enum Kind { Dagger, Lightning } kind = Dagger;
 };
 
 struct AbilityEvent {
@@ -70,18 +89,23 @@ public:
     virtual bool takesHands() const = 0;  // the weapon is away
     virtual bool blocksWeapons() const = 0;  // and cannot be asked for
     virtual float weaponFactor() const { return 1; }  // of the speed, while it takes the hands
+    virtual float runs() const { return 1; }          // the same, for what goes by how fast one runs
+    virtual const char* holding() const = 0;          // the first word of the clips of what is in the hands; empty: nothing that goes on
 
     bool endless = false;  // nothing is spent. In a match it always is, and only the round and the kills give it back
+    enum Returns { AsUsual, Quickly, AtOnce } returns = AsUsual;  // how the weapon comes back; as usual: quickly after what blocked it
     std::array<AbilitySlot, kAbilities> slots;
     struct Points { int now = 0, most = 0; bool active = false; } ultimate;
     struct Kills { int now = 0, needed = 0; } recharge;  // of the ability that comes back with kills
-    struct Timer { float left = 0, whole = 0; } timer;  // of the bar over the abilities; whole 0: none
+    struct Timer { float left = 0, whole = 0; const char* says = ""; } timer;  // of the bar over the abilities; whole 0: none
     float turning = 0;  // from 0, looking straight ahead, to 1, turning: the air sounds different
     int ammo = -1, magazine = 0;  // of what is in the hands; -1: nothing that is counted
     std::vector<SmokeCloud> clouds;
     std::vector<Thrown> thrown;
     std::vector<AbilityEvent> events;  // whoever reads them empties the list
     std::vector<AbilityShot> shots;    // the same
+    std::vector<AbilityShock> shocks;  // the same
+    std::vector<ElectricLane> lanes;
 };
 
 std::unique_ptr<AbilityKit> kitOf(const std::string& agent);  // by the name of its file; null: none yet

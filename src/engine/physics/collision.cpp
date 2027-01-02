@@ -346,6 +346,15 @@ bool World::sees(Vec3 from, Vec3 until) const {
         const float b = dot(o, d) / away, h = b * b - c;
         if (h > 0 && b < 0 && -b - std::sqrt(h) < away) return false;
     }
+    for (const Curtain& c : curtains) {
+        // where both cross, seen from above
+        const float ex = c.b.x - c.a.x, ey = c.b.y - c.a.y, cross = d.x * ey - d.y * ex;
+        if (std::fabs(cross) < 1e-3f) continue;
+        const float ox = c.a.x - from.x, oy = c.a.y - from.y, t = (ox * ey - oy * ex) / cross, u = (ox * d.y - oy * d.x) / cross;
+        if (t <= 0 || t >= 1 || u < 0 || u > 1) continue;
+        const float z = from.z + d.z * t, floor = c.a.z + (c.b.z - c.a.z) * u, tall = c.tallA + (c.tallB - c.tallA) * u;
+        if (z > floor - 50 && z < floor + tall) return false;
+    }
     return !hides(from, until);
 }
 

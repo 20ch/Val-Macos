@@ -14,7 +14,24 @@ namespace {
         d.regions = {1, 3, .85f};
         return d;
     }
-    constexpr const char* kDagger = "Jett:X";
+    // Projectile_Sprinter_HeavyLightningGun
+    Damage lightningDamage(float away) {
+        Damage d;
+        const float much = away < 1500 ? 25.f : away < 3250 ? 15.f : 7.5f;
+        d.distance = {1, 0, much, 0, 0};
+        d.regions = {1, 3, .85f};
+        return d;
+    }
+    constexpr float kLaneReach = 85, kLaneHurts = 30;  // Comp_Actor_WallMeshOverlap, and Buff_Sprinter_4_Shocked: 1 each 0.0333 s
+    // the events that count as one use, and the ones everybody near hears
+    bool isUse(const std::string& n) {
+        for (const char* k : {"updraft", "smoke.throw", "dash.prime", "lane.cast", "bolt.cast", "slide", "beam.cast"}) if (n == k) return true;
+        return n.starts_with("knives.throw") || n.starts_with("knives.burst");
+    }
+    bool isHeard(const std::string& n) {
+        for (const char* k : {"updraft", "dash.right", "dash.reverse", "slide", "lane.cast", "bolt.cast", "beam.cast", "sprint"}) if (n == k) return true;
+        return n.starts_with("dash.f") || n.starts_with("dash.l");
+    }
 }
 
 // Not in a deathmatch nor in a skirmish, nor over the music, which has no ground to move on, nor with the editor or the main menu open.
@@ -84,10 +101,17 @@ void App::stepAbilities(const Command& c) {
     in.look = {std::cos(yaw) * std::cos(pitch), std::sin(yaw) * std::cos(pitch), std::sin(pitch)};
     in.moves = c;
     abilities->endless = settings.endlessAbilities > 0;
+    dazed = std::max(0.f, dazed - kStep);
     const bool wasQuick = abilities->blocksWeapons();
     abilities->step(in, player, level.world(), kStep);
     for (const SmokeCloud& s : abilities->clouds)
         if (s.left() > 0) level.veils().push_back({s.center, s.radius()});
+    stepLanes(kStep);
+    for (const AbilityShock& s : std::exchange(abilities->shocks, {})) {
+        if (botsActive()) bots.daze(s.at, s.radius, s.seconds);
+        const Vec3 d = player.pos - s.at;
+        if (alive && std::hypot(d.x, d.y) < s.radius && std::fabs(d.z) < 300) dazed = std::max(dazed, s.seconds);
+    }
     const bool takes = abilities->takesHands();
     if (takes == std::exchange(abilityTook, takes)) return;
     if (takes) {
@@ -95,23 +119,54 @@ void App::stepAbilities(const Command& c) {
         if (settings.autoEquip > 0) pickStrongest();
         return;
     }
-    (hand == 2 ? knife : weapon).unholster(wasQuick ? Weapon::Draw::Quick : Weapon::Draw::Normal);
+    (hand == 2 ? knife : weapon).unholster(abilities->returns == AbilityKit::AtOnce ? Weapon::Draw::Instant : wasQuick || abilities->returns == AbilityKit::Quickly ? Weapon::Draw::Quick : Weapon::Draw::Normal);
+}
+
+// The walls of Neon: nobody sees through them, and whoever stands against the electricity burns.
+void App::stepLanes(float dt) {
+    auto& curtains = level.curtains();
+    curtains.clear();
+    for (const ElectricLane& l : abilities->lanes) {
+        for (const auto& wall : l.walls)
+            for (size_t k = 1; k < wall.size(); k++) {
+                const ElectricLane::Point &a = wall[k - 1], &b = wall[k];
+                if (b.along - a.along > 260) continue;  // there was no ground between them
+                if (l.hides) curtains.push_back({a.at, b.at, l.height(a.along), l.height(b.along)});
+            }
+        if (!l.hurts || !botsActive()) continue;
+        for (size_t i = 0; i < bots.list.size(); i++) {
+            const Bot& b = bots.list[i];
+            if (!b.alive || (spikeMatch && bots.isAlly(int(i)))) continue;
+            bool touches = false;
+            for (const auto& wall : l.walls)
+                for (size_t k = 1; k < wall.size() && !touches; k++) {
+                    const Vec3 &a = wall[k - 1].at, way = wall[k].at - a;
+                    if (wall[k].along - wall[k - 1].along > 260) continue;
+                    const Vec3 d = b.j.pos - a;
+                    const float n = way.x * way.x + way.y * way.y, t = std::clamp((d.x * way.x + d.y * way.y) / std::max(n, 1.f), 0.f, 1.f);
+                    touches = std::hypot(d.x - way.x * t, d.y - way.y * t) < kLaneReach && d.z > -100 && d.z < l.height(wall[k].along);
+                }
+            if (!touches) continue;
+            const Hit h = bots.zap(i, kLaneHurts * dt);
+            damageDealt += long(h.damage);
+            if (h.killed) abilityKills({{h, false}}, "Neon:C");
+        }
+    }
 }
 
 // The knives that left in the last steps, and what is seen and heard of everything.
 void App::playAbilities() {
     if (!usesAbilities()) return;
     for (const AbilityEvent& e : abilities->events)
-        abilitiesUsed += e.name == "updraft" || e.name == "smoke.throw" || e.name == "dash.prime" || e.name.starts_with("knives.throw") || e.name.starts_with("knives.burst");
+        abilitiesUsed += isUse(e.name);
     for (const AbilityEvent& e : abilities->events)
-        if ((e.name == "updraft" || e.name.starts_with("dash.f") || e.name.starts_with("dash.l") || e.name == "dash.right" || e.name == "dash.reverse")
-            && bots.pilot && botsActive())
+        if (isHeard(e.name) && bots.pilot && botsActive())
             bots.pilot->heard(player.pos);
     abilityView.update(*abilities, hasSound ? &sound : nullptr, {camera.eye, [this](const Vec3& from) { return sideOf(from, camera.eye); }, dt},
         drawAlpha);
     for (AbilityView::Line& l : std::exchange(abilityView.said, {}))
         if (narrates()) narrator.speak(sound, std::move(l.sound), l.priority, false, l.delay, l.patience);
-    for (const AbilityShot& s : std::exchange(abilities->shots, {})) throwKnives(s);
+    for (const AbilityShot& s : std::exchange(abilities->shots, {})) s.kind == AbilityShot::Lightning ? strikeLightning(s) : throwKnives(s);
 }
 
 void App::throwKnives(const AbilityShot& s) {
@@ -143,6 +198,13 @@ void App::throwKnives(const AbilityShot& s) {
         }
     }
     if ((head || body) && hasSound) sound.play(botRenderer.sounds[head ? 1 : 0]);
+    abilityKills(dead, kitKill("X"));
+}
+
+// What the kills of an ability are in the line of the kills: the agent, as people know it, and the key.
+std::string App::kitKill(const char* key) const { return std::string(agentInUse == "Sprinter" ? "Neon:" : "Jett:") + key; }
+
+void App::abilityKills(const std::vector<std::pair<Hit, bool>>& dead, const std::string& with) {
     if (dead.empty()) return;
     for (size_t i = 0; i < dead.size(); i++) {
         const Hit& hit = dead[i].first;
@@ -150,11 +212,34 @@ void App::throwKnives(const AbilityShot& s) {
         abilityKill = true;
         celebrateKill(weapon, hit.region == Head);
         abilityKill = false;
-        feedKill(hit, kDagger, false);
+        feedKill(hit, with, false);
         narrateKill(hit, false, int(dead.size() - 1 - i));
         abilities->killed(true);
     }
     life = mode->lifeAfterKill(life);
+}
+
+// The beam of the overdrive: each shot of it is as a bullet that no wall lets through.
+void App::strikeLightning(const AbilityShot& s) {
+    constexpr float kFar = 20000;
+    const RayHit wall = level.world().raycast(camera.eye, camera.eye + s.dir * kFar);
+    const float until = wall.found ? wall.t * kFar : kFar;
+    Hit hit;
+    if (botsActive() && !(drill && drill->wait() > 0)) {
+        size_t who = 0;
+        const Hit first = bots.aimAt(camera.eye, s.dir, until, drawAlpha, &who);
+        if (first.found) hit = bots.shoot(camera.eye, s.dir, until, lightningDamage(first.dist), drawAlpha, nullptr, true);
+    }
+    scoreboard.shot(hit, true);
+    damageDealt += long(hit.damage);
+    const float reach = hit.found ? hit.dist : until;
+    abilityView.strikes(camera.eye + s.dir * reach, hit.found || wall.found);
+    if (bots.pilot && botsActive()) bots.pilot->heard(camera.eye);
+    if (wall.found && !hit.found && wall.part >= 0) parts.damage(wall.part, lightningDamage(until).at(until, 0));
+    if (!hit.found) return;
+    hitEffect(hit, camera.eye + s.dir * hit.dist, s.dir, 1);
+    if (hasSound) sound.play(botRenderer.sounds[hit.region == Head ? 1 : 0]);
+    if (hit.killed) abilityKills({{hit, false}}, "Neon:X");
 }
 
 void App::hudAbilities() {
@@ -176,5 +261,6 @@ void App::hudAbilities() {
     h.kills = a.slots[AbilityE].ready ? -1 : a.recharge.now;
     h.killsNeeded = a.recharge.needed;
     h.left = a.timer.whole > 0 ? a.timer.left / a.timer.whole : -1;
+    h.says = a.timer.says;
     gameHud.drawAbilities(h);
 }

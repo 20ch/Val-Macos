@@ -475,7 +475,7 @@ void Bots::aim(Bot& b, const World& m, const Player& player, float dt) {
         b.ready = (.9f + .35f * off) * b.talent;
         b.error = rules.error * (.6f + .4f * off) * b.talent;
     }
-    b.tSees += dt;
+    b.tSees += b.dazed > 0 ? dt * .4f : dt;
     if (isSniper(b.gun) && !blind) return snipe(b, m, player, dt);
     if (!blind && b.tSees < rules.reaction * b.ready) return;
     b.error = rules.finalError + (std::max(b.error, rules.finalError) - rules.finalError) * std::exp(-dt / rules.settle);
@@ -498,7 +498,7 @@ void Bots::aim(Bot& b, const World& m, const Player& player, float dt) {
         : b.aimsAtHead ? eye : exposed(m, from, player, b.gun), v = target - from;
     if (std::fabs(turnTo(b.yaw, std::atan2(v.y, v.x))) > 12 * kDegrees) return;  // still turning
     const float ang = u(rng_) * 6.2831853f,
-        r = std::sqrt(u(rng_)) * (b.error + 3 * std::min(1.f, horizontalSpeed(b.j) / 200));
+        r = std::sqrt(u(rng_)) * (b.error + (b.dazed > 0 ? 8.f : 0.f) + 3 * std::min(1.f, horizontalSpeed(b.j) / 200));
     // Leftover recoil the bot did not control: climbs a little and pulls to one side, rolled for each burst.
     const float leftover = (1 - rules.control) * std::min(b.nShot * .9f, 6.f);
     const float g = std::atan2(v.y, v.x) + (r * std::cos(ang) + leftover * .85f * b.pulls) * kDegrees,
@@ -719,7 +719,8 @@ void Bots::step(const World& m, const Player& player, const MovementSettings& mo
         auto others = bodies(&b);
         others.push_back({player.pos, player.height});
         MovementSettings own = mov;
-        own.weaponFactor = w.speed;
+        own.weaponFactor = b.dazed > 0 ? w.speed * .5f : w.speed;
+        b.dazed = std::max(0.f, b.dazed - dt);
         stepMovement(b.j, c, own, m, dt, &others);
         b.feet.pace = pace;
         b.feet.landing = landing;
@@ -825,6 +826,26 @@ void Bots::hurt(Bot& target, Hit& a, const Vec3& dir, int by) {
     target.tDeath = target.motion.death = 0;
     target.stays = -1;
     target.motion.deathClip = sideClip("Death", a.region, dir, target.motion.feet, a.region != Leg && rng_() & 1 ? "_Small" : "");
+}
+
+void Bots::daze(const Vec3& center, float radius, float seconds) {
+    constexpr float kTall = 300;
+    for (Bot& b : list) {
+        const Vec3 d = b.j.pos - center;
+        if (b.alive && std::hypot(d.x, d.y) < radius && std::fabs(d.z) < kTall) b.dazed = std::max(b.dazed, seconds);
+    }
+}
+
+Hit Bots::zap(size_t which, float damage) {
+    Hit h;
+    if (which >= list.size() || !list[which].alive) return h;
+    Bot& b = list[which];
+    h.found = true;
+    h.damage = damage;
+    const float flinch = b.motion.hit;
+    hurt(b, h, {1, 0, 0});
+    if (b.alive && flinch < .4f) b.motion.hit = flinch;  // the same flinch goes on
+    return h;
 }
 
 std::vector<Vec3> Bots::blast(const Vec3& center, float radius) {

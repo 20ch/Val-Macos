@@ -7,6 +7,7 @@
 #include "game/spike/spike_view.h"
 #include "game/weapons/look_spring.h"
 #include <filesystem>
+#include <map>
 #include <memory>
 
 class AbilityView {
@@ -23,6 +24,7 @@ public:
     void quiet(Sound* sound);  // stops what goes on, and forgets what was happening
     void play(const std::string& event, Sound* sound, const Ear& ear, int id = 0, const Vec3& at = {}, float strength = 1);
     void flies(int which, const Vec3& to, bool sticks);  // what was held goes there, and stays when it hits a wall
+    void strikes(const Vec3& to, bool hits);  // a shot of the beam got there
 
     // What the agent says of its abilities, and how the game lets it be heard.
     struct Line {
@@ -67,13 +69,17 @@ private:
     } sway_;
     bool drawn_ = false, newSway_ = true;
     float pace_ = 0;
-    const char* holding(const AbilityKit& kit) const;  // the first word of the clips of what is in the hands
     void moves(const Frame& f, const AbilityKit& kit, float pace, bool walks, bool onGround);
     void besides(const AbilityKit& kit, std::vector<Bone>& arms, std::vector<Bone>& things) const;
     std::vector<Bone> armsFrom_, arms_, heldFrom_, heldPose_;  // from: what they were when the clip began
     std::vector<Matrix> places_;  // of each thing that is held, in the world
     int shown_ = 0;  // the last one thrown
     Vec3 left_;      // from where, seen from the eye
+    struct Strike { Vec3 to; bool hits; };
+    std::vector<Strike> strikes_;  // of this frame
+    std::map<std::string, Matrix> limbs_;  // the bones of the arms that carry effects, in the world
+    Vec3 muzzle_;  // where the beam leaves the hand, seen from the eye
+    void lanes(Renderer& v, const AbilityKit& kit, bool translucent);
     struct Flight { int which; Vec3 from, to; float t = 0; bool launched = false, sticks = false; };
     std::vector<Flight> flights_;
     struct Sounding { int sound, id; Vec3 at; };

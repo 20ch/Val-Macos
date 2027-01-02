@@ -133,6 +133,8 @@ namespace {
 
 void mac::startApplication() {
     if (NSApp.mainMenu) return;
+    // after a crash macOS would ask whether to open the windows again, and wait for the answer before anything shows
+    [NSUserDefaults.standardUserDefaults registerDefaults:@{@"ApplePersistenceIgnoreState": @YES, @"NSQuitAlwaysKeepsWindows": @NO}];
     [NSApplication sharedApplication];
     NSMenu* bar = [NSMenu new];
     NSMenu* own = [NSMenu new];

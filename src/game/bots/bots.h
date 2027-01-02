@@ -79,6 +79,7 @@ struct Bot {
     float nods = 0;  // while it looks where the pilot says, how far up or down
     float ready = 1;  // lifelike: times the reaction, by how far off the aim was when it saw the player
     bool dissolves = false;  // killed by the explosion of the spike
+    float dazed = 0;  // seconds: it sees double, moves slowly and aims badly
     float stays = -1;  // seconds its body does, when a finisher says it; below 0: as the rules
     std::optional<float> faces;  // looks there and not at the player; one that has to notice the player looks there again after losing it
     float reaction = 0, accuracy = 1;  // with a sniper rifle: seconds until the shot, and how many of them hit
@@ -167,6 +168,8 @@ public:
     // multiplier
     Hit strike(const Vec3& from, const Vec3& dir, const KnifeSwing& g, const World& m, Vec3& where, float k = 1);
     std::vector<Matrix> bones(const Bot& b, float k = 1) const;  // in the world; k interpolates between the last two steps
+    void daze(const Vec3& center, float radius, float seconds);
+    Hit zap(size_t which, float damage);  // what burns it little by little
     std::vector<Vec3> blast(const Vec3& center, float radius);  // kills whoever is within it, and says where each one was
     std::vector<BotShot> shots;  // shots fired by the bots since the last read; the reader empties it
     std::vector<BotWound> wounds;  // the same, of what they do to each other

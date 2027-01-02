@@ -14,6 +14,7 @@ public:
     void killed(bool byAbility) override;
     bool takesHands() const override { return hands_ != Weapon; }
     bool blocksWeapons() const override { return hands_ == Smoke || hands_ == Updraft || hands_ == Dash; }
+    const char* holding() const override { return hands_ == Knives ? "held" : hands_ == Smoke ? "smoke" : ""; }
     bool gliding() const { return gliding_; }
 
 private:

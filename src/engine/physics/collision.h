@@ -58,6 +58,8 @@ public:
     // What hides without stopping anything: smoke. Whoever is inside one, or looks into it, sees only a little way.
     struct Veil { Vec3 center; float radius = 0; };
     std::vector<Veil> veils;
+    struct Curtain { Vec3 a, b; float tallA = 0, tallB = 0; };  // from the ground at a to the ground at b, and how high at each end
+    std::vector<Curtain> curtains;
     bool sees(Vec3 from, Vec3 until) const;
     bool hides(Vec3 from, Vec3 until) const;  // something that is not glass stands between; the smokes do not count
     size_t triangles() const { return tri_.size(); }

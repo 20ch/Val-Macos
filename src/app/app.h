@@ -218,6 +218,11 @@ private:
     void stepAbilities(const Command& c);
     void playAbilities();
     void throwKnives(const AbilityShot& shot);
+    void strikeLightning(const AbilityShot& shot);
+    void stepLanes(float dt);
+    void abilityKills(const std::vector<std::pair<Hit, bool>>& dead, const std::string& with);
+    std::string kitKill(const char* key) const;
+    float dazed = 0;  // seconds that the player still sees double
     void hudAbilities();
 
     // sprays.cpp

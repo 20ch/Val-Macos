@@ -1,3 +1,4 @@
+using System.Numerics;
 // What is seen and heard of the abilities of an agent. Goes only to the local data folder.
 sealed partial class Weapon {
     // "TRJ4"; textures; materials; paints; bones of the arms and of what the ability holds in front of them (names,
@@ -16,12 +17,77 @@ sealed partial class Weapon {
     enum From { Self, Place, Thrown }
     sealed record AbilityEvent(string Name, string Clip = "", string[]? Starts = null, string[]? Stops = null, From From = From.Self,
         string[]? Ends = null);
-    // Point: "Camera", "Ground" (the feet), "Held" (where it leaves the hands); World: where the event says, and Ends turns it off
-    sealed record AbilityEffect(string Action, string File, string Point = "Camera", float Ahead = 0, float Scale = 1, bool World = false);
+    // Point: "Camera", "Ground" (the feet), "Held" (where it leaves the hands) or a bone of the arms; World: where the event says, and Ends turns it off.
+    // Offset and Turn (pitch, yaw, roll): from that point; Lag: seconds before it starts
+    sealed record AbilityEffect(string Action, string File, string Point = "Camera", float Ahead = 0, float Scale = 1, bool World = false,
+        double[]? Offset = null, double[]? Turn = null, float Lag = 0);
     // from the EffectAbilityVOComponent of the ability, or from the voice component of the character
     sealed record AbilityLine(string Sound, string[] Events, int Priority, float Delay = 0, float Patience = 0);
+    // Held and Alone: empty when nothing is held; then Panel is the material of what the ability builds, drawn on a square of 1 x 1
     sealed record AbilitySet(string Held, string Alone, int Many, AbilityClip[] Clips, AbilityEvent[] Events, AbilityEffect[] Effects, (string Name, string Equippable)[] Sways, string Tracer,
-        AbilityLine[] Lines);
+        AbilityLine[] Lines, string Panel = "");
+
+    static AbilitySet Neon() {
+        const string root = "/Game/Characters/Sprinter/S0/", c = root + "VFX/Ability_C/work/", q = root + "VFX/Ability_Q/work/", e = root + "VFX/Ability_E/work/", x = root + "VFX/Ability_X/work/";
+        string Fp(string folder, string clip) => $"{root}{folder}/1P/Anims/FP_Sprinter_S0_{clip}";
+        string S(string name) => "Play_Sprinter_" + name;
+        double[] right = [-12, 0, 0], left = [12, 0, 0], turned = [180, 0, 0];
+        return new("", "", 0,
+        [
+            new("lane", Fp("Ability_4", "4_Wall"), Enters: .1f), new("bolt", Fp("Ability_Q", "Q_Concuss"), Enters: .05f),
+            new("run", Fp("Ability_E", "E_Equip"), Leaves: .2f),
+            // under everything while she runs: the pose, and what is added to it
+            new("sprint", Fp("Ability_E", "E_IdlePose"), Repeats: true), new("sprint.idle", Fp("Ability_E", "E_Idle"), Repeats: true),
+            new("sprint.run", Fp("Ability_E", "E_Sprint_Add"), Repeats: true), new("sprint.walk", Fp("Ability_E", "E_Walk"), Repeats: true),
+            new("sprint.jump", Fp("Ability_E", "E_Jump")), new("sprint.jumpland", Fp("Ability_E", "E_JumpLand")),
+            .. "EWNS".Select(side => new AbilityClip("sprint.aim." + side, Fp("Ability_E", "E_Aim_" + side))),
+            .. "EWNS".Select(side => new AbilityClip("sprint.aim2." + side, Fp("Ability_E", "E_Aim2_" + side))),
+            new("cast", Fp("Ability_X", "X_Equip"), Leaves: .2f), new("again", Fp("Ability_X", "X_ReEquip"), Leaves: .15f),
+            new("fire", Fp("Ability_X", "X_Fire"), Enters: .05f, Leaves: .1f, Repeats: true), new("stop", Fp("Ability_X", "X_StopFiring"), Enters: .05f, Leaves: .2f),
+            new("empty", Fp("Ability_X", "X_NoFuel"), Enters: .05f, Leaves: .2f),
+            new("beam", Fp("Ability_X", "X_IdlePose_Both"), Repeats: true), new("beam.idle", Fp("Ability_X", "X_Idle_Both"), Repeats: true),
+            new("beam.run", Fp("Ability_X", "X_SprintAdd"), Repeats: true), new("beam.walk", Fp("Ability_X", "X_WalkAdd"), Repeats: true),
+            new("beam.jump", Fp("Ability_X", "X_Jump")), new("beam.jumpland", Fp("Ability_X", "X_JumpLand")),
+            .. new[] { "East", "West", "North", "South" }.Select(side => new AbilityClip("beam.aim." + side[0], Fp("Ability_X", "X_Aim_" + side))),
+            .. new[] { "East", "West", "North", "South" }.Select(side => new AbilityClip("beam.aim2." + side[0], Fp("Ability_X", $"X_Aim_{side}_Rot"))),
+        ],
+        [
+            new("lane.cast", "lane", [S("AbilC_Cast")]), new("lane.fly", "", [S("AbilC_Projectile")], From: From.Thrown),
+            new("lane.land", "", Ends: ["lane.fly"]),
+            new("lane.rise", "", [S("AbilC_Form_L"), S("AbilC_Loop_L")], From: From.Place), new("lane.fade", "", [S("AbilC_Decay_Longer_L")], [S("AbilC_Loop_L")], From.Place),
+            new("bolt.cast", "bolt", [S("AbilQ_Cast")]), new("bolt.fly", "", [S("AbilQ_ProjectileLoop")], From: From.Thrown),
+            new("bolt.bounce", "", [S("AbilQ_ProjectileBounce")], From: From.Place), new("bolt.end", "", null, [S("AbilQ_ProjectileLoop")], From.Place, ["bolt.fly"]),
+            new("zone.wind", "", [S("AbilQ_SphereWindup")], From: From.Place), new("zone.burst", "", [S("AbilQ_SphereExplode")], [S("AbilQ_SphereWindup")], From.Place, ["zone.wind"]),
+            new("sprint", "run", [S("AbilE_Cast"), S("Bar_Loop")]), new("sprint.end", "", null, [S("Bar_Loop")], Ends: ["sprint", "sprint.again"]),
+            new("slide", "", [S("Slide")]), new("slide.end", "", Ends: ["slide"]),
+            new("beam.cast", "cast", [S("AbilX_Cast")]), new("beam.again", "again", [S("AbilX_ReEquip")]),
+            new("beam.fire", "fire", [S("AbilX_Loop_Start")]), new("beam.stop", "stop", [S("AbilX_Loop_Stop")], [S("AbilX_Loop_Start")], Ends: ["beam.fire"]),
+            new("beam.empty", "empty", [S("AbilX_Ammo_Out")]), new("beam.over", "", Ends: ["beam.cast", "beam.fire"]),
+        ],
+        [
+            new("lane.fly", c + "Sprinter_C_Projectile", World: true), new("lane.land", c + "Sprinter_C_WallImpact", World: true),
+            new("lane.cast", c + "Sprinter_C_Cast_1P_Hand01", "R_Hand", Offset: right), new("lane.cast", c + "Sprinter_C_Cast_1P_Hand01", "L_Hand", Offset: left, Turn: turned),
+            new("lane.cast", c + "Sprinter_C_Cast_1P_RArm01", "R_Elbow", Offset: [-15, 0, 0]), new("lane.cast", c + "Sprinter_C_Cast_1P_LArm01", "L_Elbow", Offset: [15, 0, 0], Turn: [0, 0, 180]),
+            new("bolt.cast", q + "Sprinter_Q_Cast_1P_RHand01", "R_Hand", Offset: right), new("bolt.cast", q + "Sprinter_Q_Cast_1P_LHand01", "L_Hand", Offset: left, Turn: turned),
+            new("bolt.cast", q + "Sprinter_Q_1P_MuzzleFlash01", Offset: [300, 60, -20], Turn: [0, -5, 0]),
+            new("bolt.fly", q + "Sprinter_Q_Projectile", World: true), new("bolt.bounce", q + "Sprinter_Q_WallImpact", World: true), new("bolt.end", q + "Sprinter_Q_WallImpact", World: true),
+            new("zone.wind", q + "Sprinter_Q_WindUp", Scale: 1.25f, World: true), new("zone.burst", q + "Sprinter_Q_Blast", Scale: 1.25f, World: true),
+            new("sprint", e + "Sprinter_E_Equip_1P_RHand01", "R_Hand", Offset: right), new("sprint", e + "Sprinter_E_1P_Equip_Swoosh01", Offset: [15, 15, -17]),
+            new("sprint", e + "Sprinter_E_1P_Whoosh_Forward"), new("sprint.again", e + "Sprinter_E_1P_Whoosh_Forward"),
+            new("slide", e + "Sprinter_E_1P_Slide_Forward"),
+            new("beam.cast", x + "Sprinter_X_1P_Equip_HUD01"), new("beam.cast", x + "Sprinter_X_Equip_1P_RHand01", "R_Hand", Offset: right), new("beam.cast", x + "Sprinter_X_Equip_1P_LHand01", "L_Hand", Offset: left),
+            new("beam.cast", x + "Sprinter_X_Equip_1P_RArm01", "R_Elbow", Offset: [-15, 0, 0]),
+            new("beam.cast", x + "Sprinter_X_Active_1P_Hand01", "R_Hand", Offset: right, Turn: turned, Lag: .5f), new("beam.cast", x + "Sprinter_X_Active_1P_Hand01", "L_Hand", Offset: left, Turn: [180, 0, 180], Lag: .5f),
+            new("beam.fire", x + "Sprinter_X_1P_MuzzleFlash01", "R_Hand", Offset: right), new("beam.hit", x + "Sprinter_X_BeamHit", World: true),
+            new("beam.empty", x + "Sprinter_X_OutOfAmmo_1P_LHand01", "R_Hand", Offset: [-8, 1, 0]),
+        ], [("sprint", root + "Ability_E/Ability_Sprinter_E_Sprint_Production"), ("beam", root + "Ability_X/Gun_Sprinter_X_HeavyLightningGun_Production")], root + "Ability_X/Sprinter_X_Tracer_1P_Solo",
+        [
+            new("Play_VO_Sprinter_E04_AbilityCCast_01", ["lane.cast"], 1, .1f), new("Play_VO_Sprinter_E04_AbilityQCast_01", ["bolt.cast"], 1, .1f),
+            new("Play_VO_Sprinter_E04_AbilityECast_01", ["sprint"], 1), new("Play_VO_Sprinter_E04_AbilityERunningLow", ["fuel.low"], 1),
+            new("Play_VO_Sprinter_E04_AbilityEOutOfFuel_01", ["fuel.out"], 1, .25f), new("Play_VO_Sprinter_E04_AbilityXCast_01", ["beam.cast"], 4, .1f),
+        ], root + "VFX/Materials/work/Sprinter_4_wallnew_Inst_Ally_Opaque");
+    }
+
 
     static AbilitySet Jett() {
         const string root = "/Game/Characters/Wushu/S0/", vfx = root + "VFX/", x = root + "Ability_X/1P/";
@@ -95,17 +161,62 @@ sealed partial class Weapon {
             new("Play_VO_Wushu_UltReady", ["ultimate.ready"], 1, 0, 15),
         ]);
     }
+    // The stretches of a wall, each one a square that stands on its lower side, 1 x 1, seen from both. The picture is as wide as the wall is tall (ours).
+    void WritePanel(BinaryWriter w, string material) {
+        const int Across = 2, Up = 8, Stretches = 36;
+        const float Wide = 125f / 675;
+        var paint = allReady.Count;
+        w.Write(Stretches);
+        for (var stretch = 0; stretch < Stretches; stretch++) {
+        w.Write(1);
+        Text(w, "Root");
+        w.Write(-1);
+        Write(w, new Pose(Quaternion.Identity, Vector3.Zero, Vector3.One));
+        for (var i = 0; i < 16; i++) w.Write(i % 5 == 0 ? 1f : 0f);
+        var points = (from z in Enumerable.Range(0, Up + 1) from x in Enumerable.Range(0, Across + 1) select (X: x / (float)Across, V: z / (float)Up)).ToArray();
+        w.Write(points.Length);
+        w.Write(Across * Up * 6);
+        w.Write(1);
+        foreach (var (x, v) in points) {
+            foreach (var n in new[] { x - .5f, 0, v, 0, 1, 0, (stretch + x) * Wide, 1 - v }) w.Write(n);
+            w.Write(0);
+            foreach (var n in new[] { 1f, 0, 0, 0 }) w.Write(n);
+        }
+        foreach (var (x, v) in points) {
+            // tangents, the four maps and the color, as Extra writes them
+            foreach (var n in new[] { 1f, 0, 0, 0, 1, 0, 1 }) w.Write(n);
+            for (var k = 0; k < 4; k++) foreach (var n in new[] { (stretch + x) * Wide, 1 - v }) w.Write(n);
+            w.Write(0xffffffffu);
+        }
+        for (var z = 0; z < Up; z++)
+            for (var x = 0; x < Across; x++) {
+                var a = (uint)(z * (Across + 1) + x);
+                foreach (var i in new[] { a, a + 1, a + Across + 1, a + 1, a + Across + 2, a + Across + 1 }) w.Write(i);
+            }
+        w.Write(paint);
+        if (stretch == 0) Material(material, rigid: true);
+        w.Write(0);
+        w.Write(Across * Up * 6);
+        }
+    }
     // written by its name alone: looked for in the effects of the agent
     static string ParticleNamed(string name) => "?" + name;
 
     public void Abilities(string agent, string output) {
         mats.Largest = 1024;
-        var set = agent == "Wushu" ? Jett() : throw new InvalidDataException("no abilities known for " + agent);
+        var set = agent == "Wushu" ? Jett() : agent == "Sprinter" ? Neon() : throw new InvalidDataException("no abilities known for " + agent);
         using var body = new MemoryStream();
         using var w = new BinaryWriter(body);
-        var arms = Open("/Game/Characters/Wushu/S0/1P/Models/FP_Wushu_S0_Skelmesh");
-        var held = Open(set.Held);  // only bones: each thing in the hands is the same model, on its own one
+        var arms = Open($"/Game/Characters/{agent}/S0/1P/Models/FP_{agent}_S0_Skelmesh");
+        var held = set.Held == "" ? null : Open(set.Held);  // only bones: each thing in the hands is the same model, on its own one
         foreach (var m in new[] { arms, held }) {
+            if (m == null) {
+                w.Write(1);
+                Text(w, "Root");
+                w.Write(-1);
+                Write(w, new Pose(Quaternion.Identity, Vector3.Zero, Vector3.One));
+                continue;
+            }
             w.Write(m.Bones.Length);
             for (var i = 0; i < m.Bones.Length; i++) {
                 Text(w, m.Bones[i]);
@@ -114,7 +225,8 @@ sealed partial class Weapon {
             }
         }
         w.Write(set.Many);
-        WriteMagazine(w, set.Alone, [], 10);
+        if (set.Panel != "") WritePanel(w, set.Panel);
+        else WriteMagazine(w, set.Alone == "" ? null : set.Alone, [], 10);
         w.Write(set.Sways.Length);
         foreach (var (name, equippable) in set.Sways) {
             Text(w, name);
@@ -134,7 +246,7 @@ sealed partial class Weapon {
             w.Write(c.Repeats ? 1 : 0);
             WriteClip(w, SequenceAt(c.Arms), [arms]);
             w.Write(c.Held == null ? 0 : 1);
-            if (c.Held != null) WriteClip(w, SequenceAt(c.Held), [held]);
+            if (c.Held != null) WriteClip(w, SequenceAt(c.Held), [held!]);
         }
         var sounds = set.Events.SelectMany(e => (e.Starts ?? []).Concat(e.Stops ?? [])).Distinct().ToArray();
         w.Write(set.Events.Length);
@@ -163,9 +275,10 @@ sealed partial class Weapon {
                 file = "/Game/" + found[(found.IndexOf("Content/") + 8)..^7];
             }
             foreach (var k in Enumerable.Range(0, e.World ? InWorld : 1))
-                part.Newer(e.World ? $"{e.Action}@{k}" : e.Action, file, e.Point, [e.Ahead, 0, 0], [0, 0, 0, 1], [e.Scale, e.Scale, e.Scale], 0, 0);
+                part.Newer(e.World ? $"{e.Action}@{k}" : e.Action, file, e.Point, e.Offset ?? [e.Ahead, 0, 0], e.Turn ?? [0, 0, 0, 1], [e.Scale, e.Scale, e.Scale], 0, e.Lag);
         }
-        if (Tracers.Read(Stats.Inheritance(Stats.Standard(game, set.Tracer))) is {} tracer) {
+        if (set.Tracer == "") Log.Step("Tracer", "none");
+        else if (Tracers.Read(Stats.Inheritance(Stats.Standard(game, set.Tracer))) is {} tracer) {
             Log.Step("Tracer", tracer.ToString() + " " + string.Join(" ", tracer.Effects));
             part.Trace(Names.Tracer, tracer);
         } else Log.Step("Notice", "tracer without a beam: " + set.Tracer);

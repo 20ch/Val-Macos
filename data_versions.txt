@@ -17,7 +17,7 @@ finishers/list.txt 1
 finishers/*.finisher 1
 WeaponStats.txt 1
 Levels.txt 1
-Game.hud 1
+Game.hud 2
 Client.hud 6
 Buddies.hud 1
 buddies/*.buddy 1

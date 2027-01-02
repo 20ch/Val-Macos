@@ -398,7 +398,7 @@ void Jett::show() {
     slots[AbilityQ] = {updrafts_, 1, updrafts_ > 0 || hands_ == Updraft, hands_ == Updraft};
     slots[AbilityE] = {dashes_, 1, dashes_ > 0 || wind_ != Still || hands_ == Dash, hands_ == Dash || wind_ != Still};
     slots[AbilityX] = {drawn_ ? 1 : 0, 1, drawn_ || ultimate.now >= ultimate.most, hands_ == Knives};
-    timer = wind_ == Primed ? Timer{kPrimed - tWind_, kPrimed} : Timer{};
+    timer = wind_ == Primed ? Timer{kPrimed - tWind_, kPrimed, "[ PRESS AGAIN TO DASH ]"} : Timer{};
     ultimate.active = drawn_;
     ammo = hands_ == Knives ? daggers_ : -1;
     magazine = kDaggers;

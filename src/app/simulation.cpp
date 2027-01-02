@@ -133,6 +133,7 @@ void App::simulate() {
     else if (hand == 2) mov.weaponFactor = knife.ready() ? knife.speed() : 1;
     else if (weapon.ready())
         mov.weaponFactor = weapon.speed();
+    if (dazed > 0) mov.weaponFactor *= .6f;
     const double before = now();
     const World& world = level.world();
     int steps = 0;

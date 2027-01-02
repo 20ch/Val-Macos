@@ -27,6 +27,7 @@ add_library(val_rules STATIC
   src/engine/render/occlusion.cpp
   src/game/abilities/ability_kit.cpp
   src/game/abilities/jett.cpp
+  src/game/abilities/neon.cpp
   src/game/bots/bot_pose.cpp
   src/game/bots/bots.cpp
   src/game/deathmatch/deathmatch.cpp
