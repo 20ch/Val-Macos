@@ -142,6 +142,15 @@ void Sound::stop(const SoundEvent& e) {
         if (v.owner == &e) v.end(now(), .8f);
 }
 
+void Sound::release(const SoundEvent& e) {
+    std::erase_if(d_->laps, [&](const auto& r) { return r.owner == &e; });
+    std::erase_if(d_->voices, [&](const auto& v) {
+        if (v.owner != &e) return false;
+        v.v->DestroyVoice();  // waits until the output has let go of it
+        return true;
+    });
+}
+
 void Sound::stop(const SoundEvent& e, int which) {
     for (auto& v : d_->voices)
         if (v.owner == &e && v.which == which) v.end(now(), .8f);

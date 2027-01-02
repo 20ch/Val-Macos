@@ -53,6 +53,7 @@ public:
     void follow(const SoundEvent& e, const std::vector<std::vector<float>>& curves, float dist, float side, int which = 0);
     void stop(const SoundEvent& e);  // the sound tied to an action that ended
     void stop(const SoundEvent& e, int which);
+    void release(const SoundEvent& e);  // at once: what it plays from is about to go. The output reads that memory while it sounds
     void update(float volume);  // of everything but playApart; call once per frame
     void muteAll();  // stops everything; call before releasing the sounds of a weapon or bot
     int sounding() const;

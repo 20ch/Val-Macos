@@ -4,6 +4,7 @@
 #include "game/weapons/hands.h"
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 namespace fs = std::filesystem;
 
@@ -61,6 +62,7 @@ void AgentStage::show(const std::string& agent, double now) {
     wanted_ = agent;
     if (agent.empty() || agent == shown_) return;
     if (const auto known = kept_.find(agent); known != kept_.end()) {
+        if (now_) quiet_ = now_;  // what it was saying ends with it
         now_ = known->second;
         shown_ = agent;
         since_ = now;
@@ -69,13 +71,19 @@ void AgentStage::show(const std::string& agent, double now) {
 }
 
 void AgentStage::update(double now, Sound& sound) {
+    if (const auto before = std::exchange(quiet_, nullptr))
+        for (const SoundEvent& e : before->sounds) sound.stop(e);
     if (load_.valid() && load_.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
         if (auto r = load_.get()) {
             kept_[loading_] = std::move(r);
             order_.push_back(loading_);
             if (order_.size() > 4) {  // each one is some tens of MB
                 const auto old = std::find_if(order_.begin(), order_.end(), [&](const std::string& q) { return q != shown_ && q != wanted_; });
-                if (old != order_.end()) kept_.erase(*old), order_.erase(old);
+                if (old != order_.end()) {
+                    for (const SoundEvent& e : kept_.at(*old)->sounds) sound.release(e);
+                    kept_.erase(*old);
+                    order_.erase(old);
+                }
             }
             if (loading_ == wanted_) show(wanted_, now);
         } else if (loading_ == wanted_) wanted_ = shown_;

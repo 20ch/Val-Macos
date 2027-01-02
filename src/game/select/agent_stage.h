@@ -52,7 +52,7 @@ private:
     Painter pi_;
     std::string wanted_, loading_, shown_;
     std::future<std::shared_ptr<const AgentShow>> load_;
-    std::shared_ptr<const AgentShow> now_;
+    std::shared_ptr<const AgentShow> now_, quiet_;  // quiet_: who was there before, whose sounds have to end
     std::map<std::string, std::shared_ptr<const AgentShow>> kept_;  // the last ones, to go back to them at once
     std::vector<std::string> order_;
     double since_ = 0;
