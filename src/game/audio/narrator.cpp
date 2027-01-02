@@ -1,6 +1,7 @@
 #include "game/audio/narrator.h"
 #include "engine/core/file_reader.h"
 #include "engine/render/model.h"
+#include <chrono>
 #include <algorithm>
 #include <cstring>
 #include <fstream>

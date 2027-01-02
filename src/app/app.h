@@ -167,7 +167,7 @@ private:
     void leaveFallZones();
     void playSteps(const MovementSettings& mov);  // after each step of the movement
     void placeCamera();
-    float zoomedFov() const;
+    static float zoomedFov(float zoom);
     void updateWeapons();
     WeaponButtons handsButtons(bool fire) const;
 
@@ -202,9 +202,37 @@ private:
     struct Squad {
         int who = -1;  // the ally being watched
         bool smooth = false, seen = false;
+        bool inside = false;  // the camera is in its eyes, in this frame
         float yaw = 0, tilt = 0;
+        double since = -9;  // when it came to this one
         Camera camera;  // the last one
     } squad;
+    // The weapon and the hands of the ally being watched: another copy, as the player keeps its own.
+    struct TheirHands {
+        Weapon weapon;
+        std::string gun, error, agent, loading;
+        bool opened = false, asked = false, ready = false;
+        std::future<std::shared_ptr<const Hands>> load;
+        std::map<std::string, std::shared_ptr<const Hands>> hands;  // null: they could not be read
+        bool reloads = false;
+    } theirs;
+    void holdTheirs(const Bot& b);
+    const Weapon& weaponSeen() const { return squad.inside && theirs.ready ? theirs.weapon : weapon; }  // the one in front of the camera
+    // What the player did to each enemy in this round, and the other way around.
+    struct Dealt {
+        float damage = 0;
+        std::array<int, 3> hits{};  // as in Region
+    };
+    struct Duel {
+        int who = -1, agent = -1;
+        Dealt out, in;
+        bool killed = false, killedMe = false;
+        std::string gun;
+    };
+    std::vector<Duel> duels;
+    Duel* duelWith(int who);
+    void noteHit(const Hit& hit);
+    void hudReport();
     bool wantsSpikeMatch = false;  // it starts as soon as the spike is read
 
     // abilities.cpp
@@ -265,7 +293,7 @@ private:
     void pollVoices();
     void hudTop();
     void hudBoard();
-    std::pair<float, float> lifeAndArmor() const;
+    static std::pair<float, float> lifeAndArmor(float life);
     void hudGame();  // the panels of the game
     std::string nameOf(const std::string& agentFile) const;
     void seeWounds(const Vec3& eye);  // what the bots do to each other
@@ -378,6 +406,7 @@ private:
     void hudMinimap();
     static constexpr size_t kStats = 7;
     std::array<std::vector<float>, kStats> statsPast;  // of their graphs
+    std::vector<GameHud::ShotError> shotErrors;  // of the last seconds
     double statsAt = 0;
     void hudBuyPhase();
     void drawDot(const Brush& b, ImVec2 at, ImVec2 ahead, const std::string& agent, const HudColor& color, float r);

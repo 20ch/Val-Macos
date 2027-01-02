@@ -266,12 +266,13 @@ void App::placeCamera() {
     camera.eye = shown.pos + Vec3{0, 0, shown.eye + shown.smooth};
     camera.yaw = yaw + recoil.lateral * .0174532925f;
     camera.tilt = std::min(pitch + recoil.vertical * .0174532925f, 1.553f);
-    camera.fovH = zoomedFov();
+    camera.fovH = zoomedFov(weapon.zoom());
+    squad.inside = false;
     if (bots.fallen) leaveBody();
     if (spikeMatch && !alive) watchSquad();
 }
 
-float App::zoomedFov() const { return 2 * std::atan(std::tan(103 * .00872664626f) / weapon.zoom()) * 57.2957795f; }
+float App::zoomedFov(float zoom) { return 2 * std::atan(std::tan(103 * .00872664626f) / zoom) * 57.2957795f; }
 
 namespace {
     // The path of the camera is the one of the game (DeathCameraSettings), in less time than the 1 s it takes and the 2.5 s until black. How far it goes comes from the only death of the game that
@@ -355,7 +356,7 @@ void App::updateWeapons() {
     else
         weapon.rest(dt);
     // the scope that has just opened or closed is of this same image: one frame late, the weapon came back with the view still zoomed
-    if (!bots.fallen) camera.fovH = zoomedFov();
+    if (!bots.fallen) camera.fovH = zoomedFov(weapon.zoom());
     // looking for the sun through a whole map is slow: again only after some steps
     if (const Vec3 moved = camera.eye - sunFrom; level.hasSun() && dot(moved, moved) > 25 * 25) {
         sunTarget = world.hides(camera.eye, camera.eye + level.map.sun * 30000) ? 0.f : 1.f;

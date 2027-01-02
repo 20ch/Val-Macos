@@ -24,7 +24,7 @@ void App::drawHud() {
         }
         return;
     }
-    if (settings.showCrosshair > 0 && !bots.fallen) hudCrosshair();
+    if (settings.showCrosshair > 0 && (!bots.fallen || squad.inside)) hudCrosshair();
     if (settings.showHud <= 0) {
         if (gameHud.art.ready()) {
             gameHud.begin(screenSize(), time);
@@ -59,7 +59,8 @@ void App::hudCrosshair() {
     const float px = screen.y * .5f / (std::tan(camera.fovH * .00872664626f) * 9 / 16);  // as in cameraMatrix
     const auto pixels = [&](float degrees) { return std::tan(degrees * .0174532925f) * px; };
     ImVec2 center{screen.x / 2, screen.y / 2};
-    if (!weaponInHand()) {
+    const Weapon& weapon = weaponSeen();
+    if (squad.inside ? !theirs.ready : !weaponInHand()) {
         drawCrosshair(dl, profile.layerFor(false), center, 0, 0, 0, 1, false);
         return;
     }
@@ -94,7 +95,7 @@ GameHud::Fighter App::fighter(int agent, int who) const {
     return a ? GameHud::Fighter{nameOf(a->file), a->file, false, ally} : GameHud::Fighter{"Bot", "", false, ally};
 }
 
-std::pair<float, float> App::lifeAndArmor() const {
+std::pair<float, float> App::lifeAndArmor(float life) {
     // armor absorbs 66% of the damage until its 50 points run out
     const float suffered = kFullLife - std::max(life, 0.f), absorbed = std::min(50.f, suffered * .66f);
     return {100 - (suffered - absorbed), 50 - absorbed};
@@ -109,9 +110,9 @@ void App::hudGame() {
         gameHud.art.rect({0, 0}, {gameHud.art.width(), 1080}, HudColor{.25f, .5f, 1, .1f * strong});
     }
     gameHud.drawDamage(eye, yaw);
-    gameHud.drawWeak(alive && lifeAndArmor().first < GameHud::kWeak);
+    gameHud.drawWeak(alive && lifeAndArmor(life).first < GameHud::kWeak);
     if (alive) gameHud.drawDanger(eye, yaw, 2 / .0174532925f * std::atan(std::tan(camera.fovH * .00872664626f) * 9 / 16 * renderer.aspect()));
-    const auto [health, armor] = lifeAndArmor();
+    const auto [health, armor] = lifeAndArmor(life);
     if (alive) gameHud.drawLife(health, armor, 50);
     if (weaponInHand() && alive && !mode->endlessMagazine(settings))
         gameHud.drawAmmo(weapon.name(), weapon.bullets, weapon.num().magazine, weapon.reserve, weapon.reloading());
@@ -177,7 +178,7 @@ void App::hudHitboxes() {
 // The score of each mode: kills against deaths, kills against who got to the center, or the combo against the misses.
 void App::hudTop() {
     GameHud::Top top;
-    if (alive) top.mine.alive = {agentInUse}, top.mine.life = {lifeAndArmor().first / 100};
+    if (alive) top.mine.alive = {agentInUse}, top.mine.life = {lifeAndArmor(life).first / 100};
     top.me = alive;
     top.clock = matchTime;
     top.now = time;
@@ -275,12 +276,12 @@ void App::hudInfo() {
         {"CPU (Game) Time", settings.statGame, float(cost.game), ms(cost.game)}, {"CPU (Render) Time", settings.statRender, float(cost.render), ms(cost.render)},
         {"GPU Render Time", settings.statGpu, float(cost.gpu), ms(cost.gpu)}, {"Used Physical Memory", settings.statMemory, memoryMb, whole(memoryMb) + "MB"},
         {"Speed", settings.statSpeed, horizontalSpeed(player), whole(horizontalSpeed(player))}};
-    constexpr size_t kKept = 90;
+    constexpr size_t kKept = 40;
     constexpr double kEach = .1;
     const bool keeps = time - statsAt > kEach;
     if (keeps) statsAt = time;
     std::vector<std::pair<std::string, std::string>> stats;
-    float y = 250;
+    float y = 330;  // under the list of kills
     for (size_t k = 0; k < kStats; k++) {
         const int mode = int(all[k].mode);
         if (mode == 1 || mode == 3) stats.push_back({all[k].name, all[k].text});
@@ -293,16 +294,18 @@ void App::hudInfo() {
         if (keeps && averageFps > 0) past.push_back(k == 0 ? std::min(float(1 / std::max(frameGap, 1e-4)), averageFps * 1.4f) : all[k].now);
         if (past.size() > kKept) past.erase(past.begin());
         gameHud.drawGraph(y, all[k].name, all[k].text, past, kKept);
-        y += 62;
+        y += 66;
     }
+    for (const auto& [moves, fires] : weapon.errors) shotErrors.push_back({time, moves, fires});
+    weapon.errors.clear();
+    std::erase_if(shotErrors, [&](const GameHud::ShotError& s) { return time - s.at > 4; });
     if (const int mode = int(settings.statError); mode && hasWeapons) {
-        constexpr size_t kShots = 30;
-        const size_t n = std::min(kShots, weapon.errors.size());
-        const std::vector<std::array<float, 2>> shots(weapon.errors.end() - ptrdiff_t(n), weapon.errors.end());
-        char last[48] = "-";
-        if (n) std::snprintf(last, sizeof last, "%.2f + %.2f", shots.back()[0], shots.back()[1]);
-        if (mode != 2) stats.push_back({"Shooting Error", last});
-        if (mode >= 2) gameHud.drawErrors(y, last, shots, kShots);
+        if (mode != 2) {
+            char last[48] = "-";
+            if (!shotErrors.empty()) std::snprintf(last, sizeof last, "%.2f + %.2f", shotErrors.back().moves, shotErrors.back().fires);
+            stats.push_back({"Shooting Error", last});
+        }
+        if (mode >= 2) gameHud.drawErrors(y, time, shotErrors);
     }
     if (updateReady()) stats.push_back({"New version", "Esc"});
     gameHud.drawStats(stats);

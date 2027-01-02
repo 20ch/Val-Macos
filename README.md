@@ -77,7 +77,7 @@ Delete Val-Macos from Applications, and the folder `~/Library/Application Suppor
 <td width="50%"><img src="assets/readme/collection.jpg" alt="The Elderflame Vandal in the Collection, with its variants and levels"></td>
 </tr>
 <tr>
-<td><b>Fights</b><br>Up to 13 bots that peek, listen, remember and trade. Deathmatch on any map, Spike 5v5 with four bots at your side, and one against one in the Skirmish.</td>
+<td><b>Fights</b><br>Up to 13 bots that peek, listen, remember and trade. Deathmatch on any map, Spike 5v5 with four bots at your side, and one against one in the Skirmish. Once out, you watch through the eyes of your squad.</td>
 <td><b>Every weapon and skin</b><br>With all their variants and levels: animations, sounds, effects, kill banners, finishers and gun buddies.</td>
 </tr>
 <tr>

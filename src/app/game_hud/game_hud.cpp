@@ -173,23 +173,22 @@ void GameHud::drawAmmo(const std::string& weapon, int bullets, int magazine, int
     grown(HudArt::Regular, 16, minor, {loadedEnd + 25, line + (51 - size.y) / 2}, kept, rest, kKeptSpacing);
 }
 
-// WBP_WeaponWheel_PC: comes up on every change of what is in hand or in the inventory, and fades
+// FFAKillstreak_Burndown, between the life and the ammo; the words are the ones of FXC_GameMode_FFA_KillStreak
 void GameHud::drawStreak(int kills, float left) {
     if (kills != std::exchange(streakShown_, kills) && kills) streakSince_ = now_;
     if (kills <= 0 || left <= 0) return;
-    // in the game it is lower, where the abilities are here: a deathmatch of the game has none
-    constexpr float kWide = 501.36f, kTall = 25, kInside = 7;
-    const ImVec2 at{art.width() / 2 - kWide / 2, 912};
+    constexpr float kWide = 501.36f, kTall = 25, kInside = 7, kMiddle = 1044;
+    constexpr std::array kNames{"SINGLE KILL", "DOUBLE KILL", "TRIPLE KILL", "QUADRAKILL", "PENTAKILL"};
+    const ImVec2 at{art.width() / 2 - kWide / 2, kMiddle - kTall / 2};
     art.blur(at, {kWide, kTall}, 8);
     art.rect(at, {kWide, kTall}, HudColor{.112847f, .112847f, .112847f, .25f});
-    const HudColor white{1, 1, 1, 1};
-    for (const float y : {at.y, at.y + kTall - 1}) art.rect({at.x, y}, {kWide, 1}, white);
-    for (const float x : {at.x, at.x + kWide - 1}) art.rect({x, at.y + 1}, {1, kTall - 2}, white);
+    const HudColor white{1, 1, 1, 1}, line{1, 1, 1, .85f};
+    for (const float y : {at.y, at.y + kTall - 1}) art.rect({at.x, y}, {kWide, 1}, line);
+    for (const float x : {at.x, at.x + kWide - 1}) art.rect({x, at.y + 1}, {1, kTall - 2}, line);
     const ImVec2 bar{at.x + kInside, at.y + kInside}, size{kWide - 2 * kInside, kTall - 2 * kInside};
     art.rect(bar, size, HudColor{1, 1, 1, .2f});
-    art.rect(bar, {size.x * std::min(1.f, left), size.y}, white);
-    if (kills < 2) return;
-    const std::string text = std::to_string(kills) + " KILL STREAK";
+    art.rect(bar, {size.x * std::min(1.f, left), size.y}, HudColor{.14f, .55f, .44f});
+    const std::string text = size_t(kills) <= kNames.size() ? kNames[size_t(kills) - 1] : "OVERKILL x " + std::to_string(kills - int(kNames.size()));
     const ImVec2 wide = art.measure(HudArt::Bold, 18, text);
     const float flash = along({{0, 1}, {.398f, 0}}, float(now_ - streakSince_));
     const ImVec2 place{at.x + (kWide - wide.x) / 2, at.y - 5 - wide.y};
@@ -197,6 +196,7 @@ void GameHud::drawStreak(int kills, float left) {
     if (flash > 0) art.text(HudArt::Bold, 18, place, text, HudColor{.133333f, .541176f, .396078f, flash});
 }
 
+// WBP_WeaponWheel_PC: comes up on every change of what is in hand or in the inventory, and fades
 void GameHud::drawInventory(const std::array<Item, 3>& items, int inHand, const std::string& spike) {
     constexpr float kRow = 84, kTop = 910 - 3 * kRow;
     bool changed = inHand != handShown_;

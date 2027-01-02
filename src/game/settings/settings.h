@@ -29,6 +29,7 @@ struct Settings {
     float statFps = 1, statLow = 1, statGame = 1, statRender = 1, statGpu = 1, statMemory = 1, statSpeed = 1, statError = 0;
     float minimapFixed = 0, minimapCentered = 0, minimapZoom = 1, minimapSight = 1;  // fixed: the same way up on both sides
     float renderScale = 100;  // of the world, in %
+    float language = 0;  // see Language
     float showHud = 1;  // off: only the crosshair and the kill banner stay
     float showChat = 1;  // off: no message comes up; its key still opens the chat, also without the HUD
     float showInfo = 1, lobbyVideo = 1, finishers = 1, minimap = 1, minimapSize = 1, volume = 0.5f;

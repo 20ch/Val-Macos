@@ -150,6 +150,7 @@ void App::stepLanes(float dt) {
             const Hit h = bots.zap(i, kLaneHurts * dt);
             damageDealt += long(h.damage);
             scoreboard.kill(h);
+            noteHit(h);
             if (h.killed) abilityKills({{h, false}}, "Neon:C");
         }
     }
@@ -200,6 +201,7 @@ void App::throwKnives(const AbilityShot& s) {
         const Hit hit = botsActive() && !(drill && drill->wait() > 0)
             ? bots.shoot(b.from, dir, b.path.until, damage, drawAlpha, &b.path, s.count > 1) : Hit{};
         scoreboard.shot(hit, std::exchange(isNew, false));
+        noteHit(hit);
         const float reach = hit.found ? hit.dist : b.path.until;
         abilityView.flies(s.first + k + 1, b.from + dir * reach, !hit.found && wall.found);
         if (hit.found) {
@@ -246,6 +248,7 @@ void App::strikeLightning(const AbilityShot& s) {
         if (first.found) hit = bots.shoot(camera.eye, s.dir, until, lightningDamage(first.dist), drawAlpha, nullptr, true);
     }
     scoreboard.shot(hit, true);
+    noteHit(hit);
     damageDealt += long(hit.damage);
     const float reach = hit.found ? hit.dist : until;
     if (s.wild) abilityView.strikes(camera.eye + s.dir * reach, !hit.found && wall.found);

@@ -7,6 +7,7 @@ void App::generalPage() {
     kit.narrow(true);
     kit.beginList("general", MenuKit::kTop);
     kit.section("ACCESSIBILITY");
+    kit.pair("Text Language", settings.language, "English", "Français");
     kit.onOff("Show Enemy Highlight", settings.outline);
     kit.inside(true);
     kit.enabled(settings.outline > 0);
@@ -194,7 +195,7 @@ void App::videoPage() {
         chosen("GPU Render Time", settings.statGpu, how);
         chosen("Used Physical Memory", settings.statMemory, how);
         chosen("Speed", settings.statSpeed, how);
-        chosen("Shooting Error", settings.statError, how, "Movement (blue) and firing (orange) error for each shot.");
+        chosen("Shooting Error", settings.statError, how, "Movement (blue) and firing (yellow) error for each shot.");
         kit.enabled(true);
         return kit.endList();
     }

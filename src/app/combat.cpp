@@ -55,6 +55,7 @@ void App::restartBots() {
     if (drill) drill->reset(test.on ? 7u : std::random_device{}());
     if (brawl && brawl->hasRounds()) {
         squad = {};
+        duels.clear();
         standAtStart();
     }
 }
@@ -200,6 +201,7 @@ void App::playerShot(std::vector<Bullet>& bullets, const Damage& damage, bool is
     for (Bullet& b : bullets) {
         const Hit c = bots.shoot(b.from, b.dir, b.path.until, damage, drawAlpha, &b.path, bullets.size() > 1);
         scoreboard.shot(c, std::exchange(isNew, false));
+        noteHit(c);
         damageDealt += long(c.damage);
         b.didHit = c.found;
         b.hitAt = c.dist;
@@ -238,6 +240,7 @@ void App::knifeSwing(const KnifeSwing& g, int which) {
     }
     knife.struck();
     scoreboard.kill(c);
+    noteHit(c);
     hitEffect(c, where, knifeDir, 1);
     sound.play(botRenderer.sounds[0]);
     if (c.killed) {
@@ -357,6 +360,12 @@ void App::suffer(const Vec3& eye) {
             }
         if (b.damage <= 0 || life <= 0 || (brawl && brawl->isShielded(Deathmatch::kPlayer))) continue;
         if (brawl) brawl->playerHurt(b.who, std::min(b.damage, life));
+        if (Duel* d = spikeMatch ? duelWith(b.who) : nullptr) {
+            d->in.damage += std::min(b.damage, life);
+            d->in.hits[size_t(std::clamp(b.region, 0, 2))]++;
+            d->gun = gunName(b.gun);
+            d->killedMe |= b.damage >= life;
+        }
         life -= b.damage;
         player.tag(b.wall ? Tag::ThroughWall : Tag::Bullet);
         measures.damageTaken += b.damage;

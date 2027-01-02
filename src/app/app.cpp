@@ -1,4 +1,5 @@
 #include "app/app.h"
+#include "game/ui/language.h"
 #include "app/fonts.h"
 #include "app/hud_style.h"
 #include "engine/render/shader.h"
@@ -403,6 +404,7 @@ bool App::frame() {
     menuMusic();
     if (test.on) testSound();
 
+    speak(Language(int(settings.language)));
     beginInterface();
     if (test.on) testClicks();
     ImGui::NewFrame();

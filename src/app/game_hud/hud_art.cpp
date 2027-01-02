@@ -3,6 +3,7 @@
 #include "app/hud_style.h"
 #include "engine/core/file_reader.h"
 #include "engine/render/shader.h"
+#include "game/ui/language.h"
 #include <algorithm>
 #include <backends/imgui_impl_dx11.h>
 #include <cmath>
@@ -297,7 +298,8 @@ void HudArt::diamond(ImVec2 c, float r, const HudColor& tint, bool filled) {
 }
 
 // The sizes of the game are in points, of which there are 72 for every 96 units.
-ImVec2 HudArt::measure(Face face, float points, const std::string& text, float spacing) const {
+ImVec2 HudArt::measure(Face face, float points, const std::string& english, float spacing) const {
+    const std::string& text = said(english);
     const float size = points * 96 / 72 * heights_[face];
     return {font(face)->CalcTextSizeA(size * scale_, 1e5f, 0, text.c_str()).x / scale_ + spacing * float(std::max<size_t>(text.size(), 1) - 1), size};
 }
@@ -324,7 +326,8 @@ void HudArt::centered(Face face, float points, ImVec2 at, const std::string& tex
     this->text(face, points, {at.x - middle.x, at.y - middle.y}, text, color, outline, 1, spacing);
 }
 
-ImVec2 HudArt::middleOf(Face face, float points, const std::string& text, float spacing) const {
+ImVec2 HudArt::middleOf(Face face, float points, const std::string& english, float spacing) const {
+    const std::string& text = said(english);
     const ImVec2 size = measure(face, points, text, spacing);
     ImFontBaked* baked = font(face)->GetFontBaked(size.y * scale_);
     const float unit = size.y / baked->Size;
@@ -335,7 +338,8 @@ ImVec2 HudArt::middleOf(Face face, float points, const std::string& text, float 
 }
 
 // One pattern covers the whole word, from the start of the first letter to the end of the last, as tall as the line and a bit higher.
-void HudArt::cutLetters(Face face, float points, float grown, ImVec2 at, const std::string& text, const HudColor& color, float time) {
+void HudArt::cutLetters(Face face, float points, float grown, ImVec2 at, const std::string& english, const HudColor& color, float time) {
+    const std::string& text = said(english);
     if (text.empty()) return;
     ImDrawList* l = list();
     const float tall = points * grown * 96 / 72 * heights_[face] * scale_;
@@ -343,8 +347,12 @@ void HudArt::cutLetters(Face face, float points, float grown, ImVec2 at, const s
     const ImVec2 middle = middleOf(face, points * grown, text, 0);
     const float left = (at.x - middle.x) * scale_, y = (at.y - middle.y) * scale_, wide = measure(face, points * grown, text).x * scale_;
     float x = left;
-    for (const char c : text) {
-        const ImFontGlyph g = *baked->FindGlyph(static_cast<unsigned char>(c) < 128 ? ImWchar(c) : ImWchar('0'));
+    for (size_t i = 0; i < text.size();) {
+        // one letter, of one byte or of more
+        const unsigned char first = static_cast<unsigned char>(text[i]);
+        unsigned code = first < 0xC0 ? first : first & (first < 0xE0 ? 0x1F : 0x0F);
+        for (i++; i < text.size() && (text[i] & 0xC0) == 0x80; i++) code = code << 6 | (text[i] & 0x3F);
+        const ImFontGlyph g = *baked->FindGlyph(ImWchar(code));
         if (g.Visible) {
             const ImVec2 k{(g.X1 - g.X0) / (g.U1 - g.U0) / wide, (g.Y1 - g.Y0) / (g.V1 - g.V0) / tall};  // from the picture of the letters to the word
             Call call{this, {7, 0, time, 0, {k.x, k.y, (x + g.X0 - left) / wide - g.U0 * k.x, g.Y0 / tall - g.V0 * k.y + .04f}}};
@@ -356,8 +364,9 @@ void HudArt::cutLetters(Face face, float points, float grown, ImVec2 at, const s
     }
 }
 
-void HudArt::text(Face face, float points, ImVec2 at, const std::string& text, const HudColor& color, const HudColor& outline, float spread,
+void HudArt::text(Face face, float points, ImVec2 at, const std::string& english, const HudColor& color, const HudColor& outline, float spread,
     float spacing) {
+    const std::string& text = said(english);
     if (text.empty()) return;
     const float size = points * 96 / 72 * heights_[face] * scale_;
     if (outline.a > 0)

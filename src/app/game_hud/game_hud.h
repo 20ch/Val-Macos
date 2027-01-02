@@ -134,7 +134,15 @@ public:
     // The panel of the announcements of the game: what is behind it out of focus, a line above and another below, with their ends.
     void drawFrame(ImVec2 at, ImVec2 size, const HudColor& tint, float alpha = 1);
     void drawStats(const std::vector<std::pair<std::string, std::string>>& stats);
-    void drawErrors(float y, const std::string& last, const std::vector<std::array<float, 2>>& shots, size_t most);  // from moving and from firing
+    struct Report {
+        struct Side { float damage = 0; std::array<int, 3> hits{}; };  // in the head, the body and the legs
+        struct Row { std::string face, name, gun; Side out, in; bool killed = false, killedMe = false, alive = true; };
+        std::vector<Row> rows;  // first, who killed the player
+        const HudImage* card = nullptr;
+    };
+    void drawReport(const Report& r, float seen);
+    struct ShotError { double at = 0; float moves = 0, fires = 0; };  // degrees
+    void drawErrors(float y, double now, const std::vector<ShotError>& shots);
     void drawGraph(float y, const char* name, const std::string& now, const std::vector<float>& past, size_t most);  // at the right of the screen
     void drawDamage(const Vec3& eye, float yaw);
     static constexpr float kWeak = 35;  // life under which it is about to end
@@ -164,6 +172,8 @@ private:
     std::array<AbilityFlash, 4> abilityFlash_;
     int lifeState_ = 0, handShown_ = -1, lastBullets_ = -1;
     float weak_ = 0;
+    static constexpr ImVec2 kGraph{116, 42};
+    ImVec2 graphBox(float y, const char* name, const std::string& most, const std::string& least);  // where the box starts
     int streakShown_ = 0;
     double streakSince_ = -9;
     double weakAt_ = 0, lifeSince_ = 0, ammoLowSince_ = -1, inventorySince_ = -9, refilledAt_ = -9;

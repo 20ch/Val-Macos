@@ -251,35 +251,134 @@ void GameHud::drawStats(const std::vector<std::pair<std::string, std::string>>& 
     }
 }
 
-void GameHud::drawErrors(float y, const std::string& last, const std::vector<std::array<float, 2>>& shots, size_t most) {
-    constexpr float kWide = 220, kTall = 60, kOff = 16, kHead = 17, kLeast = 1;  // degrees: a still shot stays small
-    constexpr HudColor kMoves{.2396f, .8567f, 1, .9f}, kFires{1, .36f, .05f, .9f};
-    const float x = art.width() - kWide - kOff;
-    art.rect({x, y}, {kWide, kTall + kHead + 1}, {.02f, .03f, .04f, .45f});
-    art.text(HudArt::Regular, 10, {x + 5, y + 2}, "Shooting Error", {.8125f, .8125f, .8125f});
-    const ImVec2 b = art.measure(HudArt::Bold, 10, last);
-    art.text(HudArt::Bold, 10, {x + kWide - b.x - 5, y + 2}, last, {.8125f, .8125f, .8125f});
-    float high = kLeast;
-    for (const auto& s : shots) high = std::max(high, s[0] + s[1]);
-    const float each = kWide / float(most);
-    for (size_t k = 0; k < shots.size(); k++) {
-        const float at = x + float(k + most - shots.size()) * each, moves = shots[k][0] / high * kTall, fires = shots[k][1] / high * kTall, floor = y + kHead + kTall;
-        art.rect({at + 1, floor - moves}, {each - 2, moves}, kMoves);
-        art.rect({at + 1, floor - moves - fires}, {each - 2, fires}, kFires);
+// CombatReport: who killed the player, and what went from one to the other in the round
+void GameHud::drawReport(const Report& report, float seen) {
+    constexpr float kWide = 375, kFace = 81, kBlock = 128, kHead = 39, kStep = 60;
+    const HudColor white{1, 1, 1, seen}, pale{1, 1, 1, .45f * seen}, back{.07f, .068f, .07f, .72f * seen}, red{.47f, .055f, .075f, .6f * seen}, none{0, 0, 0, 0};
+    const bool killer = !report.rows.empty() && report.rows[0].killedMe;
+    const float top = killer ? kBlock : 0, tall = top + kHead + kStep * float(report.rows.size());
+    const ImVec2 at{art.width() - 20 - kWide, std::min(540 - tall / 2, 650 - tall)};  // over the weapons
+    const float u = art.unit();
+    const auto opening = [&](float y) {
+        art.rect({at.x, y}, {kWide, 1}, white);
+        const ImVec2 p[4]{{(at.x + 78) * u, y * u}, {(at.x + 299) * u, y * u}, {(at.x + 295) * u, (y + 4) * u}, {(at.x + 82) * u, (y + 4) * u}};
+        art.list()->AddConvexPolyFilled(p, 4, white.packed());
+    };
+    const auto middle = [&](HudArt::Face face, float points, float x, float y, const std::string& text, const HudColor& color) {
+        const ImVec2 size = art.measure(face, points, text);
+        art.text(face, points, {at.x + x - size.x / 2, at.y + y - size.y / 2}, text, color, none);
+    };
+    art.rect(at, {kWide, tall}, back);
+    if (killer) {
+        const Report::Row& r = report.rows[0];
+        opening(at.y);
+        middle(HudArt::Medium, 9, kWide / 2, 16.5f, "KILLED BY", white);
+        art.rect({at.x, at.y + 25}, {kFace, kFace}, red);
+        art.image(art.find("face:" + r.face), {at.x, at.y + 25}, {kFace, kFace}, white);
+        constexpr float kCard = kWide - kFace - 6;
+        art.rect({at.x + kFace + 6, at.y + 25}, {kCard, kFace}, {.01f, .014f, .025f, .9f * seen});
+        if (report.card) art.cover(report.card, {at.x + kFace + 6, at.y + 25}, {kCard, kFace}, white);
+        art.rect({at.x, at.y + 109}, {kWide, 15}, red);
+        const ImVec2 name = art.measure(HudArt::Medium, 9, r.name);
+        art.text(HudArt::Medium, 9, {at.x + 4, at.y + 116.5f - name.y / 2}, r.name, white, none);
     }
+    opening(at.y + top);
+    middle(HudArt::Medium, 9, 37, top + 20.5f, "OUTGOING", white.faded(.8f));
+    middle(HudArt::Bold, 13, kWide / 2, top + 22, "COMBAT REPORT", white);
+    middle(HudArt::Medium, 9, kWide - 37, top + 20.5f, "INCOMING", white.faded(.8f));
+    const HudImage* doll = art.find("shop_doll");
+    for (size_t k = 0; k < report.rows.size(); k++) {
+        const Report::Row& r = report.rows[k];
+        const float y = top + kHead + kStep * float(k);
+        art.rect({at.x, at.y + y}, {kWide, 1}, white.faded(.75f));
+        const auto side = [&](const Report::Side& s, float number, float counts, float body, const char* says, const HudColor& tint) {
+            middle(HudArt::Regular, 18, number, y + (says ? 24 : 28), std::to_string(int(std::lround(s.damage))), white);
+            if (says) middle(HudArt::Medium, 8.5f, number, y + 46, says, tint);
+            constexpr float kTall = 43, kParts[4]{0, .15f, .5f, 1};  // where the head and the body end
+            for (size_t part = 0; part < 3; part++) {
+                const bool hit = s.hits[part] > 0;
+                middle(HudArt::Medium, 9, counts, y + 15 + 15 * float(part), std::to_string(s.hits[part]), hit ? white : pale);
+                if (!doll) continue;
+                const float wide = kTall * doll->w / std::max(1.f, doll->h), from = at.y + y + 9;
+                art.list()->PushClipRect({(at.x + body - wide) * u, (from + kTall * kParts[part]) * u}, {(at.x + body + wide) * u, (from + kTall * kParts[part + 1]) * u}, true);
+                art.image(doll, {at.x + body - wide / 2, from}, {wide, kTall}, hit ? white : pale);
+                art.list()->PopClipRect();
+            }
+        };
+        side(r.out, 34.5f, 73.5f, 93, r.killed ? "KILLED" : !r.alive && r.out.damage > 0 ? "ASSIST" : nullptr, white);
+        side(r.in, 342, 302, 281, r.killedMe ? "KILLED YOU" : nullptr, HudColor{.55f, .07f, .09f, seen});
+        constexpr float kBox = 113, kBoxWide = 150, kBoxTall = 50;
+        const float by = at.y + y + 5.5f;
+        art.rect({at.x + kBox, by}, {kBoxWide, kBoxTall}, {.16f, .16f, .16f, .35f * seen});
+        art.image(art.find("face:" + r.face), {at.x + kBox, by}, {kBoxTall, kBoxTall}, r.alive ? white : HudColor{.9f, .28f, .25f, .8f * seen});
+        if (!r.alive) {
+            const HudColor cross{.85f, .06f, .06f, .85f * seen};
+            const float x = at.x + kBox + 8, e = kBoxTall - 16;
+            art.list()->AddLine({x * u, (by + 8) * u}, {(x + e) * u, (by + 8 + e) * u}, cross.packed(), 2.5f * u);
+            art.list()->AddLine({(x + e) * u, (by + 8) * u}, {x * u, (by + 8 + e) * u}, cross.packed(), 2.5f * u);
+        }
+        if (const HudImage* gun = art.find("kill:" + r.gun); gun && !r.gun.empty()) {
+            const float s = std::min(80 / gun->w, 24 / gun->h);
+            art.image(gun, {at.x + 212.5f - gun->w * s / 2, at.y + y + 21 - gun->h * s / 2}, {gun->w * s, gun->h * s}, white);
+        }
+        art.rect({at.x + kBox + kBoxTall, by + 36}, {kBoxWide - kBoxTall - 1, 13}, {0, 0, 0, .3f * seen});
+        middle(HudArt::Medium, 9, 212.5f, y + 48, r.name, white.faded(.6f));
+        for (const float line : {by, by + kBoxTall - 1}) art.rect({at.x + kBox, line}, {kBoxWide, 1}, white.faded(.75f));
+        for (const float line : {at.x + kBox, at.x + kBox + kBoxWide - 1}) art.rect({line, by + 1}, {1, kBoxTall - 2}, white.faded(.75f));
+    }
+    art.rect({at.x, at.y + tall}, {kWide, 1}, white.faded(.75f));
+}
+
+// PlayerFacingPerfGraph: the name over a box with nothing behind, the most and the least inside, and what it is now at its right
+ImVec2 GameHud::graphBox(float y, const char* name, const std::string& most, const std::string& least) {
+    constexpr HudColor kWhite{1, 1, 1, 1}, kShade{0, 0, 0, .45f};
+    const ImVec2 at{art.width() - 158, y + 17};
+    const ImVec2 size = art.measure(HudArt::Bold, 10, name);
+    art.text(HudArt::Bold, 10, {at.x + (kGraph.x - size.x) / 2, y}, name, kWhite, kShade);
+    for (const float line : {at.y, at.y + kGraph.y - 1}) art.rect({at.x, line}, {kGraph.x, 1}, kWhite);
+    for (const float line : {at.x, at.x + kGraph.x - 1}) art.rect({line, at.y + 1}, {1, kGraph.y - 2}, kWhite);
+    art.text(HudArt::Regular, 9, {at.x + 3, at.y + 2}, most, kWhite, kShade);
+    art.text(HudArt::Regular, 9, {at.x + 3, at.y + kGraph.y - 2 - art.letterHeight(HudArt::Regular, 9)}, least, kWhite, kShade);
+    return at;
+}
+
+// Each shot is a bar that goes away to the left: what moving gave it, and over that what firing gave it
+void GameHud::drawErrors(float y, double now, const std::vector<ShotError>& shots) {
+    constexpr HudColor kMoves{.2396f, .8567f, 1}, kFires{.79f, .55f, .015f};
+    constexpr float kSecond = 29, kBar = 3, kLeast = .5f;  // degrees: a still shot stays small
+    float high = kLeast;
+    for (const ShotError& s : shots) high = std::max(high, s.moves + s.fires);
+    const auto degrees = [](float v) {
+        char b[16];
+        std::snprintf(b, sizeof b, "%.2f\xc2\xb0", v);
+        return std::string(b);
+    };
+    const ImVec2 at = graphBox(y, "Shooting Error", degrees(high), degrees(0));
+    const float floor = at.y + kGraph.y - 1, tall = kGraph.y - 2;
+    for (const ShotError& s : shots) {
+        const float x = at.x + kGraph.x - 1 - kBar - float(now - s.at) * kSecond;
+        if (x < at.x + 1) continue;
+        const float moves = s.moves / high * tall, fires = s.fires / high * tall;
+        art.rect({x, floor - moves}, {kBar, moves}, kMoves);
+        art.rect({x, floor - moves - fires}, {kBar, fires}, kFires);
+    }
+    const ShotError last = !shots.empty() && now - shots.back().at < .2 ? shots.back() : ShotError{};
+    const float beside = at.x + kGraph.x + 4, middle = at.y + kGraph.y / 2, line = art.letterHeight(HudArt::Bold, 9);
+    art.text(HudArt::Bold, 9, {beside, middle - line}, degrees(last.fires), kFires, {0, 0, 0, .45f});
+    art.text(HudArt::Bold, 9, {beside, middle}, degrees(last.moves), kMoves, {0, 0, 0, .45f});
 }
 
 void GameHud::drawGraph(float y, const char* name, const std::string& now, const std::vector<float>& past, size_t most) {
-    constexpr float kWide = 220, kTall = 34, kOff = 16;
-    const float x = art.width() - kWide - kOff;
-    art.rect({x, y}, {kWide, kTall + 18}, {.02f, .03f, .04f, .45f});
-    art.text(HudArt::Regular, 10, {x + 5, y + 2}, name, {.8125f, .8125f, .8125f});
-    const ImVec2 b = art.measure(HudArt::Bold, 10, now);
-    art.text(HudArt::Bold, 10, {x + kWide - b.x - 5, y + 2}, now, {.2396f, .8567f, 1});
-    if (past.empty()) return;
-    const float high = std::max(*std::max_element(past.begin(), past.end()) * 1.15f, 1e-3f), each = kWide / float(most);
-    for (size_t k = 0; k < past.size(); k++) {
-        const float tall = std::max(1.f, past[k] / high * kTall);
-        art.rect({x + float(k + most - past.size()) * each, y + 17 + kTall - tall}, {std::max(each - .6f, .8f), tall}, {.2396f, .8567f, 1, .75f});
-    }
+    constexpr HudColor kLine{.2396f, .8567f, 1};
+    const float high = past.empty() ? 0 : *std::max_element(past.begin(), past.end());
+    char top[16];
+    std::snprintf(top, sizeof top, high < 20 ? "%.1f" : "%.0f", high);
+    const ImVec2 at = graphBox(y, name, top, "0");
+    art.text(HudArt::Bold, 9, {at.x + kGraph.x + 4, at.y + (kGraph.y - art.letterHeight(HudArt::Bold, 9)) / 2}, now, kLine, {0, 0, 0, .45f});
+    if (past.size() < 2 || high <= 0) return;
+    const float each = (kGraph.x - 2) / float(most - 1), unit = art.unit();
+    std::vector<ImVec2> points;
+    for (size_t k = 0; k < past.size(); k++)
+        points.push_back({(at.x + 1 + float(k + most - past.size()) * each) * unit, (at.y + kGraph.y - 2 - past[k] / high * (kGraph.y - 4)) * unit});
+    art.list()->AddPolyline(points.data(), int(points.size()), kLine.packed(), 0, std::max(1.f, 1.2f * unit));
 }

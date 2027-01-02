@@ -1,5 +1,5 @@
 // The matches in rounds played by the bots of the deathmatch: five against five with the spike, and the skirmish of one against one. How they start,
-// the next round, planting, and, once the player is out, looking over the shoulder of its squad.
+// the next round, planting, and, once the player is out, seeing through the eyes of its squad.
 // The rules are in game/spike_match and game/skirmish.
 #include "app/app.h"
 #include "app/hud_style.h"
@@ -32,6 +32,7 @@ void App::playSpikeMatch() {
     }
     wantsSpikeMatch = !spikeView.isReady();
     if (wantsSpikeMatch) return;
+    if (!theirs.opened) theirs.opened = theirs.weapon.init(renderer, theirs.error);  // now, as it takes a moment
     std::vector<Deathmatch::Spot> starts;
     for (const auto& p : level.map.spawnPoints) starts.push_back({p.pos, p.yaw});
     auto match = std::make_unique<SpikeMatch>(level.world(), ways.valid() ? ways.get() : nullptr, starts, spikeView.sites(textOf(level.name)));
@@ -47,6 +48,7 @@ void App::playSpikeMatch() {
     brawl = spikeMatch = match.get();
     drill = std::move(match);
     squad = {};
+    duels.clear();
     enterMatch(SpikeMatch::place(), "Spike 5v5");
     ui.menuOpen = ui.shopOpen = false;
 }
@@ -62,6 +64,7 @@ void App::playSkirmish() {
     brawl = skirmish = match.get();
     drill = std::move(match);
     squad = {};
+    duels.clear();
     skirmish->arm(gunInHand());
     enterMatch(Skirmish::place(), "Skirmish");
     ui.menuOpen = ui.shopOpen = false;
@@ -79,6 +82,7 @@ void App::nextRound() {
     if (skirmish) skirmish->arm(gunInHand());
     brawl->nextRound();
     squad = {};
+    duels.clear();
     standAtStart();
     life = kFullLife;
     resetParts();
@@ -103,31 +107,85 @@ const Bot* App::watched() {
     return squad.who >= 0 ? &bots.list[size_t(squad.who)] : nullptr;
 }
 
-// Behind its shoulder, where it looks.
+// Through its eyes, with its weapon in the hands.
 void App::watchSquad() {
+    squad.inside = false;
     const Bot* b = watched();
     if (!b) {
         if (squad.seen) camera = squad.camera;
         return;
     }
-    constexpr float kBack = 190, kSide = 38, kUp = 22, kProbe = 14;
     const float pitchOf = b->before.pitch + (b->motion.pitch - b->before.pitch) * drawAlpha;
     const float look = b->before.look + std::remainder(b->motion.look - b->before.look, 6.2831853f) * drawAlpha;
-    if (!std::exchange(squad.smooth, true)) squad.yaw = look, squad.tilt = pitchOf;
-    const float k = 1 - std::exp(-dt * 14);
+    if (!std::exchange(squad.smooth, true)) {
+        squad.yaw = look;
+        squad.tilt = pitchOf;
+        squad.since = time;
+        theirs.reloads = false;
+    }
+    const float k = 1 - std::exp(-dt * 20);
     squad.yaw = std::remainder(squad.yaw + std::remainder(look - squad.yaw, 6.2831853f) * k, 6.2831853f);
     squad.tilt += (pitchOf - squad.tilt) * k;
-    camera.yaw = yaw = squad.yaw;
-    camera.tilt = pitch = std::clamp(squad.tilt, -1.2f, 1.2f);
-    camera.fovH = 103;
-    const Vec3 feet = b->ant.pos + (b->j.pos - b->ant.pos) * drawAlpha, head = feet + Vec3{0, 0, bots.head(*b)};
-    const Vec3 ahead{std::cos(camera.yaw) * std::cos(camera.tilt), std::sin(camera.yaw) * std::cos(camera.tilt), std::sin(camera.tilt)}, aside{-std::sin(camera.yaw), std::cos(camera.yaw), 0};
-    const Vec3 to = head + aside * kSide + Vec3{0, 0, kUp} - ahead * kBack, way = to - head;
-    const float reach = std::sqrt(dot(way, way));
-    const RayHit wall = level.world().raycast(head, head + way * ((reach + kProbe) / reach));
-    camera.eye = wall.found ? head + way * (std::max(0.f, (reach + kProbe) * wall.t - kProbe) / reach) : to;
+    yaw = squad.yaw;
+    pitch = std::clamp(squad.tilt, -1.2f, 1.2f);
+    holdTheirs(*b);
+    const Deviation recoil = theirs.ready ? theirs.weapon.camera() : Deviation{};
+    camera.yaw = yaw + recoil.lateral * .0174532925f;
+    camera.tilt = pitch + recoil.vertical * .0174532925f;
+    const float eyes = b->ant.eye + b->ant.smooth + (b->j.eye + b->j.smooth - b->ant.eye - b->ant.smooth) * drawAlpha;
+    camera.eye = b->ant.pos + (b->j.pos - b->ant.pos) * drawAlpha + Vec3{0, 0, eyes};
+    camera.fovH = zoomedFov(theirs.ready ? theirs.weapon.zoom() : 1);
     squad.camera = camera;
-    squad.seen = true;
+    squad.seen = squad.inside = true;
+}
+
+// The gun it has, with what it does with it. Its files are read in the background, and until then nothing is in front.
+void App::holdTheirs(const Bot& b) {
+    TheirHands& t = theirs;
+    const std::string gun = gunName(b.gun);
+    if (std::exchange(t.gun, gun) != gun) t.asked = t.ready = false;
+    if (!t.asked && isCurrent(weaponFile(gun))) {
+        t.weapon.silent = true;  // its shots are heard from where it is, as the ones of everybody
+        t.weapon.tracers = false;
+        t.weapon.keeps = 3;
+        t.weapon.crosses = [](const World&, const Vec3&, const Vec3&, float) { return BulletPath{}; };
+        if (t.opened) t.weapon.ask(renderer, gun, weaponFile(gun).wstring(), L"");
+        t.asked = true;
+    }
+    if (t.opened && t.asked && !t.ready && t.weapon.receive(sound, t.error) == 1) t.ready = true;
+
+    const auto* body = botRenderer.agents.at(b.agent);
+    const std::string agent = body ? body->file : "";
+    if (t.load.valid() && t.load.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
+        try {
+            t.hands[t.loading] = t.load.get();
+        } catch (const std::exception&) {
+            t.hands[t.loading] = nullptr;
+        }
+    }
+    if (!agent.empty() && !t.hands.contains(agent) && !t.load.valid() && isCurrent(handsFile(handsFolder, agent), kHandsVersion)) {
+        t.loading = agent;
+        t.load = std::async(std::launch::async, [d = renderer.dev(), file = handsFile(handsFolder, agent)]() -> std::shared_ptr<const Hands> { return readHands(d, file); });
+    }
+    const auto own = t.hands.find(agent);
+    t.weapon.hands = own != t.hands.end() && own->second ? own->second : weapon.hands;
+    if (!t.ready) return;
+
+    const bool reloading = b.reloading;
+    WeaponButtons buttons;
+    buttons.shoot = b.nShot > 0 && b.tFlash < .1f;
+    buttons.aim = b.zoomed;
+    buttons.reload = reloading && !t.reloads;
+    t.reloads = reloading;
+    const float fastest = settings.mov.maxSpeed * t.weapon.num().speed, goes = horizontalSpeed(b.j);
+    const bool low = b.j.height < settings.mov.height - 1;
+    t.weapon.walking = b.j.vel;
+    t.weapon.pace = goes / std::max(1.f, fastest * (low ? settings.mov.crouchFactor : 1.f));
+    if (!t.weapon.reloading()) t.weapon.bullets = std::max(b.magazine, buttons.shoot ? 1 : 0);
+    if (buttons.reload) t.weapon.bullets = 0;
+    t.weapon.leftHanded = settings.leftHanded > 0;
+    t.weapon.update(dt, buttons, {goes / std::max(1.f, fastest), b.j.onGround, low, false}, camera.eye, yaw, pitch, level.world(), sound);
+    t.weapon.errors.clear();
 }
 
 void App::squadKeys() {
@@ -179,37 +237,91 @@ void App::hudSquad() {
     if (!alive) return hudWatched();
 }
 
-// Who is being watched.
+// Who is being watched: its life and its weapon where the ones of the player are, and SpectatorWidget.
 void App::hudWatched() {
+    hudReport();
     const Bot* b = watched();
     if (!b) return;
+    const auto [health, armor] = lifeAndArmor(b->life);
+    gameHud.drawLife(health, armor, 50);
+    const std::string gun = gunName(b->gun);
+    const bool known = theirs.ready && theirs.weapon.name() == gun;
+    if (known) gameHud.drawAmmo(gun, b->magazine, theirs.weapon.num().magazine, theirs.weapon.reserve, b->reloading);
+    std::array<GameHud::Item, 3> items;
+    const auto key = [&](size_t k) { const auto& keys = settings.keys.t[size_t(ActPrimary) + k]; return keyName(keys[0] ? keys[0] : keys[1]); };
+    const int slot = slotOf(gun);
+    items[size_t(slot)] = {gun, upper(gun), "", key(size_t(slot))};
+    if (slot == 0) items[1] = {"Classic", "CLASSIC", "", key(1)};
+    items[2] = {kKnife, "MELEE", "", key(2)};
+    const auto& spike = settings.keys.t[ActSpike];
+    gameHud.drawInventory(items, slot, duels.empty() && spikeMatch->carrier() == squad.who ? keyName(spike[0] ? spike[0] : spike[1]) : "");
+
     HudArt& art = gameHud.art;
     const auto* body = botRenderer.agents.at(b->agent);
-    const float m = art.width() / 2, top = 866;
-    constexpr float kWide = 430, kTall = 92;
-    gameHud.drawFrame({m - kWide / 2, top}, {kWide, kTall}, HudColor{.05f, .1f, .12f, .55f});
-    if (body) art.image(art.find("face:" + body->file), {m - kWide / 2 + 10, top + 10}, {72, 72});
-    const float x = m - kWide / 2 + 98;
-    art.text(HudArt::Medium, 9, {x, top + 12}, "SPECTATING", HudColor{1, 1, 1, .6f}, {0, 0, 0, 0}, 1, 1.6f);
-    art.text(HudArt::Title, 21, {x, top + 22}, upper(body ? nameOf(body->file) : "ALLY"), HudColor{1, 1, 1, .95f});
-    const float full = std::clamp(b->life / kFullLife, 0.f, 1.f);
-    art.rect({x, top + 72}, {190, 6}, HudColor{1, 1, 1, .2f});
-    art.rect({x, top + 72}, {190 * full, 6}, full < .4f ? HudColor{.87f, .2f, .18f} : kFriend);
-    if (const HudImage* gun = art.find("gun:" + std::string(gunName(b->gun)))) {
-        const float s = std::min(104 / gun->w, 34 / gun->h);
-        art.image(gun, {m + kWide / 2 - 14 - gun->w * s, top + 44 - gun->h * s / 2}, {gun->w * s, gun->h * s}, HudColor{1, 1, 1, .9f});
-    }
-    const auto hint = [&](float at, Action action, const char* what) {
-        const auto& keys = settings.keys.t[action];
-        const int key = keys[0] ? keys[0] : keys[1];
-        const float icon = keyIcon::width(art, key);
-        keyIcon::draw(art, key, {at, top + kTall + 10});
-        art.text(HudArt::Medium, 11, {at + icon + 6, top + kTall + 17}, what, HudColor{1, 1, 1, .9f}, HudColor{0, 0, 0, .4f});
-        return at + icon + 6 + art.measure(HudArt::Medium, 11, what).x + 26;
+    const float seen = std::clamp(float(time - squad.since) / .5f, 0.f, 1.f);
+    constexpr float kLeft = 30, kTop = 795, kFace = 80, kWords = kLeft + 90;
+    const HudColor white{1, 1, 1, seen}, shade{0, 0, 0, .4f * seen};
+    art.rect({kLeft, kTop}, {1, kFace}, white.faded(.5f));
+    art.rect({kLeft, kTop}, {1, 6}, white);
+    art.rect({kLeft, kTop + kFace - 6}, {1, 6}, white);
+    if (body) art.image(art.find("face:" + body->file), {kLeft + 1, kTop}, {kFace, kFace}, white);
+    const std::string name = body ? nameOf(body->file) : "Ally";
+    const ImVec2 tall = art.measure(HudArt::Medium, 18, name);
+    art.text(HudArt::Medium, 18, {kWords, kTop + 40 - tall.y / 2}, name, white, shade);
+    constexpr float kLine = kTop + 67;
+    const auto arrow = [&](float x, float way) {
+        const float u = art.unit();
+        const ImVec2 p[3]{{(x - way * 2.5f) * u, (kLine - 5) * u}, {(x + way * 2.5f) * u, kLine * u}, {(x - way * 2.5f) * u, (kLine + 5) * u}};
+        art.list()->AddPolyline(p, 3, white.packed(), 0, std::max(1.f, 1.3f * u));
     };
-    float at = m - 110;
-    at = hint(at, ActFire, "NEXT");
-    hint(at, ActAim, "PREVIOUS");
+    arrow(kWords + 4, -1);
+    art.image("mouse", {kWords + 9, kLine - 12}, {24, 24}, white);
+    art.image("mouse_left", {kWords + 9, kLine - 12}, {24, 24}, HudColor{.0976f, .7231f, .552f, seen});
+    arrow(kWords + 36, 1);
+    const ImVec2 what = art.measure(HudArt::Medium, 10, "SWITCH PLAYER", .1f);
+    art.text(HudArt::Medium, 10, {kWords + 46, kLine - what.y / 2}, "SWITCH PLAYER", white, shade, 1, .1f);
+}
+
+App::Duel* App::duelWith(int who) {
+    if (who < 0 || size_t(who) >= bots.list.size()) return nullptr;
+    for (Duel& d : duels)
+        if (d.who == who) return &d;
+    duels.push_back({who, bots.list[size_t(who)].agent, {}, {}, false, false, ""});
+    return &duels.back();
+}
+
+void App::noteHit(const Hit& hit) {
+    if (!spikeMatch || !hit.found) return;
+    Duel* d = duelWith(hit.who);
+    if (!d) return;
+    d->out.damage += hit.damage;
+    d->out.hits[size_t(std::clamp(hit.region, 0, 2))]++;
+    d->killed |= hit.killed;
+}
+
+// The report of the round, once the player is out of it.
+void App::hudReport() {
+    if (duels.empty() || now() - diedAt < 1) return;
+    GameHud::Report report;
+    for (const Duel& d : duels) {
+        const auto* body = botRenderer.agents.at(d.agent);
+        GameHud::Report::Row r;
+        r.face = body ? body->file : "";
+        r.name = body ? nameOf(body->file) : "Bot";
+        r.gun = d.gun;
+        r.out = {d.out.damage, {d.out.hits[Head], d.out.hits[Body], d.out.hits[Leg]}};
+        r.in = {d.in.damage, {d.in.hits[Head], d.in.hits[Body], d.in.hits[Leg]}};
+        r.killed = d.killed;
+        r.killedMe = d.killedMe;
+        r.alive = size_t(d.who) < bots.list.size() && bots.list[size_t(d.who)].alive;
+        report.rows.push_back(r);
+        if (d.killedMe && program.client) {
+            const std::vector<std::string> cards = program.client->art.names("card:");
+            if (!cards.empty()) report.card = program.client->art.find("card:" + cards[std::hash<std::string>{}(r.face) % cards.size()] + ":W");
+        }
+    }
+    std::stable_sort(report.rows.begin(), report.rows.end(), [](const auto& a, const auto& b) { return a.killedMe > b.killedMe; });
+    gameHud.drawReport(report, std::clamp(float(now() - diedAt - 1) / .3f, 0.f, 1.f));
 }
 
 // Both teams, each one with its color.

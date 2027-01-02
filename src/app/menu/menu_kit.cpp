@@ -1,4 +1,5 @@
 #include "app/menu/menu_kit.h"
+#include "game/ui/language.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -174,7 +175,8 @@ void MenuKit::middle(HudArt::Face face, float points, ImVec2 at, const std::stri
     art.centered(face, points, at, text, color, {0, 0, 0, 0}, spacing);
 }
 
-float MenuKit::paragraph(HudArt::Face face, float points, ImVec2 at, float wide, const std::string& text, const HudColor& color) {
+float MenuKit::paragraph(HudArt::Face face, float points, ImVec2 at, float wide, const std::string& english, const HudColor& color) {
+    const std::string& text = said(english);
     ImFont* font = art.font(face);
     const float size = art.letterHeight(face, points) * art.unit(), wrap = wide * art.unit();
     art.list()->AddText(font, size, pixels(at), color.packed(), text.c_str(), nullptr, wrap);
@@ -182,6 +184,7 @@ float MenuKit::paragraph(HudArt::Face face, float points, ImVec2 at, float wide,
 }
 
 std::string MenuKit::shortened(HudArt::Face face, float points, std::string text, float wide) const {
+    text = said(text);
     if (art.measure(face, points, text).x <= wide) return text;
     do {
         while (!text.empty() && (text.back() & 0xC0) == 0x80) text.pop_back();  // whole characters
@@ -327,7 +330,9 @@ void MenuKit::sideSearch(char* text, size_t size) {
 }
 
 // Writes over the field of the menu with the text box of ImGui, without its colors.
-bool MenuKit::typing(char* text, size_t size, const char* empty, ImVec2 at, ImVec2 room, float points, bool takesKeys) {
+bool MenuKit::typing(char* text, size_t size, const char* emptyText, ImVec2 at, ImVec2 room, float points, bool takesKeys) {
+    const std::string hint = said(emptyText);
+    const char* empty = hint.c_str();
     const bool looks = takesKeys;
     field(at, room, false);
     if (looks) {
@@ -473,7 +478,8 @@ void MenuKit::tip(const char* text) {
     if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort)) bubble(text);
 }
 
-void MenuKit::bubble(const std::string& text) {
+void MenuKit::bubble(const std::string& english) {
+    const std::string text = said(english);
     constexpr float kMost = 420, kPoints = 11;
     const float u = art.unit(), size = art.letterHeight(HudArt::Regular, kPoints) * u;
     const ImVec2 t = art.font(HudArt::Regular)->CalcTextSizeA(size, 1e5f, kMost * u, text.c_str()), mouse = ImGui::GetIO().MousePos;

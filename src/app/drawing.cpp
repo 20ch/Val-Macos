@@ -22,6 +22,7 @@ void App::renderWorld(bool advance) {
     const Vec3& sun = level.map.sun;
     // with the skin, the buddy and all
     botRenderer.ownGun = bots.fallen && weapon.ready() && weapon.name() == gunName(bots.fallen->gun);
+    botRenderer.unseen = squad.inside ? squad.who : -1;
     // the built-in rooms reflect what the weapons do
     ID3D11ShaderResourceView* reflection = level.hasMap ? scene.reflection() : weapon.reflection();
     if (botsActive())
@@ -50,6 +51,7 @@ void App::renderWorld(bool advance) {
         abilityView.drawHands(renderer, inHands, *weapon.hands, *abilities,
             handsPace, slowly || player.height < settings.mov.height - 1, player.onGround);
     else if (!plants && !editor && !bots.fallen && !level.isMenu) (hand == 2 ? knife : weapon).draw(renderer, view, light, air, sunVisible, sun);
+    if (squad.inside && theirs.ready) theirs.weapon.draw(renderer, view, light, air, sunVisible, sun);
     if (usesAbilities() && !bots.fallen) abilityView.drawOver(renderer, spikeFrame);
     renderShowcase(light.exposure);
     const bool raw = Scene::study() > 0 && Scene::study() < 10;

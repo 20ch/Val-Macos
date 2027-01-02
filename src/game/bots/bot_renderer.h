@@ -30,6 +30,7 @@ public:
     bool init(Renderer& v, const std::wstring& file, BotSkeleton& skeleton, std::string& error);
     void draw(Renderer& v, const Bots& bots, float k, const Camera& cam, const Light& light, const World& world, const Vec3& sun,
         bool hasSun, const AirLight& air, ID3D11ShaderResourceView* reflection, float dt);
+    int unseen = -1;  // the camera is in its eyes: its place in Bots::list
     bool ownGun = false;  // the body of the player keeps the weapon it had, which somebody else draws: its hand is here, if it is seen
     std::optional<Matrix> hand;
     BotHighlight highlight;

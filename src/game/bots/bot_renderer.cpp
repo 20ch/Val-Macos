@@ -212,7 +212,7 @@ void BotRenderer::draw(Renderer& v, const Bots& bots, float k, const Camera& cam
     for (size_t which = 0; which < all; which++) {
         if (!which && !bots.fallen) continue;
         const Bot& b = which ? bots.list[which - 1] : *bots.fallen;
-        if (!b.exists) continue;
+        if (!b.exists || int(which) - 1 == unseen) continue;
         const Vec3 d = b.j.pos - cam.eye;
         if (d.x * cg + d.y * sg < -250)
             continue;  // behind the camera

@@ -73,6 +73,7 @@ template <class F> static void fields(Settings& a, F f) {
     f("music_banner", a.musicBanner, 0.f, 1.f);
     f("blood", a.blood, 0.f, 1.f);
     f("tracers", a.tracers, 0.f, 1.f);
+    f("language", a.language, 0.f, 1.f);
     f("show_hud", a.showHud, 0.f, 1.f);
     f("show_chat", a.showChat, 0.f, 1.f);
     f("show_info", a.showInfo, 0.f, 1.f);

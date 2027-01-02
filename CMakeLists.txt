@@ -57,6 +57,7 @@ add_library(val_rules STATIC
   src/game/settings/settings.cpp
   src/game/ui/chat_log.cpp
   src/game/ui/crosshair.cpp
+  src/game/ui/language.cpp
   src/game/weapons/penetration.cpp
   src/game/weapons/recoil.cpp
   src/game/weapons/weapon_stats.cpp)

@@ -107,6 +107,10 @@ Before 2.00 the game ran under Wine. That version is still built (`Val-Macos.zip
   is how the squad plays with the player: one of them stays close, and the attackers go to the site the player chooses. In the application
   `brawl` is any of the three, and `deathmatch`, `spikeMatch` and `skirmish` only its own. The arenas are blocks made by `src/game/skirmish/arenas.cpp`
   (`Arena1` to `Arena5`), drawn by `psArena` over the sky of the skins map.
+- **Watching the squad:** out of the round, `App::watchSquad` puts the camera in the eyes of an ally and `App::holdTheirs` moves a second `Weapon` with what
+  that bot does; `BotRenderer::unseen` leaves its body out. `App::hudReport` shows `duels`, what each one did to the other in the round.
+- **Languages:** the code says everything in English, and `said()` (`src/game/ui/language.h`) changes it where it is drawn. The French is in `french.h`; what is
+  missing there is shown in English.
 - **Deathmatch:** `src/game/deathmatch`, a `Drill` that is not made in the editor (`App::playDeathmatch`). With `BotRules::everyone` each bot has somebody
   in front (`Bot::foe`), which may be another bot, and its pellets stop at the first one in their way (`Bots::hitOthers`). `Deathmatch::Mind` is what one of
   them knows by itself: who it saw, what it heard and how long ago. `think` decides, one bot per step at most: fights, hides to reload, hunts from a place
