@@ -601,6 +601,9 @@ sealed class Paints {
             && u.Name.Contains(dn, StringComparison.OrdinalIgnoreCase))
             Console.WriteLine(
                 $"   names {u.Name}: {string.Join(";", e.UniformNumericParameters.Select(q => q.ParameterInfo.Name.Text + ":" + q.ParameterType + "=" + q.Value))}\n   numbers {u.Name}: {string.Join(" ", num.Chunk(4).Select((c, i) => $"[{i}]({string.Join(",", c.Select(x => x.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture)))})"))} textures {string.Join(" ", ts.Select(t => t.Item1))} swaps {string.Join(" ", vet.Select(x => x.Key + "=" + x.Value))}");
+        if (Environment.GetEnvironmentVariable("EXTRACTOR_DUMP_TO") is {} dt && Environment.GetEnvironmentVariable("EXTRACTOR_DUMP_NAME") is {} dw
+            && u.Name.Contains(dw, StringComparison.OrdinalIgnoreCase))
+            foreach (var (what, code) in new[] { ("vs", vs.Code), ("ps", ps.Code) }) File.WriteAllBytes(Path.Combine(dt, $"{u.Name}.{what}.dxbc"), code);
         var mode = blend switch { EBlendMode.BLEND_Masked => 1, EBlendMode.BLEND_Translucent => 2, EBlendMode.BLEND_Additive => 3,
             EBlendMode.BLEND_Modulate => 4, EBlendMode.BLEND_AlphaComposite => 5, _ => 0 };
         return new Paint(mode, priority ?? 0, isObject == true, two == true, cut ?? .3333f, vs, ps, num, globals, ts) { Rebuild = Counts,

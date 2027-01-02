@@ -123,6 +123,29 @@ template <class A> static bool study(const A& i, const FxEmitter& e, size_t tota
     return (name.find(hide.substr(only)) != std::string::npos) != only;
 }
 
+// The material of a decal takes the color and the four numbers of its particle as if they were its own.
+static void tell(ID3D11DeviceContext* x, Paint& p, const float (&color)[4], const float (&din)[4]) {
+    if (p.told[0].empty() && p.told[1].empty()) return;
+    std::vector<float> n = p.normal;
+    for (int k = 0; k < 2; k++)
+        for (const Paint::Told& t : p.told[k])
+            if (size_t(t.place) < n.size()) {
+                n[size_t(t.place)] += t.without - p.normal[size_t(t.place)];
+                for (int c = 0; c < 4; c++) n[size_t(t.place)] += t.takes[c] * (k ? din[c] : color[c]);
+            }
+    if (!p.living) {
+        Microsoft::WRL::ComPtr<ID3D11Device> d;
+        x->GetDevice(&d);
+        const CD3D11_BUFFER_DESC b(UINT(n.size() * 4), D3D11_BIND_CONSTANT_BUFFER, D3D11_USAGE_DYNAMIC, D3D11_CPU_ACCESS_WRITE);
+        if (FAILED(d->CreateBuffer(&b, nullptr, &p.living))) return;
+    }
+    D3D11_MAPPED_SUBRESOURCE r;
+    if (FAILED(x->Map(p.living.Get(), 0, D3D11_MAP_WRITE_DISCARD, 0, &r))) return;
+    std::memcpy(r.pData, n.data(), n.size() * 4);
+    x->Unmap(p.living.Get(), 0);
+    p.alive = true;
+}
+
 // Before everything transparent, as the game does with what is painted on the scene.
 void Particles::paintBalls(Renderer& v, const Camera& cam) const {
     if (!balls_) return;
@@ -373,6 +396,12 @@ void Particles::draw(Renderer& v0, Paints& pi, const Camera& cam, const std::vec
                     w[12] += pos.x;
                     w[13] += pos.y;
                     w[14] += pos.z;
+                    if (e.liesFlat) {
+                        // where the effect is along its axis, which is the ground it falls on, and a little over it
+                        const Vec3 axis = unit({w[0], w[1], w[2]}), center = transformPoint(i->e->models[size_t(e.model)].middle, w), at = transformPoint({}, i->m);
+                        const Vec3 moves = axis * (dot(at - center, axis) + (dot(axis, cam.eye - at) < 0 ? -2.f : 2.f));
+                        w[12] += moves.x, w[13] += moves.y, w[14] += moves.z;
+                    }
                     const FxModel& shape = i->e->models[size_t(e.model)];
                     const auto reach = [&](size_t c) {
                         return std::abs(w[c]) * shape.half.x + std::abs(w[c + 4]) * shape.half.y + std::abs(w[c + 8]) * shape.half.z;
@@ -534,7 +563,8 @@ void Particles::draw(Renderer& v0, Paints& pi, const Camera& cam, const std::vec
                 c[5][1] = float(e.lines);
                 c[5][2] = 1.f / float(e.columns);
                 c[5][3] = 1.f / float(e.lines);
-                c[8][0] = 1;
+                // what lies along its path does not turn on itself: the bolts of the beam of Neon went back to her face
+                c[8][0] = e.alignment == 2 ? 0.f : 1.f;
                 if (lock >= 8)
                     c[8][1] = 1.5707963f;  /* locked by one axis only: in X the width runs along it; in Y and Z, the height */
                 c[8][3] = 60;
@@ -543,7 +573,7 @@ void Particles::draw(Renderer& v0, Paints& pi, const Camera& cam, const std::vec
                 c[10][3] = 1;
                 pi.sheet(x, c, sizeof c);
                 pi.bind(x, *p, true);
-                ID3D11Buffer* b[2] = {corner_.Get(), data_.Get()};
+                ID3D11Buffer* b[2] = {(e.name == "CustomBeam" ? inner_ : corner_).Get(), data_.Get()};
                 const UINT st[2] = {8, sizeof(Sheet)}, of[2] = {0, 0};
                 x->IASetVertexBuffers(0, 2, b, st, of);
                 x->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP);
@@ -559,6 +589,22 @@ void Particles::draw(Renderer& v0, Paints& pi, const Camera& cam, const std::vec
                 const bool across = inMirror(*t.i, e);
                 if (across) pi.released(x, &kAcross, place);
                 pi.mesh(x, e.columns, e.lines);
+                if (e.liesFlat && m.sheet) {
+                    const Paint* p = use(e.parts[0]);
+                    if (!p) continue;
+                    ID3D11Buffer* q[2] = {m.sheet.Get(), data_.Get()};
+                    const UINT sq[2] = {76, sizeof(Mesh)}, oq[2] = {0, 0};
+                    pi.bind(x, *p, true);
+                    x->IASetVertexBuffers(0, 2, q, sq, oq);
+                    x->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP);
+                    for (UINT one = 0; one < t.n; one++) {
+                        tell(x, const_cast<Paint&>(*p), reinterpret_cast<const Mesh*>(raw.data())[t.from + one].color, reinterpret_cast<const Mesh*>(raw.data())[t.from + one].din);
+                        pi.bind(x, *p, true);
+                        x->IASetVertexBuffers(0, 2, q, sq, oq);
+                        x->DrawInstanced(4, 1, 0, t.from + one);
+                    }
+                    continue;
+                }
                 ID3D11Buffer* b[2] = {m.vb.Get(), data_.Get()};
                 const UINT st[2] = {76, sizeof(Mesh)}, of[2] = {0, 0};
                 x->IASetVertexBuffers(0, 2, b, st, of);

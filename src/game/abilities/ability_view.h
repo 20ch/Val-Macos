@@ -12,7 +12,7 @@
 
 class AbilityView {
 public:
-    static constexpr const char* kVersion = "TRJ4";
+    static constexpr const char* kVersion = "TRJ5";
     using Ear = SpikeView::Ear;
     using Frame = SpikeView::Frame;
     bool init(Renderer& v, const std::filesystem::path& file, std::string& error);
@@ -22,10 +22,10 @@ public:
     // Once per frame. sound: null without any. alpha: between the last two steps
     void update(AbilityKit& kit, Sound* sound, const Ear& ear, float alpha);
     void quiet(Sound* sound);  // stops what goes on, and forgets what was happening
-    void play(const std::string& event, Sound* sound, const Ear& ear, int id = 0, const Vec3& at = {}, float strength = 1);
+    void play(const std::string& event, Sound* sound, const Ear& ear, int id = 0, const Vec3& at = {}, float strength = 1, float yaw = 0);
     void flies(int which, const Vec3& to, bool sticks);  // what was held goes there, and stays when it hits a wall
-    void strikes(const Vec3& to, bool hits);  // a shot of the beam got there
-    struct Ray { Vec3 from, to; float age = 9; } ray;  // the beam, from the hand; age: seconds since its last shot
+    void strikes(const Vec3& to, bool hits);  // a loose shot of the beam got there
+    void rays(const Vec3& to) { rayTo_ = to; }  // where the beam ends, in every frame that has it
 
     // What the agent says of its abilities, and how the game lets it be heard.
     struct Line {
@@ -45,7 +45,7 @@ private:
     struct Data;
     const Clip* clip(const std::string& name) const;
     void start(const Clip* c);
-    void effect(const std::string& name, int id, const Vec3& at);
+    void effect(const std::string& name, int id, const Vec3& at, float yaw);
     void shape(const AbilityKit& kit, Sound& sound);
     void turnOff(const std::string& name, int id);
     void frame(Renderer& v, const Frame& f, const Camera& lens, float fov);
@@ -80,7 +80,17 @@ private:
     std::vector<Strike> strikes_;  // of this frame
     std::map<std::string, Matrix> limbs_;  // the bones of the arms that carry effects, in the world
     Vec3 muzzle_;  // where the beam leaves the hand, seen from the eye
-    void lanes(Renderer& v, const AbilityKit& kit, bool translucent);
+    void lanes(Renderer& v, const AbilityKit& kit);
+    // The walls of a lane, which are made once it is known where they stand.
+    struct Wall { Model open, torn; };  // open: as they stand; torn: as they go away
+    std::map<int, std::array<Wall, 2>> walls_;
+    void dial(ID3D11DeviceContext* x, const std::string& name, const std::array<float, 4>& v);
+    std::map<std::pair<int, int>, std::vector<float>> numbers_;  // of each material and each set of numbers, as the dials left them
+    std::map<std::string, std::array<float, 4>> dials_, waits_;  // waits: what the rules said since the last frame
+    // The light of the arms: the one that stays, and the one that passes over it.
+    struct Lit { int which = -1; float t = 0; } stays_, passes_;
+    Vec3 rayTo_;
+    float sinceRay_ = 0;  // since the last time the end of the beam sparkled
     struct Flight { int which; Vec3 from, to; float t = 0; bool launched = false, sticks = false; };
     std::vector<Flight> flights_;
     struct Sounding { int sound, id; Vec3 at; };

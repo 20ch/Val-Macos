@@ -18,6 +18,7 @@ public:
     float weaponFactor() const override { return factor(); }
     float runs() const override { return hands_ == Weapon ? 1 : factor(); }
     const char* holding() const override { return hands_ == Beam || (hands_ == Slide && back_ == Beam) ? "beam" : hands_ == Sprint || hands_ == Slide ? "sprint" : ""; }
+    bool rays() const override { return fires_ && !wild_; }
     bool sprinting() const { return sprints_; }
     bool sliding() const { return slide_ < kSlide; }
     bool firing() const { return fires_; }
@@ -34,11 +35,13 @@ private:
     void giveBack();
     void stopSprint(const char* why);
     void answer(const AbilityInput& in, const Player& p, const World& world);
+    void feel(const AbilityInput& in, const Player& p);
+    void tell(const std::string& name, const Vec3& v) { dials.push_back({name, {v.x, v.y, v.z, 0}}); }
     void openLane(const AbilityInput& in, const World& world);
     void stepLanes(float dt);
     void throwBolt(const AbilityInput& in);
     void fly(const World& world, float dt);
-    void burst(const Vec3& at, const Vec3& normal, const World& world);
+    void burst(const Vec3& at, const Vec3& normal, bool last, const World& world);
     void beam(const AbilityInput& in, const Player& p, float dt);
     void burn(float dt);
     void fill();
@@ -59,6 +62,10 @@ private:
     std::vector<Zone> zones_;  // about to burst
     int lastId_ = 0;
     bool summoned_ = false, fires_ = false, drawn_ = false;
+    bool wild_ = false, bars_ = false;  // wild: the beam, in the air; bars: the sides of the screen are lit
+    int runs_ = 0;  // what the air does around her: 0 nothing, 1 she runs, 2 ahead, 3 backwards
+    struct Mark { float along; int lane; Vec3 at; float yaw; };
+    std::vector<Mark> marks_;  // what the lines of the lane will leave on the ground
     float ready_ = 0, shot_ = 0, rest_ = 0, hot_ = 0, refill_ = 0;  // until it can fire; until the next shot; since the last; until it cools; bullets owed
     int bullets_ = kMagazine;
     std::array<float, kAbilities> asked_{};

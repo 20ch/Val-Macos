@@ -278,7 +278,7 @@ void Paints::frame(ID3D11DeviceContext* x, const PaintFrame& q) {
     static const auto t0 = std::chrono::steady_clock::now();
     static float before = 0;
     const float t = std::chrono::duration<float>(std::chrono::steady_clock::now() - t0).count(), dt = t - before;
-    before = t;
+    before = clock_ = t;
     float v[256][4]{};
     auto line = [&](int i, float a, float b, float d, float e) {
         v[i][0] = a;
@@ -412,7 +412,8 @@ void Paints::released(ID3D11DeviceContext* x, const Matrix* owner, const Vec3& p
         std::memcpy(p[6], recovery.data(), 64);
     } else
         for (int k = 0; k < 4; k++) p[2 + k][k] = p[6 + k][k] = 1;
-    std::memcpy(p[23], &place, 12);
+    std::memcpy(p[23], &place, 12);  // the thing
+    std::memcpy(p[24], &place, 12);  // and who has it: the ground around a zone of Neon takes its color from how far it is
     p[22][0] = p[22][1] = p[22][2] = 1;
     p[48][3] = p[49][3] = 1;
     climb(x, cb_[kPiece].Get(), p, sizeof p);

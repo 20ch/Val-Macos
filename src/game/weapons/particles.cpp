@@ -5,6 +5,7 @@
 float Particles::one(const FxCurve& c, float t, float lacking) {
     if (!c.n) return lacking;
     if (c.op == 4) return c.v[size_t(shot_ % c.n)];
+    if (c.op == 5) return c.v[0] + (c.v[size_t(c.step)] - c.v[0]) * left;
     const float x = std::max(0.f, (t - c.base) * c.scale);
     const int i = std::min(int(x), c.n - 1), k = std::min(i + 1, c.n - 1);
     const float j = std::clamp(x - float(int(x)), 0.f, 1.f);
@@ -46,6 +47,10 @@ Vec3 Particles::three(const FxCurve& c, float t, float lacking) {
         const float q = one(c, t, lacking);
         return {q, q, q};
     }
+    if (c.op == 5) {
+        const auto L = [&](size_t q) { return c.v[q] + (c.v[q + 3] - c.v[q]) * left; };
+        return {L(0), L(1), L(2)};
+    }
     const float x = std::max(0.f, (t - c.base) * c.scale);
     const int i = std::min(int(x), c.n - 1), k = std::min(i + 1, c.n - 1);
     const float j = std::clamp(x - float(int(x)), 0.f, 1.f);
@@ -70,6 +75,11 @@ void Particles::init(ID3D11Device* d) {
     const CD3D11_BUFFER_DESC b(sizeof q, D3D11_BIND_VERTEX_BUFFER, D3D11_USAGE_IMMUTABLE);
     const D3D11_SUBRESOURCE_DATA s{q, 0, 0};
     if (FAILED(d->CreateBuffer(&b, &s, &corner_))) throw std::runtime_error("Direct3D refused an effect resource");
+    // the materials that stretch a sheet from one place to another take the square root of a cosine that is zero at both ends
+    constexpr float kIn = .0005f;
+    const float in[8] = {kIn, 0, kIn, 1, 1 - kIn, 0, 1 - kIn, 1};
+    const D3D11_SUBRESOURCE_DATA si{in, 0, 0};
+    if (FAILED(d->CreateBuffer(&b, &si, &inner_))) throw std::runtime_error("Direct3D refused an effect resource");
     const float zeros[256]{};
     const CD3D11_BUFFER_DESC bn(sizeof zeros, D3D11_BIND_VERTEX_BUFFER, D3D11_USAGE_IMMUTABLE);
     const D3D11_SUBRESOURCE_DATA sn{zeros, 0, 0};

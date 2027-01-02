@@ -80,6 +80,21 @@ static void sprint() {
     verifies("   and says it", float(m.heard("fuel.out") + m.heard("fuel.low")), 2, 2);
 }
 
+// ForceModule_Sprinter_E_StrafeReduction
+static void aside() {
+    Match m{{kFloor}};
+    m.in.moves.side = 1;
+    m.press(AbilityE);
+    m.run(2);
+    verifies("to the sides she is no faster than anyone", horizontalSpeed(m.p), 655, 680);
+    m.in.moves.forward = 1;
+    m.run(2);
+    verifies("   and between two ways, somewhat more", horizontalSpeed(m.p), 780, 805);
+    m.in.moves.side = 0;
+    m.run(2);
+    verifies("   but ahead, all of it", horizontalSpeed(m.p), 675 * 1.35f - 12, 675 * 1.35f + 5);
+}
+
 static void slide() {
     Match m{{kFloor}};
     m.in.moves.forward = 1;
@@ -225,6 +240,19 @@ static void overdrive() {
     m.press(AbilityX);
     m.run(.1f);
     verifies("   which are eight kills", m.kit.overdrive(), 1, 1);
+    Match both{{kFloor}};
+    both.in.moves.forward = 1;
+    both.press(AbilityX);
+    both.run(1.1f);
+    both.in.fire = true;
+    both.run(.1f);
+    both.in.burst = true;
+    both.step();
+    both.in.burst = false;
+    verifies("with the beam she slides too", both.kit.sliding(), 1, 1);
+    both.kit.shots.clear();
+    both.run(.3f);
+    verifies("   and goes on firing", float(both.kit.shots.size()), 5, 7);
     Match air{{kFloor}};
     air.press(AbilityX);
     air.run(1.1f);
@@ -253,6 +281,7 @@ static void falls() {
 
 int main() {
     sprint();
+    aside();
     slide();
     lane();
     bolt();

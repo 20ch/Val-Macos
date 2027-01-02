@@ -193,7 +193,7 @@ private:
     void squadKeys();
     void hudSquad();
     void hudWatched();
-    void hudBeam();
+    Vec3 endOfBeam() const;
     void hudTeams();
     std::string roundSays() const;
     void roundsRows();

@@ -165,9 +165,23 @@ void App::playAbilities() {
             bots.pilot->heard(player.pos);
     abilityView.update(*abilities, hasSound ? &sound : nullptr, {camera.eye, [this](const Vec3& from) { return sideOf(from, camera.eye); }, dt},
         drawAlpha);
+    if (abilities->rays()) abilityView.rays(endOfBeam());
     for (AbilityView::Line& l : std::exchange(abilityView.said, {}))
         if (narrates()) narrator.speak(sound, std::move(l.sound), l.priority, false, l.delay, l.patience);
     for (const AbilityShot& s : std::exchange(abilities->shots, {})) s.kind == AbilityShot::Lightning ? strikeLightning(s) : throwKnives(s);
+}
+
+// RunBeamTrace: straight ahead, up to 60 m.
+Vec3 App::endOfBeam() const {
+    constexpr float kFar = 6000;
+    const Vec3 dir{std::cos(camera.yaw) * std::cos(camera.tilt), std::sin(camera.yaw) * std::cos(camera.tilt), std::sin(camera.tilt)};
+    const RayHit wall = level.world().raycast(camera.eye, camera.eye + dir * kFar);
+    float until = wall.found ? wall.t * kFar : kFar;
+    if (botsActive()) {
+        size_t who = 0;
+        if (const Hit h = bots.aimAt(camera.eye, dir, until, drawAlpha, &who); h.found) until = h.dist;
+    }
+    return camera.eye + dir * until;
 }
 
 void App::throwKnives(const AbilityShot& s) {
@@ -234,7 +248,7 @@ void App::strikeLightning(const AbilityShot& s) {
     scoreboard.shot(hit, true);
     damageDealt += long(hit.damage);
     const float reach = hit.found ? hit.dist : until;
-    abilityView.strikes(camera.eye + s.dir * reach, hit.found || wall.found);
+    if (s.wild) abilityView.strikes(camera.eye + s.dir * reach, !hit.found && wall.found);
     if (bots.pilot && botsActive()) bots.pilot->heard(camera.eye);
     if (wall.found && !hit.found && wall.part >= 0) parts.damage(wall.part, lightningDamage(until).at(until, 0));
     if (!hit.found) return;

@@ -26,6 +26,7 @@ struct Command {
     // of the abilities: added to the speed after everything else (uu/s2), and times the gravity and the most speed
     Vec3 force;
     float gravity = 1, top = 1;
+    float aside = 0, slanted = 0;  // running fast: the acceleration to the sides, and between two ways; 0 leaves it as it is
     float pitch = 0;  // radians; only the ropes look at it
     bool use = false;  // takes a rope or lets it go
 };

@@ -68,6 +68,20 @@ void WeaponEffects::read(FileReader& l, ID3D11Device* d, size_t materials, bool 
                 b(UINT(ix.size() * 4), D3D11_BIND_INDEX_BUFFER, D3D11_USAGE_IMMUTABLE);
             const D3D11_SUBRESOURCE_DATA sa{v.data(), 0, 0}, sb{ix.data(), 0, 0};
             failure(FAILED(d->CreateBuffer(&a, &sa, &m.vb)) || FAILED(d->CreateBuffer(&b, &sb, &m.ib)));
+            if (nv <= 24) {  // a box: the sheet across it, as a decal projects its drawing, one unit to each side whatever the box
+                std::vector<char> flat(size_t(4) * 76);
+                for (int k = 0; k < 4; k++) {
+                    const float y = float(k & 1), z = float(k >> 1);
+                    std::memcpy(&flat[size_t(k) * 76], v.data(), 76);
+                    const float p[10] = {0, y * 2 - 1, z * 2 - 1, 0, 1, 0, 1, 0, 0, 1};
+                    std::memcpy(&flat[size_t(k) * 76], p, 40);
+                    const float uv[2] = {z, y};
+                    for (int c = 0; c < 4; c++) std::memcpy(&flat[size_t(k) * 76 + 40 + size_t(c) * 8], uv, 8);
+                }
+                const CD3D11_BUFFER_DESC f(UINT(flat.size()), D3D11_BIND_VERTEX_BUFFER, D3D11_USAGE_IMMUTABLE);
+                const D3D11_SUBRESOURCE_DATA sf{flat.data(), 0, 0};
+                failure(FAILED(d->CreateBuffer(&f, &sf, &m.sheet)));
+            }
         }
     }
     systems.resize(l.count(8));
@@ -213,6 +227,7 @@ void WeaponEffects::read(FileReader& l, ID3D11Device* d, size_t materials, bool 
                     e.rpy = {num("Roll", 0), num("Pitch", 0), num("Yaw", 0)};
                     e.rpyRange = cur("RollPitchYawRange");
                     e.ballEdge = num(names::kBallEdge, 0);
+                    e.liesFlat = num(names::kLiesFlat, 0) > 0;
                     e.lyingPanel = s.name.find("ADS_Circle_ProjectionPannel") != std::string::npos;
                     static const char* modes[] = {"XAxisFacing_NoUp", "XAxisFacing_ZUp", "XAxisFacing_NegativeZUp",
                         "XAxisFacing_YUp", "XAxisFacing_NegativeYUp", "LockedAxis_ZAxisFacing", "LockedAxis_NegativeZAxisFacing",

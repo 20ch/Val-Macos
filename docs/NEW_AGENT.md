@@ -48,6 +48,12 @@ Write the answers to these before the first line of code:
 2. **What is seen and heard:** an `AbilitySet` in `tools/extractor/Weapons/Weapon.Abilities.cs`, with the same names of events, chosen in
    `Weapon.Abilities`. `extractor abilities <name> build/data/<Agent>.abilities` writes the file the kit names in `file()`.
    A change of its format changes the four letters at its start, here and in `AbilityView::kVersion`.
+   - Effects come with the full detail of the game (`Effects.Detail`), on a bone of the arms, in the world (`World`) or on the `Screen`,
+     which is for the ones that `Comp_FXC_HUD_Particle` puts there: do not forget its `ParticleOffset`.
+   - `AbilityGlow`: the material that lights the arms, and the effect whose timeline moves it.
+   - `AbilityDial`: a number that the logic of the game writes on a material while it plays (where a beam ends, how open a wall is). Its name
+     is what the code turns with `AbilityView::dial`.
+   - What depends on what is left (`Ammo`): `Enters` with a time of -1, and the effect follows `Particles::left`.
 3. **Icons:** lines `ability:<name>:<0-3>` in `tools/extractor/Hud/Hud.cs`, from `Abilities/assets/ShippingIcons`: `NormalNew` has the old
    ones. Also `kill:<Agent>:<key>` for what kills, and `prompt:<name>:<key>:<0|1>` if the mouse buttons do something with it in the hand.
 4. **Installation:** the line of its file in `src/app/setup.cpp`.

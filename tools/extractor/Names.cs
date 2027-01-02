@@ -60,6 +60,7 @@ static class Names {
     public const string EmitterName = "NomeDoEmissor";
     public const string DoesNotDraw = "NaoDesenha";
     public const string BallEdge = "BallEdge";
+    public const string LiesFlat = "LiesFlat";
     public const string Crouched = "agachado";
     public const string DeathHeadFront = "morteCabecaF";
     public const string DeathHeadBack = "morteCabecaT";

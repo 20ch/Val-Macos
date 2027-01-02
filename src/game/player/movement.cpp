@@ -237,7 +237,13 @@ void stepMovement(Player& j, const Command& c, const MovementSettings& a, const 
     const float v0 = horizontalSpeed(j);
     // As the game's own code does it (ShooterCharacterMovement): friction and braking add up and take speed, whatever the requested
     // way, and then the acceleration comes in. The weight of the weapon scales everything but the proportional friction.
-    const float accel = a.acceleration * e.accel * a.weaponFactor;
+    float accel = a.acceleration * e.accel * a.weaponFactor;
+    // ForceModule_Sprinter_E_StrafeReduction: the same numbers and limits
+    if (c.aside > 0 && j.onGround && !c.crouch && !c.walk && v0 > 375 && tam > .01f) {
+        const float part = accel / std::max(1.f, tam);
+        if (std::fabs(c.forward) * part <= 1000) accel = c.aside / std::min(1.f, tam);
+        else if (std::fabs(c.side) * part >= 3000) accel = c.slanted / std::min(1.f, tam);
+    }
     if (j.onGround) {
         float loss = std::max(v0 * a.friction * e.friction, a.minFriction * e.minFriction * a.weaponFactor);
         if (tam < 1e-4f) loss += a.braking * e.braking * a.weaponFactor;

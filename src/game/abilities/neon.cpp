@@ -12,7 +12,9 @@ namespace {
     // FM_Sprinter_SlideDash
     constexpr float kSlideSpeed = 1200, kPulls = 100000, kStops = .5f;
     constexpr int kKillsForSlide = 2;
+    constexpr float kFeels = 675;  // FXC_Sprinter_E_SprintingActive: from here on the air comes from ahead, or from behind
     // Ability_Sprinter_4_Tunnel_Production, its projectile and GameObject_Sprinter_4_Tunnel
+    constexpr float kDart = 6000, kDartOver = 12;  // cm over the ground
     constexpr float kLaneHands = 1, kLaneFar = 4500, kLaneEach = 125, kLaneSpeed = 15000, kLaneHalf = 175, kTall = 675, kDown = 20000;
     constexpr float kRises = .4f, kRaise = .75f, kHurtsAfter = .25f, kLives = 4, kTells = 1, kFades = 2, kLowers = .5f;
     // Ability_Sprinter_Q_GroundStrike_Production; its projectile takes the curves of the bolt of Sova with all its strength
@@ -46,6 +48,10 @@ void Neon::refill() {
     asked_ = {};
     flights_.clear();
     zones_.clear();
+    marks_.clear();
+    dials.clear();
+    bars_ = wild_ = false;
+    runs_ = 0;
     lanes.clear();
     clouds.clear();
     thrown.clear();
@@ -69,9 +75,11 @@ void Neon::drop() {
     if (summoned_) say("beam.over");
     if (hands_ != Weapon) say("down");
     hands_ = back_ = Weapon;
-    sprints_ = summoned_ = fires_ = false;
+    sprints_ = summoned_ = fires_ = wild_ = false;
     slide_ = 9;
     asked_ = {};
+    if (std::exchange(bars_, false)) say("bars.end");
+    if (std::exchange(runs_, 0)) say("runs.end"), say("runs.over");
     show();
 }
 
@@ -113,6 +121,7 @@ void Neon::killed(bool byAbility) {
 }
 
 void Neon::push(Command& c, const Player& p, const World&, float dt) const {
+    if (sprints_) c.aside = 3200, c.slanted = 3800;  // MaxStrafeAccel, MaxPartialStrafeAccel
     if (slide_ >= kSlide) return;
     c.crouch = true;
     c.jump = false;
@@ -155,14 +164,37 @@ void Neon::openLane(const AbilityInput& in, const World& world) {
     lane.along = ahead;
     say("lane.cast", lane.id, in.eye);
     say("lane.fly", lane.id, in.eye);
-    thrown.push_back({lane.id, in.eye, in.eye, way * 6000, 0});  // what is seen of it: Projectile_Neon_C_Tunnel_Cosmetic
+    thrown.push_back({lane.id, in.eye, in.eye, way * kDart, 0, {0, 0, kDartOver - 170}});  // what is seen of it: Projectile_Neon_C_Tunnel_Cosmetic
+    // one line along each side, and a piece of broken ground for each two of its points (SetupAnchorLocation)
+    tell("lane.way", ahead);
+    for (const int side : {0, 1}) {
+        const auto& wall = lane.walls[size_t(side)];
+        if (wall.empty()) continue;
+        const std::string name = side ? "L" : "R";
+        const Vec3 from = wall.front().at, to = wall.back().at, line = to - from;
+        tell("lane.from" + name, from);
+        tell("lane.to" + name, to);
+        tell("lane.way" + name, line * (1 / std::max(1.f, size(line))));
+        const float yaw = std::atan2(ahead.y, ahead.x);
+        marks_.push_back({0, lane.id, from, yaw});
+        for (size_t k = 2; k < wall.size(); k += 2)
+            if (wall[k].along - wall[k - 2].along < 3 * kLaneEach) marks_.push_back({wall[k].along, lane.id, (wall[k].at + wall[k - 2].at) * .5f, yaw});
+    }
+    if (!lane.walls[0].empty()) say("lane.lines", lane.id, lane.walls[0].front().at);
     lanes.push_back(std::move(lane));
 }
 
 void Neon::stepLanes(float dt) {
+    std::erase_if(marks_, [&](const Mark& m) {
+        const auto l = std::find_if(lanes.begin(), lanes.end(), [&](const ElectricLane& q) { return q.id == m.lane; });
+        if (l != lanes.end() && l->age * kLaneSpeed < m.along) return false;
+        if (l != lanes.end()) events.push_back({"lane.ground", m.lane, m.at, 1, m.yaw});
+        return true;
+    });
     for (ElectricLane& l : lanes) {
         const float before = l.age;
         l.age += dt;
+        l.opened = l.age - kRises;
         const auto passes = [&](float at) { return before < at && l.age >= at; };
         const Vec3 middle = l.walls[0].empty() ? Vec3{} : l.walls[0][l.walls[0].size() / 2].at;
         if (passes(kRises)) say("lane.rise", l.id, middle);
@@ -204,7 +236,7 @@ void Neon::throwBolt(const AbilityInput& in) {
 }
 
 // Under where it hit, and out of the wall.
-void Neon::burst(const Vec3& at, const Vec3& n, const World& world) {
+void Neon::burst(const Vec3& at, const Vec3& n, bool last, const World& world) {
     const float flat = std::hypot(n.x, n.y);
     Vec3 from = flat > .01f ? at + Vec3{n.x / flat, n.y / flat, 0} * kOffWall : at + Vec3{0, 0, 10};
     if (const RayHit wall = world.raycast(at + n * 3, from); wall.found) from = at + n * 5;
@@ -213,6 +245,11 @@ void Neon::burst(const Vec3& at, const Vec3& n, const World& world) {
     const int id = ++lastId_;
     zones_.push_back({id, place, kWinds});
     say("zone.wind", id, place);
+    // a bolt from where it hit to the ground
+    const std::string which = last ? "second" : "first";
+    tell(which + ".at", at);
+    tell(which + ".normal", n);
+    say("zone." + which, id, place);
 }
 
 void Neon::fly(const World& world, float dt) {
@@ -223,6 +260,9 @@ void Neon::fly(const World& world, float dt) {
         if (f == flights_.end()) {
             // the bolts of the lane only go ahead
             s.pos = s.pos + s.vel * dt;
+            // it slides on the ground
+            const RayHit under = world.raycast(s.pos, s.pos - Vec3{0, 0, kDown});
+            if (under.found) s.apart = {0, 0, kDartOver - kDown * under.t};
             const auto l = std::find_if(lanes.begin(), lanes.end(), [&](const ElectricLane& q) { return q.id == s.id; });
             if (l == lanes.end() || size(s.vel) * s.age >= l->length) {
                 say("lane.land", s.id, s.pos);
@@ -240,8 +280,9 @@ void Neon::fly(const World& world, float dt) {
             continue;
         }
         const Vec3 n = dot(c.n, f->vel) > 0 ? c.n * -1.f : c.n;
-        burst(s.pos, n, world);
-        if (f->bounces++ >= kBounces) {
+        const bool last = f->bounces++ >= kBounces;
+        burst(s.pos, n, last, world);
+        if (last) {
             say("bolt.end", s.id, s.pos);
             f->id = -1;
             s.id = 0;
@@ -268,14 +309,22 @@ void Neon::beam(const AbilityInput& in, const Player& p, float dt) {
     shot_ -= dt;
     rest_ += dt;
     hot_ = std::max(0.f, hot_ - dt);
-    const bool can = hands_ == Beam && t_ >= ready_ && hot_ <= 0 && bullets_ > 0;
+    // the slide does not take the gun away from her: both states, resting and firing, listen to it
+    const bool can = ((hands_ == Beam && t_ >= ready_) || (hands_ == Slide && back_ == Beam)) && hot_ <= 0 && bullets_ > 0;
     if (in.fire && can) {
-        if (!std::exchange(fires_, true)) say("beam.fire"), shot_ = 0;
+        // in the air there is no line, only loose shots (FXC_Sprinter_X_Beam_Ability)
+        const bool starts = !std::exchange(fires_, true);
+        if (starts) say("beam.fire"), shot_ = 0;
+        if (const bool was = std::exchange(wild_, !p.onGround); starts || was != wild_) {
+            say(wild_ ? "beam.ray.end" : "beam.wild.end");
+            say(wild_ ? "beam.wild" : "beam.ray");
+        }
         rest_ = refill_ = 0;
         for (; shot_ <= 0 && bullets_ > 0; shot_ += kEvery) {
             AbilityShot s{1, 0, in.eye, in.look, 0};
             s.kind = AbilityShot::Lightning;
-            if (!p.onGround) {
+            s.wild = !p.onGround;
+            if (s.wild) {
                 // it scatters in the air: JumpMovementErrorCurve_SprinterGun
                 std::uniform_real_distribution<float> u(0, 1);
                 const float off = kScatter * kRad * std::sqrt(u(rng_)), turn = 6.2831853f * u(rng_);
@@ -402,6 +451,20 @@ void Neon::answer(const AbilityInput& in, const Player& p, const World& world) {
     }
 }
 
+// What she feels while she runs, or with the beam: the air, and the sides of the screen for as long as she can slide.
+void Neon::feel(const AbilityInput& in, const Player& p) {
+    const bool on = sprints_ || (summoned_ && hands_ != Weapon) || hands_ == Slide, bars = on && slides_ > 0;
+    if (bars != bars_) say(std::exchange(bars_, bars) ? "bars.end" : "bars");
+    const float ahead = p.vel.x * std::cos(in.moves.yaw) + p.vel.y * std::sin(in.moves.yaw);
+    const int runs = !on ? 0 : horizontalSpeed(p) < kFeels ? 1 : ahead > 0 ? 2 : 3;
+    const int was = std::exchange(runs_, runs);
+    if (runs == was) return;
+    if (was > 1) say("runs.end");
+    if (!runs) say("runs.over");
+    if (!was) say("runs");
+    if (runs > 1) say(runs == 2 ? "runs.forward" : "runs.reverse");
+}
+
 void Neon::step(const AbilityInput& in, const Player& p, const World& world, float dt) {
     returns = Quickly;  // EquipSpeed of its UnequipStateComponent: Fast
     t_ += dt;
@@ -439,6 +502,7 @@ void Neon::step(const AbilityInput& in, const Player& p, const World& world, flo
     burn(dt);
     answer(in, p, world);
     if (endless) fill();
+    feel(in, p);
     show();
 }
 
@@ -449,6 +513,6 @@ void Neon::show() {
     slots[AbilityX] = {summoned_ ? 1 : 0, 1, summoned_ || ultimate.now >= ultimate.most, hands_ == Beam};
     timer = summoned_ || sprints_ || fuel_ < 1 ? Timer{fuel_, 1, slides_ > 0 && (sprints_ || hands_ == Beam) ? "[ ALT FIRE TO SLIDE ]" : ""} : Timer{};
     ultimate.active = summoned_;
-    ammo = hands_ == Beam ? bullets_ : -1;
+    ammo = hands_ == Beam || (hands_ == Slide && back_ == Beam) ? bullets_ : -1;
     magazine = kMagazine;
 }

@@ -1,7 +1,11 @@
 using System.Numerics;
+using CUE4Parse.UE4.Assets.Objects;
+using CUE4Parse.UE4.Objects.Core.Math;
+using CUE4Parse.UE4.Objects.Engine.Curves;
+using CUE4Parse.UE4.Objects.UObject;
 // What is seen and heard of the abilities of an agent. Goes only to the local data folder.
 sealed partial class Weapon {
-    // "TRJ4"; textures; materials; paints; bones of the arms and of what the ability holds in front of them (names,
+    // "TRJ5"; textures; materials; paints; bones of the arms and of what the ability holds in front of them (names,
     // parents and pose); how many things it holds, each one on the bone "Knife" and its number, and their model; for the hands while they hold something (the first word
     // of the name of its clips), the two springs the camera pulls (strength and damping) and the two sets of poses they blend (change per
     // second and degrees); clips: name,
@@ -11,21 +15,29 @@ sealed partial class Weapon {
     // volume varies, its volume by distance, the seconds it takes to come in, the cents it bends and its volume while the player looks
     // straight ahead and while turning; what the agent says: the events that bring it, its priority, the seconds before it and the
     // seconds it may wait for its turn, its sound and how much the volume of each voice varies.
+    // Then the numbers of the materials that the rules write while one plays (Dial): name, and for each place the material, which set of
+    // numbers (0 its own, from 1 on the values it shares), the place, what it has without them and how much of red, green, blue and alpha
+    // it takes. Last, the material the arms wear while an ability lights them (or -1), and for each event how long it takes, whether it stays
+    // and its two curves, "Ultimate" and "UltimateFresnel".
     // An effect in the world has "@" and a number after the name, so that two of the same can end apart.
     const int InWorld = 4;
     sealed record AbilityClip(string Name, string Arms, string? Held = null, float Enters = 0, float Leaves = 0, float Rate = 1, bool Repeats = false);
     enum From { Self, Place, Thrown }
     sealed record AbilityEvent(string Name, string Clip = "", string[]? Starts = null, string[]? Stops = null, From From = From.Self,
         string[]? Ends = null);
-    // Point: "Camera", "Ground" (the feet), "Held" (where it leaves the hands) or a bone of the arms; World: where the event says, and Ends turns it off.
+    // Point: "Camera", "Screen" (the same without changing sides with the hands), "Ground" (the feet), "Held" (where it leaves the hands) or a bone of the arms; World: where the event says, and Ends turns it off.
     // Offset and Turn (pitch, yaw, roll): from that point; Lag: seconds before it starts
     sealed record AbilityEffect(string Action, string File, string Point = "Camera", float Ahead = 0, float Scale = 1, bool World = false,
-        double[]? Offset = null, double[]? Turn = null, float Lag = 0);
+        double[]? Offset = null, double[]? Turn = null, float Lag = 0, double[]? Stretch = null, Dictionary<string, (float T, float V)[]>? Enters = null);
+    // What lights the arms: the logic of an effect, whose timeline has one curve for each number of the material
+    sealed record AbilityGlow(string Event, string Logic, bool Stays = false);
     // from the EffectAbilityVOComponent of the ability, or from the voice component of the character
     sealed record AbilityLine(string Sound, string[] Events, int Priority, float Delay = 0, float Patience = 0);
-    // Held and Alone: empty when nothing is held; then Panel is the material of what the ability builds, drawn on a square of 1 x 1
+    // Held and Alone: empty when nothing is held; then Panel and Edges are the materials of the wall the ability builds
     sealed record AbilitySet(string Held, string Alone, int Many, AbilityClip[] Clips, AbilityEvent[] Events, AbilityEffect[] Effects, (string Name, string Equippable)[] Sways, string Tracer,
-        AbilityLine[] Lines, string Panel = "");
+        AbilityLine[] Lines, string Panel = "", string Edges = "", string Glow = "", AbilityGlow[]? Glows = null, AbilityDial[]? Dials = null);
+    // A number of the materials that the rules write: its name there, its own one and, to take it only from a set of shared values, which set
+    sealed record AbilityDial(string Name, string Number, string Set = "");
 
     static AbilitySet Neon() {
         const string root = "/Game/Characters/Sprinter/S0/", c = root + "VFX/Ability_C/work/", q = root + "VFX/Ability_Q/work/", e = root + "VFX/Ability_E/work/", x = root + "VFX/Ability_X/work/";
@@ -52,40 +64,54 @@ sealed partial class Weapon {
             .. new[] { "East", "West", "North", "South" }.Select(side => new AbilityClip("beam.aim2." + side[0], Fp("Ability_X", $"X_Aim_{side}_Rot"))),
         ],
         [
-            new("lane.cast", "lane", [S("AbilC_Cast")]), new("lane.fly", "", [S("AbilC_Projectile")], From: From.Thrown),
+            new("lane.cast", "lane", [S("AbilC_Cast")]), new("lane.ground", "", From: From.Place), new("lane.fly", "", [S("AbilC_Projectile")], From: From.Thrown),
             new("lane.land", "", Ends: ["lane.fly"]),
-            new("lane.rise", "", [S("AbilC_Form_L"), S("AbilC_Loop_L")], From: From.Place), new("lane.fade", "", [S("AbilC_Decay_Longer_L")], [S("AbilC_Loop_L")], From.Place),
+            new("lane.rise", "", [S("AbilC_Form_L"), S("AbilC_Loop_L")], From: From.Place), new("lane.fade", "", [S("AbilC_Decay_Longer_L")], [S("AbilC_Loop_L")], From.Place, ["lane.ground"]),
             new("bolt.cast", "bolt", [S("AbilQ_Cast")]), new("bolt.fly", "", [S("AbilQ_ProjectileLoop")], From: From.Thrown),
             new("bolt.bounce", "", [S("AbilQ_ProjectileBounce")], From: From.Place), new("bolt.end", "", null, [S("AbilQ_ProjectileLoop")], From.Place, ["bolt.fly"]),
             new("zone.wind", "", [S("AbilQ_SphereWindup")], From: From.Place), new("zone.burst", "", [S("AbilQ_SphereExplode")], [S("AbilQ_SphereWindup")], From.Place, ["zone.wind"]),
-            new("sprint", "run", [S("AbilE_Cast"), S("Bar_Loop")]), new("sprint.end", "", null, [S("Bar_Loop")], Ends: ["sprint", "sprint.again"]),
-            new("slide", "", [S("Slide")]), new("slide.end", "", Ends: ["slide"]),
+            new("sprint", "run", [S("AbilE_Cast"), S("Bar_Loop")]), new("sprint.end", "", null, [S("Bar_Loop")]),
+            new("slide", "", [S("Slide")]), new("bars.end", "", Ends: ["bars"]), new("runs.end", "", Ends: ["runs.forward", "runs.reverse"]), new("runs.over", "", Ends: ["runs"]), new("slide.end", "", Ends: ["slide"]),
             new("beam.cast", "cast", [S("AbilX_Cast")]), new("beam.again", "again", [S("AbilX_ReEquip")]),
-            new("beam.fire", "fire", [S("AbilX_Loop_Start")]), new("beam.stop", "stop", [S("AbilX_Loop_Stop")], [S("AbilX_Loop_Start")], Ends: ["beam.fire"]),
-            new("beam.empty", "empty", [S("AbilX_Ammo_Out")]), new("beam.over", "", Ends: ["beam.cast", "beam.fire"]),
+            new("beam.fire", "fire", [S("AbilX_Loop_Start")]), new("beam.stop", "stop", [S("AbilX_Loop_Stop")], [S("AbilX_Loop_Start")], Ends: ["beam.ray", "beam.wild"]), new("beam.ray.end", "", Ends: ["beam.ray"]), new("beam.wild.end", "", Ends: ["beam.wild"]),
+            new("beam.empty", "empty", [S("AbilX_Ammo_Out")]), new("beam.over", "", Ends: ["beam.cast", "beam.ray", "beam.wild"]),
         ],
         [
-            new("lane.fly", c + "Sprinter_C_Projectile", World: true), new("lane.land", c + "Sprinter_C_WallImpact", World: true),
+            new("lane.fly", c + "Sprinter_C_Projectile", World: true), new("lane.fly", c + "Sprinter_C_ProjectileLegs", World: true, Turn: [0, 90, 0], Stretch: [1, .5, 1]),
+            new("lane.fly", c + "Sprinter_C_ProjectileLegs", World: true, Turn: [0, -90, 0], Stretch: [1, .5, 1]),
+            // both lines on the ground, and what stays along them. Decal_Alpha: in with Comp_Actor_MultiEmitterWarmup, out with DeactivateTimeline
+            new("lane.lines", c + "Sprinter_C_Dolorean", World: true),
+            new("lane.ground", c + "Sprinter_C_GroundDecals", World: true, Enters: new() { ["Decal_Alpha"] = [(0, 0), (1, 1), (4.4f, 1), (4.6f, .84f), (5, .55f), (5.5f, .22f), (5.9f, 0)] }), new("lane.land", c + "Sprinter_C_WallImpact", World: true),
             new("lane.cast", c + "Sprinter_C_Cast_1P_Hand01", "R_Hand", Offset: right), new("lane.cast", c + "Sprinter_C_Cast_1P_Hand01", "L_Hand", Offset: left, Turn: turned),
             new("lane.cast", c + "Sprinter_C_Cast_1P_RArm01", "R_Elbow", Offset: [-15, 0, 0]), new("lane.cast", c + "Sprinter_C_Cast_1P_LArm01", "L_Elbow", Offset: [15, 0, 0], Turn: [0, 0, 180]),
             new("bolt.cast", q + "Sprinter_Q_Cast_1P_RHand01", "R_Hand", Offset: right), new("bolt.cast", q + "Sprinter_Q_Cast_1P_LHand01", "L_Hand", Offset: left, Turn: turned),
             new("bolt.cast", q + "Sprinter_Q_1P_MuzzleFlash01", Offset: [300, 60, -20], Turn: [0, -5, 0]),
             new("bolt.fly", q + "Sprinter_Q_Projectile", World: true), new("bolt.bounce", q + "Sprinter_Q_WallImpact", World: true), new("bolt.end", q + "Sprinter_Q_WallImpact", World: true),
-            new("zone.wind", q + "Sprinter_Q_WindUp", Scale: 1.25f, World: true), new("zone.burst", q + "Sprinter_Q_Blast", Scale: 1.25f, World: true),
+            new("zone.wind", q + "Sprinter_Q_WindUp", Scale: 1.25f, World: true), new("zone.first", q + "Sprinter_Q_CustomBeam", World: true), new("zone.second", q + "Sprinter_Q_CustomBeam_SecondImpact", World: true), new("zone.burst", q + "Sprinter_Q_Blast", Scale: 1.25f, World: true),
             new("sprint", e + "Sprinter_E_Equip_1P_RHand01", "R_Hand", Offset: right), new("sprint", e + "Sprinter_E_1P_Equip_Swoosh01", Offset: [15, 15, -17]),
-            new("sprint", e + "Sprinter_E_1P_Whoosh_Forward"), new("sprint.again", e + "Sprinter_E_1P_Whoosh_Forward"),
-            new("slide", e + "Sprinter_E_1P_Slide_Forward"),
-            new("beam.cast", x + "Sprinter_X_1P_Equip_HUD01"), new("beam.cast", x + "Sprinter_X_Equip_1P_RHand01", "R_Hand", Offset: right), new("beam.cast", x + "Sprinter_X_Equip_1P_LHand01", "L_Hand", Offset: left),
+            // FXC_Sprinter_E_SprintingActive: one all the time, and another by where she runs; FXC_Sprinter_E_SlideAvailableFeedback: while she can slide
+            new("runs", e + "Sprinter_E_1P_Whoosh_Neutral", "Screen"), new("runs.forward", e + "Sprinter_E_1P_Whoosh_Forward", "Screen"), new("runs.reverse", e + "Sprinter_E_1P_Whoosh_Reverse", "Screen"),
+            new("bars", e + "Sprinter_E_1P_Empowered_SideBars", "Screen", Offset: [0, 50, 0]),
+            new("slide", e + "Sprinter_E_1P_Slide_Forward", "Screen"),
+            new("beam.cast", x + "Sprinter_X_1P_Equip_HUD01", "Screen", Offset: [50, 0, 0]), new("beam.cast", x + "Sprinter_X_Equip_1P_RHand01", "R_Hand", Offset: right), new("beam.cast", x + "Sprinter_X_Equip_1P_LHand01", "L_Hand", Offset: left),
             new("beam.cast", x + "Sprinter_X_Equip_1P_RArm01", "R_Elbow", Offset: [-15, 0, 0]),
             new("beam.cast", x + "Sprinter_X_Active_1P_Hand01", "R_Hand", Offset: right, Turn: turned, Lag: .5f), new("beam.cast", x + "Sprinter_X_Active_1P_Hand01", "L_Hand", Offset: left, Turn: [180, 0, 180], Lag: .5f),
-            new("beam.fire", x + "Sprinter_X_1P_MuzzleFlash01", "R_Hand", Offset: right), new("beam.hit", x + "Sprinter_X_BeamHit", World: true),
+            new("beam.ray", x + "Sprinter_X_1P_MuzzleFlash01", "R_WeaponPoint", Offset: [1, 0, 5], Turn: [90, 0, 0], Enters: new() { ["Ammo"] = [(-1, 1)] }), new("beam.wild", x + "Sprinter_X_1P_MuzzleFlash01_Scatter", "R_WeaponPoint", Offset: [1, 0, 5], Turn: [90, 0, 0]),
+            new("beam.ray", x + "Sprinter_X_1P_Beam01", "Ray", Scale: 2), new("beam.hit", x + "Sprinter_X_BeamHit", World: true), new("beam.wall", x + "Sprinter_X_BeamHitScatter", World: true),
             new("beam.empty", x + "Sprinter_X_OutOfAmmo_1P_LHand01", "R_Hand", Offset: [-8, 1, 0]),
         ], [("sprint", root + "Ability_E/Ability_Sprinter_E_Sprint_Production"), ("beam", root + "Ability_X/Gun_Sprinter_X_HeavyLightningGun_Production")], root + "Ability_X/Sprinter_X_Tracer_1P_Solo",
         [
             new("Play_VO_Sprinter_E04_AbilityCCast_01", ["lane.cast"], 1, .1f), new("Play_VO_Sprinter_E04_AbilityQCast_01", ["bolt.cast"], 1, .1f),
             new("Play_VO_Sprinter_E04_AbilityECast_01", ["sprint"], 1), new("Play_VO_Sprinter_E04_AbilityERunningLow", ["fuel.low"], 1),
             new("Play_VO_Sprinter_E04_AbilityEOutOfFuel_01", ["fuel.out"], 1, .25f), new("Play_VO_Sprinter_E04_AbilityXCast_01", ["beam.cast"], 4, .1f),
-        ], root + "VFX/Materials/work/Sprinter_4_wallnew_Inst_Ally_Opaque");
+        ], root + "VFX/Materials/work/Sprinter_4_wallnew_Inst_Ally_Opaque", root + "VFX/Materials/work/Sprinter_4_wallnew_Inst_Ally", root + "1P/Materials/FP_Sprinter_S0_VFX_MI",
+        [new("lane.cast", root + "Ability_4/FXC_Sprinter_4_TunnelCast"), new("bolt.cast", root + "Ability_Q/FXC_Sprinter_Q_Cast"), new("sprint", root + "Ability_E/FXC_Sprinter_E_Equip"),
+            new("beam.cast", root + "Ability_X/FXC_Sprinter_X_UltimateActive_Cosmetics", true)],
+        [new("decal.color", "DecalColor"), new("decal.numbers", "DecalDynamicParameter"), new("glow", "Ultimate"), new("rim", "UltimateFresnel"), new("wall.opened", "SpawnTime"), new("wall.dissolves", "DissolveEnd"), new("lane.way", "Rotation"),
+            new("lane.fromL", "StartPositionL"), new("lane.toL", "EndPositionL"), new("lane.fromR", "StartPositionR"), new("lane.toR", "EndPositionR"),
+            new("first.at", "EndPosition", "Sprinter_Q_CustomBeam_Parameter"), new("first.normal", "WallAngle", "Sprinter_Q_CustomBeam_Parameter"),
+            new("second.at", "EndPosition", "Sprinter_Q_CustomBeam_Parameter_SecondImpact"), new("second.normal", "WallAngle", "Sprinter_Q_CustomBeam_Parameter_SecondImpact"),
+            new("ray.from", "StartPosition", "Sprinter_X_CustomBeam_Parameter"), new("ray.to", "EndPosition", "Sprinter_X_CustomBeam_Parameter"), new("ray.ammo", "Ammo", "Sprinter_X_CustomBeam_Parameter")]);
     }
 
 
@@ -161,44 +187,79 @@ sealed partial class Weapon {
             new("Play_VO_Wushu_UltReady", ["ultimate.ready"], 1, 0, 15),
         ]);
     }
-    // The stretches of a wall, each one a square that stands on its lower side, 1 x 1, seen from both. The picture is as wide as the wall is tall (ours).
-    void WritePanel(BinaryWriter w, string material) {
-        const int Across = 2, Up = 8, Stretches = 36;
-        const float Wide = 125f / 675;
-        var paint = allReady.Count;
-        w.Write(Stretches);
-        for (var stretch = 0; stretch < Stretches; stretch++) {
-        w.Write(1);
-        Text(w, "Root");
-        w.Write(-1);
-        Write(w, new Pose(Quaternion.Identity, Vector3.Zero, Vector3.One));
-        for (var i = 0; i < 16; i++) w.Write(i % 5 == 0 ? 1f : 0f);
-        var points = (from z in Enumerable.Range(0, Up + 1) from x in Enumerable.Range(0, Across + 1) select (X: x / (float)Across, V: z / (float)Up)).ToArray();
-        w.Write(points.Length);
-        w.Write(Across * Up * 6);
-        w.Write(1);
-        foreach (var (x, v) in points) {
-            foreach (var n in new[] { x - .5f, 0, v, 0, 1, 0, (stretch + x) * Wide, 1 - v }) w.Write(n);
-            w.Write(0);
-            foreach (var n in new[] { 1f, 0, 0, 0 }) w.Write(n);
-        }
-        foreach (var (x, v) in points) {
-            // tangents, the four maps and the color, as Extra writes them
-            foreach (var n in new[] { 1f, 0, 0, 0, 1, 0, 1 }) w.Write(n);
-            for (var k = 0; k < 4; k++) foreach (var n in new[] { (stretch + x) * Wide, 1 - v }) w.Write(n);
-            w.Write(0xffffffffu);
-        }
-        for (var z = 0; z < Up; z++)
-            for (var x = 0; x < Across; x++) {
-                var a = (uint)(z * (Across + 1) + x);
-                foreach (var i in new[] { a, a + 1, a + Across + 1, a + 1, a + Across + 2, a + Across + 1 }) w.Write(i);
+    // Where each number that the logic of the abilities writes ends up, in every material read so far.
+    void WriteDials(BinaryWriter w, AbilityDial[] dials) {
+        var ways = new SortedDictionary<char, List<(int Mat, int Set, int Place, float Base, float[] Takes)>> { ['L'] = [], ['R'] = [] };
+        w.Write(dials.Length + ways.Count);
+        foreach (var (title, name, only) in dials) {
+            var at = new List<(int Mat, int Set, int Place, float Base, float[] Takes)>();
+            void Look(int mat, int set, Func<Dictionary<string, float>, Dictionary<string, FLinearColor>, float[]> numbers) {
+                float[] Of(params float[] v) => numbers(new() { [name] = v[0] }, new() { [name] = new(v[0], v[1], v[2], v[3]) });
+                var none = Of(0, 0, 0, 0);
+                float[][] ones = [Of(1, 0, 0, 0), Of(0, 1, 0, 0), Of(0, 0, 1, 0), Of(0, 0, 0, 1)];
+                var check = Of(3, -2, 5, 7);
+                for (var i = 0; i < none.Length; i++) {
+                    float[] takes = [.. ones.Select(o => o[i] - none[i])];
+                    if (takes.All(t => t == 0)) continue;
+                    var straight = none[i] + 3 * takes[0] - 2 * takes[1] + 5 * takes[2] + 7 * takes[3];
+                    var bends = MathF.Abs(straight - check[i]) > 1e-2f * MathF.Max(1, MathF.Abs(check[i]));
+                    if (bends && name is "StartPositionL" or "EndPositionL" or "StartPositionR" or "EndPositionR" && MathF.Abs(check[i] * MathF.Sqrt(38) - MathF.Abs(straight) * MathF.Sign(check[i])) < .01f) {
+                        if (name.StartsWith("End")) ways[name[^1]].Add((mat, set, i, 0, takes));
+                        continue;
+                    }
+                    if (bends) Log.Step("Notice", $"the number {name} of {Brief(paths[mat])} is not followed straight: {straight} and not {check[i]}");
+                    at.Add((mat, set, i, none[i], takes));
+                }
             }
-        w.Write(paint);
-        if (stretch == 0) Material(material, rigid: true);
-        w.Write(0);
-        w.Write(Across * Up * 6);
+            for (var m = 0; m < paints.Count; m++) {
+                if (paints[m] is not {} p) continue;
+                if (only == "" && p.Rebuild != null) Look(m, 0, p.Rebuild);
+                foreach (var (k, g) in p.Globals.Index())
+                    if (original.Owners.TryGetValue(g, out var owner) && (only == "" || owner.Name == only)) Look(m, k + 1, (e, c) => owner.Rebuild(g, e, c));
+            }
+            Dial(title, at);
+        }
+        // the way from one end of a line to the other, one long
+        foreach (var (side, at) in ways) Dial("lane.way" + side, at);
+        void Dial(string name, List<(int Mat, int Set, int Place, float Base, float[] Takes)> at) {
+            Text(w, name);
+            w.Write(at.Count);
+            foreach (var (mat, set, place, without, takes) in at) {
+                w.Write(mat);
+                w.Write(set);
+                w.Write(place);
+                w.Write(without);
+                foreach (var t in takes) w.Write(t);
+            }
+            Log.Step("Number", $"{name}: {string.Join(", ", at.GroupBy(x => (x.Mat, x.Set)).Select(g => $"{Brief(paths[g.Key.Mat])}{(g.Key.Set > 0 ? "*" : "")} x{g.Count()}"))}");
         }
     }
+
+    void WriteGlows(BinaryWriter w, AbilitySet set) {
+        w.Write(glowing);
+        w.Write(set.Glows?.Length ?? 0);
+        foreach (var g in set.Glows ?? []) {
+            var all = game.LoadPackage(g.Logic).GetExports().ToArray();
+            var standard = all.First(o => o.Name.StartsWith("Default__"));
+            var lasts = standard.GetOrDefault("Animation Duration", standard.GetOrDefault("Activate Duration", 1f));
+            Text(w, g.Event);
+            w.Write(lasts);
+            w.Write(g.Stays ? 1 : 0);
+            foreach (var track in new[] { "1P Ultimate", "1P UltimateFresnel" }) {
+                var of = all.Where(o => o.ExportType == "TimelineTemplate").SelectMany(t => t.GetOrDefault<FStructFallback[]>("FloatTracks", []))
+                    .First(t => t.GetOrDefault<FName>("TrackName").Text.Replace("_", " ").Equals(track, StringComparison.OrdinalIgnoreCase));
+                var keys = of.GetOrDefault<FPackageIndex>("CurveFloat").Load()!.GetOrDefault<FStructFallback>("FloatCurve").GetOrDefault<FRichCurveKey[]>("Keys", []);
+                w.Write(keys.Length);
+                foreach (var k in keys) {
+                    w.Write(k.Time * lasts);
+                    w.Write(k.Value);
+                }
+                Log.Step("Light of the arms", $"{g.Event}, {track} in {lasts} s: {string.Join(" ", keys.Select(k => $"{k.Time}:{k.Value}"))}");
+            }
+        }
+    }
+    int glowing = -1;
+
     // written by its name alone: looked for in the effects of the agent
     static string ParticleNamed(string name) => "?" + name;
 
@@ -225,8 +286,22 @@ sealed partial class Weapon {
             }
         }
         w.Write(set.Many);
-        if (set.Panel != "") WritePanel(w, set.Panel);
-        else WriteMagazine(w, set.Alone == "" ? null : set.Alone, [], 10);
+        WriteMagazine(w, set.Alone == "" ? null : set.Alone, [], 10);
+        // the two of a wall (WallMesh): its middle, and its edges, which are torn. The logic leaves them opening at that speed
+        foreach (var material in new[] { set.Panel, set.Edges }) {
+            w.Write(material == "" ? -1 : allReady.Count);
+            if (material == "") continue;
+            Material(material, rigid: true);
+            if (paints[^1] is { Rebuild: {} f } p) {
+                Dictionary<string, float> opens = new() { ["OpenDistancePerSecond"] = 15000, ["IsOpening"] = 1 };
+                float[] With(Dictionary<string, float> e, Dictionary<string, FLinearColor> c) => f(opens.Concat(e.Where(x => !opens.ContainsKey(x.Key))).ToDictionary(x => x.Key, x => x.Value), c);
+                paints[^1] = p with { Rebuild = With, Stats = With([], []) };
+            }
+        }
+        if (set.Glow != "") {
+            glowing = allReady.Count;
+            Material(set.Glow);
+        }
         w.Write(set.Sways.Length);
         foreach (var (name, equippable) in set.Sways) {
             Text(w, name);
@@ -262,7 +337,7 @@ sealed partial class Weapon {
             foreach (var n in e.Ends ?? []) Text(w, n);
         }
 
-        var part = new Effects(game);
+        var part = new Effects(game) { Detail = 8 };
         var vfx = game.Files.Keys.Where(f => f.Contains($"Characters/{agent}/", StringComparison.OrdinalIgnoreCase) && f.EndsWith(".uasset"))
             .GroupBy(f => Path.GetFileNameWithoutExtension(f), StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
         foreach (var e in set.Effects) {
@@ -275,7 +350,7 @@ sealed partial class Weapon {
                 file = "/Game/" + found[(found.IndexOf("Content/") + 8)..^7];
             }
             foreach (var k in Enumerable.Range(0, e.World ? InWorld : 1))
-                part.Newer(e.World ? $"{e.Action}@{k}" : e.Action, file, e.Point, e.Offset ?? [e.Ahead, 0, 0], e.Turn ?? [0, 0, 0, 1], [e.Scale, e.Scale, e.Scale], 0, e.Lag);
+                part.Newer(e.World ? $"{e.Action}@{k}" : e.Action, file, e.Point, e.Offset ?? [e.Ahead, 0, 0], e.Turn ?? [0, 0, 0, 1], [.. (e.Stretch ?? [1, 1, 1]).Select(s => s * e.Scale)], 0, e.Lag, enters: e.Enters);
         }
         if (set.Tracer == "") Log.Step("Tracer", "none");
         else if (Tracers.Read(Stats.Inheritance(Stats.Standard(game, set.Tracer))) is {} tracer) {
@@ -330,9 +405,11 @@ sealed partial class Weapon {
             }
             Log.Step("Line", $"{l.Sound}: {string.Join(", ", voices.Select(v => $"{v.Variants.Count} ways at {v.Db:0.0} dB"))}");
         }
+        WriteDials(w, set.Dials ?? []);
+        WriteGlows(w, set);
         var tmp = output + ".partial";
         using (var o = new BinaryWriter(File.Create(tmp))) {
-            o.Write("TRJ4"u8);
+            o.Write("TRJ5"u8);
             Map.WriteMaterials(o, mats.Textures, allReady);
             Paints.Write(o, paints);
             o.Write(body.ToArray());

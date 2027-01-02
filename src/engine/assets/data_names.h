@@ -62,6 +62,7 @@ namespace names {
     inline constexpr const char* kEmitterName = "NomeDoEmissor";
     inline constexpr const char* kDoesNotDraw = "NaoDesenha";
     inline constexpr const char* kBallEdge = "BallEdge";
+    inline constexpr const char* kLiesFlat = "LiesFlat";
     inline constexpr const char* kCrouched = "agachado";
     inline constexpr const char* kDeathHeadFront = "morteCabecaF";
     inline constexpr const char* kDeathHeadBack = "morteCabecaT";

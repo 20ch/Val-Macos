@@ -55,6 +55,9 @@ struct Paint {
     bool bends() const { return side[1].scene >= 0; }
     // living: numbers of the material while an action changes them; keeps: those an action left (color rolled on inspection)
     std::vector<float> normal, keeps;
+    // of a decal of an effect: where the color (0) and the four numbers (1) of its particle go
+    struct Told { int place; float without, takes[4]; };
+    std::vector<Told> told[2];
 
     // vertex, pixel. sample: 0 to 3 = clamped edges
     struct Side {
@@ -91,6 +94,7 @@ public:
     static std::vector<Paint> create(ID3D11Device* d, const std::vector<PaintCpu>& ps,
         const std::vector<Microsoft::WRL::ComPtr<ID3D11ShaderResourceView>>& tex);
     void frame(ID3D11DeviceContext* x, const PaintFrame& q);
+    static float clock() { return clock_; }  // the seconds the materials of the last frame had
     void piece(ID3D11DeviceContext* x, const BoneMatrices& bones, size_t n, const Matrix& root, const Vec3& smallest,
         const Vec3& largest);
     void bind(ID3D11DeviceContext* x, const Paint& p, bool twoSided = false) const;  // after this, DrawIndexed
@@ -121,6 +125,7 @@ public:
     void mesh(ID3D11DeviceContext* x, int columns, int lines);  // how the image of a particle with model is split
     void sheet(ID3D11DeviceContext* x, const void* c, size_t n);  // where the flat particles face and how the image is split
 private:
+    static inline float clock_ = 0;
     template <class T> using P = Microsoft::WRL::ComPtr<T>;
     P<ID3D11Buffer> cb_[kBlocks], openSun_, bones_, zero_, blank_, search_;
     P<ID3D11ShaderResourceView> srvBones_;

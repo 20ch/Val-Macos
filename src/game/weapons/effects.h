@@ -93,6 +93,7 @@ struct FxEmitter {
     int ribbonAxis = 0;
     bool beam = false;  // ribbon with a single stretch, between the two ends of a tracer
     float ballEdge = 0;  // above 0: paints what is inside a ball instead of its model; see BallPaint
+    bool liesFlat = false;  // the box of a decal: what is drawn is the sheet in the middle of it, across its first axis
 };
 
 struct FxSystem {
@@ -101,7 +102,7 @@ struct FxSystem {
 };
 
 struct FxModel {
-    Microsoft::WRL::ComPtr<ID3D11Buffer> vb, ib;
+    Microsoft::WRL::ComPtr<ID3D11Buffer> vb, ib, sheet;  // sheet: see FxEmitter::liesFlat
     struct Part { int mat, start, total; };
     std::vector<Part> parts;
     Vec3 middle, half;  // box around it
@@ -287,6 +288,7 @@ public:
     using WhereIs = std::function<bool(const std::string& point, Matrix& m)>;  // bone or socket, already in the world
     void init(ID3D11Device* d);
     void clear() { living_.clear(); }
+    float left = 1;  // how much the owner has left, 0 to 1: some effects follow it
     // Starts the effects of an action. owner: who keeps the data and the paints; must stay alive while there is any effect of its
     // own.
     void bind(std::shared_ptr<const void> owner, const WeaponEffects& e, const std::vector<Paint>& pin, const std::string& action,
@@ -404,6 +406,6 @@ private:
     std::mt19937 rng_{7};
     std::shared_ptr<class BallPaint> balls_;  // only with effects that have one
     void paintBalls(Renderer& v, const Camera& cam) const;
-    Microsoft::WRL::ComPtr<ID3D11Buffer> corner_, data_, nothing_;
+    Microsoft::WRL::ComPtr<ID3D11Buffer> corner_, inner_, data_, nothing_;
     UINT fits_ = 0;
 };

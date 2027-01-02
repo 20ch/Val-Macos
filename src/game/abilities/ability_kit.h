@@ -38,11 +38,12 @@ struct SmokeCloud {
 struct ElectricLane {
     int id = 0;
     struct Point { Vec3 at; float along = 0; };  // on the ground; cm from where it was cast
-    std::array<std::vector<Point>, 2> walls;
+    std::array<std::vector<Point>, 2> walls;  // the one to the right first
     Vec3 along{1, 0, 0};
     float length = 0, age = 0;
     float lowered = 0, fade = 0, tells = 0;  // how far its waves went, and how much of it is gone; from 0 to 1
     bool hides = false, hurts = false;
+    float opened = -1;  // seconds since its walls began to rise; below 0: not yet
     float height(float along) const;  // now, at so many cm from its start
 };
 
@@ -57,6 +58,7 @@ struct Thrown {
     int id = 0;
     Vec3 pos, before, vel;
     float age = 0;
+    Vec3 apart;  // it is seen that far from where it is
     float yawing = 0, pitching = 0;  // how much it has been turning; from 1 on it sounds the same
 };
 
@@ -66,6 +68,7 @@ struct AbilityShot {
     float spread = 0;  // degrees
     Vec3 from, dir;
     int first = 0;  // which of what is held left first: the hands may already have something else
+    bool wild = false;  // of the beam, in the air: loose shots and not one line
     enum Kind { Dagger, Lightning } kind = Dagger;
 };
 
@@ -74,6 +77,13 @@ struct AbilityEvent {
     int id = 0;  // of the thing it is about
     Vec3 at;
     float strength = 1;  // of its sounds
+    float yaw = 0;  // how its effects are turned in the world
+};
+
+// A number of the materials of its effects, by its name in the file of the agent: a place, a way or only the first of the four.
+struct AbilityDial {
+    std::string name;
+    std::array<float, 4> value{};
 };
 
 class AbilityKit {
@@ -90,6 +100,7 @@ public:
     virtual bool blocksWeapons() const = 0;  // and cannot be asked for
     virtual float weaponFactor() const { return 1; }  // of the speed, while it takes the hands
     virtual float runs() const { return 1; }          // the same, for what goes by how fast one runs
+    virtual bool rays() const { return false; }       // a beam leaves the hand now
     virtual const char* holding() const = 0;          // the first word of the clips of what is in the hands; empty: nothing that goes on
 
     bool endless = false;  // nothing is spent. In a match it always is, and only the round and the kills give it back
@@ -104,6 +115,7 @@ public:
     std::vector<Thrown> thrown;
     std::vector<AbilityEvent> events;  // whoever reads them empties the list
     std::vector<AbilityShot> shots;    // the same
+    std::vector<AbilityDial> dials;    // the same
     std::vector<AbilityShock> shocks;  // the same
     std::vector<ElectricLane> lanes;
 };

@@ -469,6 +469,18 @@ sealed class Effects(DefaultFileProvider game, int variant = 0) {
                             l.Add((name + "@" + state, 0, [.. v1.Select(x => FromNumber(dn, x))], ""));
                     else Log.Step("Notice", "number of the effect not followed: " + name);
                 }
+                // operation 5: between the value of nothing (first) and the one of all (second), by what the owner has left at each
+                // moment, as the light of the beam of Neon with its charge
+                if (entry.Count > 0 && (f.Properties.FirstOrDefault(p => p.Name.Text
+                    == "Distribution")?.Tag?.GenericValue as FPackageIndex)?.Load() is {
+                    ExportType: "DistributionFloatParticleParameter" or "DistributionVectorParticleParameter" } dv
+                    && entry.TryGetValue(dv.GetOrDefault<FName>("ParameterName").Text, out var left) && left[0].T < 0) {
+                    if (dv.ExportType.Contains("Float")) l.Add((name, 1, [5, 2, 1, 0, 0, 0, 0, FromNumber(dv, 0), FromNumber(dv, 1)], ""));
+                    else
+                        l.Add((name, 1, [5, 2, 3, 0, 0, 0, 0, .. V3(dv.GetOrDefault("MinOutput", new FVector(0, 0, 0)), 0),
+                            .. V3(dv.GetOrDefault("MaxOutput", new FVector(1, 1, 1)), 0)], ""));
+                    break;
+                }
                 if (entry.Count > 0 && (f.Properties.FirstOrDefault(p => p.Name.Text
                     == "Distribution")?.Tag?.GenericValue as FPackageIndex)?.Load() is {
                     ExportType: "DistributionFloatParticleParameter" } dp
@@ -527,6 +539,10 @@ sealed class Effects(DefaultFileProvider game, int variant = 0) {
         }
     }
 
+    // Which level of detail the emitters come from: 1 low, 2 medium, 4 high, 8 epic. Abilities use 8: without it the light of the hands
+    // of Neon does not reach her gloves.
+    public int Detail = 1;
+
     // Wait of the whole system before starting (684 game effects). Negative: born already ahead (WarmupTime).
     readonly List<float> waits = [];
     // Systems, emitters and modules in the order the game runs them. Drawing them is up to the engine.
@@ -557,9 +573,9 @@ sealed class Effects(DefaultFileProvider game, int variant = 0) {
             if (ps == null) Log.Step("Notice", "effect not read: " + s);
             order = -1;
             foreach (var at in ps?.GetOrDefault<FPackageIndex[]>("Emitters", []).Select(x => x?.Load()).OfType<UObject>() ?? []) {
-                order++;  // The game chooses emitters by level of detail. "Detail Quality" on Low is level 0.
+                order++;  // The game chooses emitters by level of detail. "Detail Quality" on Low is level 0: bit 1 (see Detail).
                 if (at.Properties.FirstOrDefault(p => p.Name.Text == "DetailModeBitmask")?.Tag?.GenericValue is {} level
-                    && (Convert.ToInt32(level) & 1) == 0) {
+                    && (Convert.ToInt32(level) & Detail) == 0) {
                     types["from another level of detail"] = types.GetValueOrDefault("from another level of detail") + 1;
                     continue;
                 }
@@ -662,8 +678,10 @@ sealed class Effects(DefaultFileProvider game, int variant = 0) {
                     var decal = dice != null && dice.GetOrDefault("bIsDecal", false);
                     var ball = decal ? BallDecals.FirstOrDefault(d => mat.EndsWith("." + d.Key)) : default;
                     if (m == dice && ball.Key != null) l.Add((Names.BallEdge, 0, [ball.Value], ""));
-                    // any other decal would show as the box it is painted with
-                    if (m == req && decal && ball.Key == null) l.Add((Names.DoesNotDraw, 0, [1], ""));
+                    // any other decal would show as the box it is painted with; the ones of Neon lie on flat ground, as a sheet on it
+                    var flat = decal && mat.Contains("/Characters/Sprinter/");
+                    if (m == dice && flat) l.Add((Names.LiesFlat, 0, [1], ""));
+                    if (m == req && decal && !flat && ball.Key == null) l.Add((Names.DoesNotDraw, 0, [1], ""));
                     if (m == req) {
                         l.Add((Names.EmitterName, 2, [], at.GetOrDefault<FName>("EmitterName").Text ?? ""));
                         // Point and Cross are only marks for the editor: the emitter exists for the others to follow

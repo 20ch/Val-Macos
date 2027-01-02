@@ -55,7 +55,7 @@ struct AbilityView::Data {
     std::vector<P<ID3D11ShaderResourceView>> tex;
     std::vector<Paint> pin;
     Model arms, held, thing;  // the first two are only bones
-    std::vector<Model> things;  // one; or the stretches of a wall, one after another
+    int wall = -1, edges = -1;  // materials of the walls: the middle, and where they are torn
     int many = 0;
     struct Sway { float springs[2][2], looks[2][2]; };  // strength and damping; change per second and degrees
     std::map<std::string, Sway> sways;
@@ -68,6 +68,11 @@ struct AbilityView::Data {
     std::vector<std::vector<Shape>> shapes;
     std::vector<std::pair<std::vector<std::string>, Line>> lines;  // with the events that bring them
     std::set<std::string> ended;  // the events whose effects another one turns off
+    struct Take { int mat, set, place; float without, takes[4]; };  // see AbilityDial in the extractor
+    std::map<std::string, std::vector<Take>> dials;
+    int glow = -1;  // the material of the lit arms
+    struct Glow { std::string event; float lasts; bool stays; std::vector<std::pair<float, float>> curves[2]; };
+    std::vector<Glow> glows;
 };
 
 bool AbilityView::init(Renderer& v, const std::filesystem::path& file, std::string& error) try {
@@ -82,8 +87,8 @@ bool AbilityView::init(Renderer& v, const std::filesystem::path& file, std::stri
     readBones(l, o->arms);
     readBones(l, o->held);
     o->many = l.one<int>();
-    for (int left = l.one<int>(); left > 0; left--) o->things.push_back(readModel(l, d, o->mat.size()));
-    if (!o->things.empty() && o->many) o->thing = o->things[0];
+    if (l.one<int>()) o->thing = readModel(l, d, o->mat.size());
+    for (int* m : {&o->wall, &o->edges}) *m = l.one<int>();
     for (size_t left = l.count(36); left > 0; left--) {
         const std::string name = l.text();
         l.copy(&o->sways[name], sizeof(Data::Sway));
@@ -133,6 +138,30 @@ bool AbilityView::init(Renderer& v, const std::filesystem::path& file, std::stri
             s.louder = l.one<float>();
         }
     }
+    for (size_t left = l.count(8); left > 0; left--) {
+        auto& takes = o->dials[l.text()];
+        for (size_t n = l.count(sizeof(Data::Take)); n > 0; n--) {
+            l.copy(&takes.emplace_back(), sizeof(Data::Take));
+            const Data::Take& t = takes.back();
+            if (t.mat < 0 || size_t(t.mat) >= pt.size() || t.set < 0 || t.place < 0
+                || size_t(t.place) >= (t.set ? size_t(t.set) <= pt[size_t(t.mat)].globals.size() ? pt[size_t(t.mat)].globals[size_t(t.set) - 1].size() : 0 : pt[size_t(t.mat)].stats.size()))
+                throw std::runtime_error("bad number of an ability");
+        }
+    }
+    o->glow = l.one<int>();
+    for (size_t left = l.count(20); left > 0; left--) {
+        Data::Glow& g = o->glows.emplace_back();
+        g.event = l.text();
+        g.lasts = l.one<float>();
+        g.stays = l.one<int>() != 0;
+        for (auto& curve : g.curves)
+            for (size_t n = l.count(8); n > 0; n--) {
+                const float t = l.one<float>();
+                curve.emplace_back(t, l.one<float>());
+            }
+    }
+    for (int m : {o->wall, o->edges, o->glow})
+        if (m >= int(o->mat.size())) throw std::runtime_error("bad material of an ability");
     for (const auto& [name, e] : o->events) o->ended.insert(e.ends.begin(), e.ends.end());
     for (const auto& [name, e] : o->events)
         for (const auto* list : {&e.stops, &e.starts})
@@ -143,6 +172,9 @@ bool AbilityView::init(Renderer& v, const std::filesystem::path& file, std::stri
     smoothGradients(ts, pt);
     o->tex = createTextures(d, ts);
     o->pin = Paints::create(d, pt, o->tex);
+    for (int k = 0; k < 2; k++)
+        for (const Data::Take& t : o->dials[k ? "decal.numbers" : "decal.color"])
+            if (!t.set) o->pin[size_t(t.mat)].told[k].push_back({t.place, t.without, {t.takes[0], t.takes[1], t.takes[2], t.takes[3]}});
     pi_.init(d);
     for (Particles* p : {&world_, &mine_, &held_}) p->init(d);
     fog_ = std::make_unique<BallPaint>(d);
@@ -162,6 +194,11 @@ void AbilityView::forget() {
     now_ = next_ = nullptr;
     flights_.clear();
     sounding_.clear();
+    walls_.clear();
+    numbers_.clear();
+    dials_.clear();
+    waits_.clear();
+    stays_ = passes_ = {};
     data_.reset();
 }
 
@@ -188,6 +225,8 @@ void AbilityView::quiet(Sound* sound) {
     now_ = next_ = nullptr;
     flights_.clear();
     sounding_.clear();
+    walls_.clear();
+    stays_ = passes_ = {};
 }
 
 void AbilityView::turnOff(const std::string& name, int id) {
@@ -196,25 +235,31 @@ void AbilityView::turnOff(const std::string& name, int id) {
     world_.turnOff(name + '@' + std::to_string(id % kInWorld));
 }
 
-void AbilityView::effect(const std::string& name, int id, const Vec3& at) {
+void AbilityView::effect(const std::string& name, int id, const Vec3& at, float yaw) {
     const std::string there = name + '@' + std::to_string(id % kInWorld);
     bool inHands = false, onEyes = false, onGround = false;
     for (const FxPlace& p : data_->fx.places)
-        if (p.action == name) (p.point == "Held" || data_->arms.bone(p.point.c_str()) >= 0 ? inHands : p.point == "Ground" ? onGround : onEyes) = true;
+        if (p.action == name) (p.point == "Held" || p.point == "Ray" || p.point == "Screen" || data_->arms.bone(p.point.c_str()) >= 0 ? inHands : p.point == "Ground" ? onGround : onEyes) = true;
     if (inHands) held_.bind(data_, data_->fx, data_->pin, name, false, {});
     if (onEyes) mine_.bind(data_, data_->fx, data_->pin, name, false, {});
     if (onGround) world_.bind(data_, data_->fx, data_->pin, name, false, {});
-    world_.release(data_, data_->fx, data_->pin, there, {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, at.x, at.y, at.z, 1}, id, true);
+    // what is thrown takes only its own effects along
+    const auto of = data_->events.find(name);
+    const bool goes = of != data_->events.end() && of->second.from == Data::Thrown;
+    world_.release(data_, data_->fx, data_->pin, there, {std::cos(yaw), std::sin(yaw), 0, 0, -std::sin(yaw), std::cos(yaw), 0, 0, 0, 0, 1, 0, at.x, at.y, at.z, 1}, goes ? id : -1, true);
     if (!data_->ended.contains(name)) return;
     for (Particles* p : {&held_, &mine_}) p->keep(name);
     world_.keep(there);
 }
 
-void AbilityView::play(const std::string& event, Sound* sound, const Ear& ear, int id, const Vec3& at, float strength) {
+void AbilityView::play(const std::string& event, Sound* sound, const Ear& ear, int id, const Vec3& at, float strength, float yaw) {
     if (!data_) return;
     if (event == "reset") return quiet(sound);
     if (event == "down") return start(nullptr);
-    effect(event, id, at);
+    effect(event, id, at, yaw);
+    for (size_t k = 0; k < data_->glows.size(); k++)
+        if (data_->glows[k].event == event) (data_->glows[k].stays ? stays_ : passes_) = {int(k), 0};
+    if (event == "beam.over") stays_ = {};
     for (const auto& [events, line] : data_->lines)
         if (std::find(events.begin(), events.end(), event) != events.end()) said.push_back(line);
     const auto found = data_->events.find(event);
@@ -248,11 +293,12 @@ void AbilityView::update(AbilityKit& kit, Sound* sound, const Ear& ear, float al
     const auto events = std::exchange(kit.events, {});
     if (!data_) return;
     if (!std::exchange(drawn_, false)) newSway_ = true;
-    for (const AbilityEvent& e : events) play(e.name, sound, ear, e.id, e.at, e.strength);
+    for (const AbilityDial& q : std::exchange(kit.dials, {})) waits_[q.name] = q.value;
+    for (const AbilityEvent& e : events) play(e.name, sound, ear, e.id, e.at, e.strength, e.yaw);
     world_.carry([&](int id, Matrix& m) {
         for (const Thrown& t : kit.thrown)
             if (t.id == id) {
-                const Vec3 p = t.before + (t.pos - t.before) * alpha;
+                const Vec3 p = t.before + (t.pos - t.before) * alpha + t.apart;
                 m = facing(p, t.vel);
                 return true;
             }
@@ -322,6 +368,7 @@ void AbilityView::frame(Renderer& v, const Frame& f, const Camera& lens, float f
 
 void AbilityView::draw(Renderer& v, const Frame& f, const AbilityKit& kit, const Vec3& feet) {
     if (!data_) return;
+    for (const auto& [name, value] : std::exchange(waits_, {})) dial(v.ctx(), name, value);
     world_.step(f.dt, 0, [&](const std::string&, Matrix& at) {
         at = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, feet.x, feet.y, feet.z, 1};
         return true;
@@ -342,7 +389,7 @@ void AbilityView::draw(Renderer& v, const Frame& f, const AbilityKit& kit, const
         pi_.originals.depth(z, mark);
     };
     ready();
-    for (const bool translucent : {false, true}) lanes(v, kit, translucent);
+    lanes(v, kit);
     for (const bool translucent : {false, true})
         for (const Flight& n : flights_) {
             if (!n.launched || data_->thing.sections.empty()) continue;
@@ -378,23 +425,157 @@ void AbilityView::strikes(const Vec3& to, bool hits) {
     if (data_ && strikes_.size() < 8) strikes_.push_back({to, hits});
 }
 
-// The walls of Neon, a panel for each stretch of ground.
-void AbilityView::lanes(Renderer& v, const AbilityKit& kit, bool translucent) {
-    if (data_->many || data_->things.empty()) return;
-    for (const ElectricLane& l : kit.lanes)
-        for (const auto& wall : l.walls)
-            for (size_t k = 1; k < wall.size(); k++) {
-                const ElectricLane::Point &a = wall[k - 1], &b = wall[k];
-                const float tall = std::min(l.height(a.along), l.height(b.along)) * (1 - l.fade);
-                if (tall < 5 || b.along - a.along > 260) continue;
-                const Vec3 way = b.at - a.at, middle = (a.at + b.at) * .5f;
-                const Vec3 n{-way.y, way.x, 0};
-                const float wide = std::max(1.f, std::hypot(way.x, way.y));
-                BoneMatrices one{};
-                // the panel is 1 x 1, from 0 to 1 upwards
-                one[0] = {way.x, way.y, way.z, 0, n.x / wide, n.y / wide, 0, 0, 0, 0, tall, 0, middle.x, middle.y, middle.z, 1};
-                pi_.draw(v.ctx(), data_->things[(k - 1) % data_->things.size()], one, data_->mat, data_->tex, data_->pin, one[0], translucent);
+// Writes a number in every material that has it, for what is drawn from now on.
+void AbilityView::dial(ID3D11DeviceContext* x, const std::string& name, const std::array<float, 4>& value) {
+    const auto of = data_->dials.find(name);
+    if (of == data_->dials.end()) return;
+    const auto was = dials_.find(name);
+    const bool isNew = was == dials_.end();
+    if (!isNew && was->second == value) return;
+    const std::array<float, 4> before = std::exchange(dials_[name], value);
+    std::set<std::pair<int, int>> changed;
+    for (const Data::Take& t : of->second) {
+        const Paint& p = data_->pin[size_t(t.mat)];
+        auto& n = numbers_.try_emplace({t.mat, t.set}, t.set ? p.normalG[t.set - 1] : p.normal).first->second;
+        if (size_t(t.place) >= n.size()) continue;
+        // several may write the same one, such as both ends of a line: each one only changes its part
+        if (isNew) n[size_t(t.place)] += t.without - (t.set ? p.normalG[t.set - 1] : p.normal)[size_t(t.place)];
+        for (size_t k = 0; k < 4; k++) n[size_t(t.place)] += t.takes[k] * (value[k] - before[k]);
+        changed.insert({t.mat, t.set});
+    }
+    P<ID3D11Device> d;
+    x->GetDevice(&d);
+    for (const auto& which : changed) {
+        Paint& p = data_->pin[size_t(which.first)];
+        const std::vector<float>& n = numbers_[which];
+        auto& living = which.second ? p.livingG[which.second - 1] : p.living;
+        if (!living) {
+            const CD3D11_BUFFER_DESC b(UINT(n.size() * 4), D3D11_BIND_CONSTANT_BUFFER, D3D11_USAGE_DYNAMIC, D3D11_CPU_ACCESS_WRITE);
+            if (FAILED(d->CreateBuffer(&b, nullptr, &living))) continue;
+        }
+        D3D11_MAPPED_SUBRESOURCE r;
+        if (FAILED(x->Map(living.Get(), 0, D3D11_MAP_WRITE_DISCARD, 0, &r))) continue;
+        std::memcpy(r.pData, n.data(), n.size() * 4);
+        x->Unmap(living.Get(), 0);
+        (which.second ? p.aliveG[which.second - 1] : p.alive) = true;
+    }
+}
+
+namespace {
+    // WallMesh, the component of the game that builds them: its middle has one material and its edges another, which tears them: 75 cm at each end
+    // and the highest 325. Its program takes the height from the second coordinate and, from the other pairs, how far along each place is, how
+    // much it has to rise and how far it is from the nearest end. How long the first coordinate is, the game does not say: ours, by its videos.
+    constexpr float kWallTall = 675, kWallSide = 75, kWallTop = 325, kWallEach = 100;
+    Model buildWall(ID3D11Device* d, const std::vector<ElectricLane::Point>& points, int middle, int edges, bool torn) {
+        Model m;
+        m.names = {"Root"};
+        m.parents = {-1};
+        m.base = {Bone{{}, {}, {1, 1, 1}}};
+        m.inverse = {Matrix{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1}};
+        struct V { float p[3], n[3], uv[2]; unsigned char bone[4]; float w[4]; };
+        struct Q { float t[7], uv[8]; unsigned color; };
+        static_assert(sizeof(V) == 52 && sizeof(Q) == 64);
+        std::vector<V> vs;
+        std::vector<Q> qs;
+        std::vector<unsigned> of[2];
+        constexpr int kAcross = 5;  // columns for each stretch of ground
+        constexpr float kRows[] = {0, 50, 100, 150, 200, 250, 300, kWallTall - kWallTop, 400, 450, 500, 550, 600, 640, kWallTall};
+        constexpr int kTall = int(std::size(kRows));
+        m.smallest = {1e9f, 1e9f, 1e9f};
+        m.largest = m.smallest * -1;
+        for (size_t first = 0; first + 1 < points.size();) {
+            // up to where there is no ground
+            size_t last = first;
+            while (last + 1 < points.size() && points[last + 1].along - points[last].along < 260) last++;
+            if (last == first) {
+                first++;
+                continue;
             }
+            const float from = points[first].along, until = points[last].along;
+            std::vector<float> columns;
+            for (size_t k = first; k < last; k++)
+                for (int c = 0; c < kAcross; c++) columns.push_back(points[k].along + (points[k + 1].along - points[k].along) * float(c) / kAcross);
+            columns.push_back(until);
+            size_t k = first;
+            const unsigned start = unsigned(vs.size());
+            for (const float along : columns) {
+                while (k + 1 < last && along > points[k + 1].along) k++;
+                const auto &a = points[k], &b = points[k + 1];
+                const Vec3 foot = a.at + (b.at - a.at) * ((along - a.along) / std::max(1.f, b.along - a.along)), way = b.at - a.at;
+                const float flat = std::max(1.f, std::hypot(way.x, way.y)), tx = way.x / flat, ty = way.y / flat;
+                const float end = std::min(along - from, until - along);
+                for (const float up : kRows) {
+                    const Vec3 p = foot + Vec3{0, 0, up};
+                    const float u = along / kWallEach, v = 1 - up / kWallTall;
+                    vs.push_back({{p.x, p.y, p.z}, {-ty, tx, 0}, {u, v}, {0, 0, 0, 0}, {1, 0, 0, 0}});
+                    qs.push_back({{tx, ty, 0, -ty, tx, 0, 1}, {u, v, along, kWallTall, end, kWallTall - up, 0, 0}, 0xffffffffu});
+                    m.smallest = {std::min(m.smallest.x, p.x), std::min(m.smallest.y, p.y), std::min(m.smallest.z, p.z)};
+                    m.largest = {std::max(m.largest.x, p.x), std::max(m.largest.y, p.y), std::max(m.largest.z, p.z)};
+                }
+            }
+            for (size_t c = 0; c + 1 < columns.size(); c++)
+                for (int z = 0; z + 1 < kTall; z++) {
+                    const bool edge = torn || kRows[z] >= kWallTall - kWallTop || std::min(columns[c] - from, until - columns[c + 1]) < kWallSide;
+                    const unsigned a = start + unsigned(c * kTall + size_t(z)), b = a + unsigned(kTall);
+                    for (const unsigned i : {a, b, a + 1, b, b + 1, a + 1}) of[edge].push_back(i);
+                }
+            first = last + 1;
+        }
+        std::vector<unsigned> all = of[0];
+        all.insert(all.end(), of[1].begin(), of[1].end());
+        if (all.empty()) return m;
+        m.sections = {{middle, 0, int(of[0].size())}, {edges, int(of[0].size()), int(of[1].size())}};
+        const auto make = [&](const void* data, size_t size, UINT how, P<ID3D11Buffer>& out) {
+            const CD3D11_BUFFER_DESC b(UINT(size), how, D3D11_USAGE_IMMUTABLE);
+            const D3D11_SUBRESOURCE_DATA s{data, 0, 0};
+            if (FAILED(d->CreateBuffer(&b, &s, &out))) throw std::runtime_error("no room for a wall");
+        };
+        make(vs.data(), vs.size() * sizeof(V), D3D11_BIND_VERTEX_BUFFER, m.vb);
+        make(qs.data(), qs.size() * sizeof(Q), D3D11_BIND_VERTEX_BUFFER, m.vb2);
+        make(all.data(), all.size() * 4, D3D11_BIND_INDEX_BUFFER, m.ib);
+        // the same again in the order the program of a mesh without bones looks for it: see readModel
+        std::vector<float> uv, tangents;
+        std::vector<unsigned> colors;
+        for (const Q& q : qs) {
+            uv.insert(uv.end(), q.uv, q.uv + 8);
+            tangents.insert(tangents.end(), {q.t[0], q.t[1], q.t[2], 0, 0, 0, 1, 1});
+            colors.push_back(q.color);
+        }
+        const auto look = [&](const void* data, size_t size, DXGI_FORMAT format, size_t many, P<ID3D11ShaderResourceView>& out) {
+            P<ID3D11Buffer> b;
+            make(data, size, D3D11_BIND_SHADER_RESOURCE, b);
+            const CD3D11_SHADER_RESOURCE_VIEW_DESC view(b.Get(), format, 0, UINT(many));
+            if (FAILED(d->CreateShaderResourceView(b.Get(), &view, &out))) throw std::runtime_error("no room for a wall");
+        };
+        look(uv.data(), uv.size() * 4, DXGI_FORMAT_R32G32_FLOAT, qs.size() * 4, m.search[0]);
+        look(tangents.data(), tangents.size() * 4, DXGI_FORMAT_R32G32B32A32_FLOAT, qs.size() * 2, m.search[1]);
+        look(colors.data(), colors.size() * 4, DXGI_FORMAT_R8G8B8A8_UNORM, qs.size(), m.search[2]);
+        return m;
+    }
+}
+
+// The walls of Neon. Their program raises them by itself, from the moment it is told.
+void AbilityView::lanes(Renderer& v, const AbilityKit& kit) {
+    std::erase_if(walls_, [&](const auto& w) { return std::none_of(kit.lanes.begin(), kit.lanes.end(), [&](const ElectricLane& l) { return l.id == w.first; }); });
+    if (data_->wall < 0 || data_->edges < 0) return;
+    ID3D11DeviceContext* x = v.ctx();
+    for (const ElectricLane& l : kit.lanes) {
+        auto [at, isNew] = walls_.try_emplace(l.id);
+        if (isNew)
+            for (size_t side = 0; side < 2; side++)
+                at->second[side] = {buildWall(v.dev(), l.walls[side], data_->wall, data_->edges, false), buildWall(v.dev(), l.walls[side], data_->wall, data_->edges, true)};
+        if (l.opened < 0) continue;
+        dial(x, "wall.opened", {Paints::clock() - l.opened});
+        dial(x, "wall.dissolves", {1 - l.fade});
+        dial(x, "lane.way", {l.along.x, l.along.y, l.along.z});
+        for (const Wall& w : at->second) {
+            const Model& m = l.fade > 0 ? w.torn : w.open;
+            if (m.sections.empty()) continue;
+            BoneMatrices one{};
+            one[0] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+            pi_.draw(x, m, one, data_->mat, data_->tex, data_->pin, one[0], false);
+        }
+    }
 }
 
 // As in the program of the arms (FP_Core_AnimGraph), the same one of the weapons: see Weapon::applySway and Weapon::update.
@@ -450,8 +631,10 @@ void AbilityView::besides(const AbilityKit& kit, std::vector<Bone>& arms, std::v
     const Sway& s = sway_;
     const std::string held = kit.holding();
     if (held.empty()) return;
+    // taking off, the swing of the arms comes in as the hand that lights up goes away
+    const float calm = now_ && now_->name == "run" ? std::clamp(1 - (now_->arms.dur - t_) / std::max(.01f, now_->leaves), 0.f, 1.f) : 1;
     const auto add = [&](const std::string& name, float t, bool repeats, float weight) {
-        if (const Clip* c = clip(held + '.' + name)) ::play(d.arms, c->arms, t, repeats, weight, arms);
+        if (const Clip* c = clip(held + '.' + name)) ::play(d.arms, c->arms, t, repeats, weight * calm, arms);
     };
     const float steps = s.moves * s.moves * (3 - 2 * s.moves) * std::clamp(pace_, 0.f, 1.f);
     add("idle", s.still, true, 1 - steps);
@@ -503,18 +686,15 @@ void AbilityView::drawHands(Renderer& v, const Frame& f, const Hands& hands, con
                 break;
             }
     }
-    ray.age += f.dt;
     if (!strikes_.empty()) {
-        const Vec3 from = ray.from;
+        const Vec3 from = muzzle_;
         for (const Strike& s : std::exchange(strikes_, {})) {
-            ray.to = s.to;
-            ray.age = 0;
             for (const FxPlace& p : d.fx.places)
                 if (p.action == names::kTracer) {
                     world_.trace(data_, d.fx, d.pin, p, from, s.to, 0);
                     break;
                 }
-            if (s.hits) world_.release(data_, d.fx, d.pin, "beam.hit@0", {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, s.to.x, s.to.y, s.to.z, 1});
+            if (s.hits) world_.release(data_, d.fx, d.pin, "beam.wall@0", {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, s.to.x, s.to.y, s.to.z, 1});
         }
     }
     // under it all, what the hands do while they only hold
@@ -576,13 +756,56 @@ void AbilityView::drawHands(Renderer& v, const Frame& f, const Hands& hands, con
         const int bone = d.held.bone(("Knife" + std::to_string(k)).c_str());
         places_.push_back((bone >= 0 ? bones[size_t(bone)] : bones[0]) * socket);
     }
-    if (const int tip = d.arms.bone("R_Middle3"); tip >= 0) ray.from = fromEye(posed[size_t(tip)] * body);
     limbs_.clear();
     for (const FxPlace& p : d.fx.places)
         if (const int b = d.arms.bone(p.point.c_str()); b >= 0) limbs_[p.point] = posed[size_t(b)] * body;
+    // what the screen shows stays where it is with the weapon in the left hand
+    if (camera >= 0) limbs_["Screen"] = posed[size_t(camera)] * Matrix{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, -kArmsEye, 1} * eyeOf(f.cam);
+    // the beam goes from the tip of a finger to where it ends; its own place is at a third of the way
+    Matrix third = eyeOf(f.cam);
+    if (const int tip = d.arms.bone("R_Index3"); tip >= 0 && d.dials.contains("ray.from")) {
+        const Matrix end = posed[size_t(tip)] * body;
+        const Vec3 from{end[12], end[13], end[14]}, at = from + (rayTo_ - from) * .3f;
+        muzzle_ = fromEye(end);
+        third[12] = at.x, third[13] = at.y, third[14] = at.z;
+        dial(v.ctx(), "ray.from", {from.x, from.y, from.z});
+        dial(v.ctx(), "ray.to", {rayTo_.x, rayTo_.y, rayTo_.z});
+        dial(v.ctx(), "ray.ammo", {std::max(0.f, float(kit.ammo) / float(std::max(1, kit.magazine)))});
+    }
+    sinceRay_ += f.dt;
+    if (constexpr float kSparkles = .1f; kit.rays() && f.dt > 0 && sinceRay_ > kSparkles) {
+        sinceRay_ = 0;
+        world_.release(data_, d.fx, d.pin, "beam.hit@0", {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, rayTo_.x, rayTo_.y, rayTo_.z, 1});
+    }
+    // the light of the arms: FP_Sprinter_S0_VFX_MI in the place of their material
+    Lit lit;
+    for (Lit* l : {&stays_, &passes_}) {
+        if (l->which < 0) continue;
+        l->t += f.dt;
+        const Data::Glow& g = d.glows[size_t(l->which)];
+        if (!g.stays && l->t > g.lasts) *l = {};
+        else if (l == &passes_ || *kit.holding()) lit = *l;
+    }
+    if (lit.which >= 0) {
+        const auto now = [&](int which) {
+            const auto& q = d.glows[size_t(lit.which)].curves[which];
+            if (q.empty()) return 0.f;
+            size_t k = 0;
+            while (k + 1 < q.size() && q[k + 1].first <= lit.t) k++;
+            if (lit.t <= q[0].first || k + 1 == q.size()) return lit.t <= q[0].first ? q[0].second : q.back().second;
+            return q[k].second + (q[k + 1].second - q[k].second) * (lit.t - q[k].first) / std::max(1e-4f, q[k + 1].first - q[k].first);
+        };
+        dial(v.ctx(), "glow", {now(0)});
+        dial(v.ctx(), "rim", {now(1)});
+    }
+    held_.left = kit.ammo < 0 ? 1 : float(kit.ammo) / float(std::max(1, kit.magazine));
     held_.step(f.dt, 0, [&](const std::string& point, Matrix& at) {
         if (const auto limb = limbs_.find(point); limb != limbs_.end()) {
             at = limb->second;
+            return true;
+        }
+        if (point == "Ray") {
+            at = third;
             return true;
         }
         at = inHand;
@@ -601,7 +824,10 @@ void AbilityView::drawHands(Renderer& v, const Frame& f, const Hands& hands, con
             pi_.originals.depth(z, mark);
         }
         pi_.originals.mark = Paints::kHands;
-        pi_.draw(x, hands.model, ofHands, hands.mat, hands.tex, hands.pin, body, translucent);
+        if (lit.which >= 0 && d.glow >= 0) {
+            const std::vector<int> all(hands.mat.size(), d.glow);
+            pi_.draw(x, hands.model, ofHands, d.mat, d.tex, d.pin, body, translucent, &all);
+        } else pi_.draw(x, hands.model, ofHands, hands.mat, hands.tex, hands.pin, body, translucent);
         pi_.originals.mark = Paints::kWeapon;
         for (int k = first; k < d.many && !d.thing.sections.empty(); k++) {
             BoneMatrices one{};
