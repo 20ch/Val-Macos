@@ -207,7 +207,7 @@ target_link_libraries(shaders PRIVATE d3dcompiler)
 
 enable_testing()
 set(STATS_FILE "${CMAKE_SOURCE_DIR}/tests/weapon_stats.txt")
-foreach(name lz4 abilities chat movement recoil bots crosshair rhythm light attack_drill deathmatch rounds defense_drill drill_code spike narration ranked walls ways scene)
+foreach(name lz4 abilities neon chat movement recoil bots crosshair rhythm light attack_drill deathmatch rounds defense_drill drill_code spike narration ranked walls ways scene)
   add_executable(${name}_tests tests/${name}_tests.cpp)
   target_link_libraries(${name}_tests PRIVATE val_rules)
   target_compile_definitions(${name}_tests PRIVATE STATS_FILE="${STATS_FILE}")

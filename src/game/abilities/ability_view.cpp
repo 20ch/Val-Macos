@@ -503,10 +503,12 @@ void AbilityView::drawHands(Renderer& v, const Frame& f, const Hands& hands, con
                 break;
             }
     }
+    ray.age += f.dt;
     if (!strikes_.empty()) {
-        const auto hand = limbs_.find("R_Hand");
-        const Vec3 from = hand != limbs_.end() ? fromEye(hand->second) : f.cam.eye;
+        const Vec3 from = ray.from;
         for (const Strike& s : std::exchange(strikes_, {})) {
+            ray.to = s.to;
+            ray.age = 0;
             for (const FxPlace& p : d.fx.places)
                 if (p.action == names::kTracer) {
                     world_.trace(data_, d.fx, d.pin, p, from, s.to, 0);
@@ -574,6 +576,7 @@ void AbilityView::drawHands(Renderer& v, const Frame& f, const Hands& hands, con
         const int bone = d.held.bone(("Knife" + std::to_string(k)).c_str());
         places_.push_back((bone >= 0 ? bones[size_t(bone)] : bones[0]) * socket);
     }
+    if (const int tip = d.arms.bone("R_Middle3"); tip >= 0) ray.from = fromEye(posed[size_t(tip)] * body);
     limbs_.clear();
     for (const FxPlace& p : d.fx.places)
         if (const int b = d.arms.bone(p.point.c_str()); b >= 0) limbs_[p.point] = posed[size_t(b)] * body;

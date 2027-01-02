@@ -195,6 +195,7 @@ private:
     void takeOver(int who);
     void hudSquad();
     void hudWatched();
+    void hudBeam();
     void hudTeams();
     std::string roundSays() const;
     void roundsRows();

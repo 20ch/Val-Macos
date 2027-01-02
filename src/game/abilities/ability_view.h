@@ -25,6 +25,7 @@ public:
     void play(const std::string& event, Sound* sound, const Ear& ear, int id = 0, const Vec3& at = {}, float strength = 1);
     void flies(int which, const Vec3& to, bool sticks);  // what was held goes there, and stays when it hits a wall
     void strikes(const Vec3& to, bool hits);  // a shot of the beam got there
+    struct Ray { Vec3 from, to; float age = 9; } ray;  // the beam, from the hand; age: seconds since its last shot
 
     // What the agent says of its abilities, and how the game lets it be heard.
     struct Line {

@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <random>
 
 namespace {
     ImVec2 screenSize() { return ImGui::GetIO().DisplaySize; }
@@ -35,7 +36,7 @@ void App::drawHud() {
     if (gameHud.art.ready()) {
         gameHud.begin(screenSize(), time);
         if (const float dark = darkness(); dark > 0) gameHud.art.rect({0, 0}, {gameHud.art.width(), 1080}, {0, 0, 0, dark});
-        if (!rhythm) hudGame();
+        if (!rhythm) hudBeam(), hudGame();
         if (!rhythm && settings.minimap > 0) hudMinimap();
         hudTop();
         hudBuyPhase();
@@ -99,9 +100,57 @@ std::pair<float, float> App::lifeAndArmor() const {
     return {100 - (suffered - absorbed), 50 - absorbed};
 }
 
+// The beam of Neon, from her hand to what it hits. The colors are the ones of its emitters (Sprinter_X_1P_Beam01); how it trembles is ours, since the
+// game stretches it in a program of the video card that is not read.
+void App::hudBeam() {
+    if (!usesAbilities() || abilityView.ray.age > .07f || !alive) return;
+    float mv[16];
+    cameraMatrix(viewCamera(), renderer.aspect(), mv);
+    const ImVec2 screen = screenSize();
+    const auto seen = [&](const Vec3& p, ImVec2& at) {
+        const float w = mv[12] * p.x + mv[13] * p.y + mv[14] * p.z + mv[15];
+        at = {(1 + (mv[0] * p.x + mv[1] * p.y + mv[2] * p.z + mv[3]) / w) * screen.x / 2, (1 - (mv[4] * p.x + mv[5] * p.y + mv[6] * p.z + mv[7]) / w) * screen.y / 2};
+        return w > 3;
+    };
+    ImVec2 a, b;
+    if (!seen(abilityView.ray.from, a) || !seen(abilityView.ray.to, b)) return;
+    ImDrawList* dl = ImGui::GetBackgroundDrawList();
+    const float unit = screen.y / 1080, n = std::max(1.f, std::hypot(b.x - a.x, b.y - a.y));
+    const ImVec2 across{-(b.y - a.y) / n, (b.x - a.x) / n};
+    constexpr int kParts = 18;
+    std::minstd_rand dice(unsigned(time * 40) + 1);
+    std::uniform_real_distribution<float> u(-1, 1);
+    const auto bolt = [&](float off, float wide, ImU32 color) {
+        std::array<float, kParts + 1> shifts{};
+        for (int k = 1; k < kParts; k++) shifts[size_t(k)] = u(dice) * off * std::sin(3.1415927f * float(k) / kParts);
+        for (int k = 0; k < kParts; k++) {
+            ImVec2 q[4];
+            for (int e = 0; e < 2; e++) {
+                const float t = float(k + e) / kParts, shift = shifts[size_t(k + e)] * (1 - .6f * t) * unit, half = wide * (1 - .78f * t) * unit;
+                const ImVec2 c{a.x + (b.x - a.x) * t + across.x * shift, a.y + (b.y - a.y) * t + across.y * shift};
+                q[e ? 2 : 0] = {c.x - across.x * half, c.y - across.y * half};
+                q[e ? 3 : 1] = {c.x + across.x * half, c.y + across.y * half};
+            }
+            dl->AddQuadFilled(q[0], q[1], q[3], q[2], color);
+        }
+    };
+    bolt(4, 26, IM_COL32(20, 120, 255, 46));
+    bolt(6, 14, IM_COL32(30, 170, 255, 90));
+    bolt(5, 7, IM_COL32(120, 235, 255, 190));
+    bolt(3, 3.4f, IM_COL32(250, 255, 205, 255));
+    for (int k = 0; k < 2; k++) bolt(34, 1.6f, IM_COL32(90, 200, 255, 210));
+    dl->AddCircleFilled(b, 9 * unit, IM_COL32(120, 235, 255, 110));
+    dl->AddCircleFilled(b, 4 * unit, IM_COL32(250, 255, 215, 230));
+}
+
 // Where nobody is hurt, the life stays full.
 void App::hudGame() {
     const Vec3 eye = camera.eye;
+    if (dazed > 0 && alive) {
+        const float strong = std::min(1.f, dazed / .6f);
+        gameHud.art.blur({0, 0}, {gameHud.art.width(), 1080}, 14, strong);
+        gameHud.art.rect({0, 0}, {gameHud.art.width(), 1080}, HudColor{.25f, .5f, 1, .1f * strong});
+    }
     gameHud.drawDamage(eye, yaw);
     gameHud.drawWeak(alive && lifeAndArmor().first < GameHud::kWeak);
     if (alive) gameHud.drawDanger(eye, yaw, 2 / .0174532925f * std::atan(std::tan(camera.fovH * .00872664626f) * 9 / 16 * renderer.aspect()));
