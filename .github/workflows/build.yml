@@ -70,8 +70,12 @@ jobs:
           path: build/shaders
       - name: Build
         run: mac/build.sh
-      - name: The reader opens
-        run: build/mac/Val-Macos.app/Contents/Resources/extractor/extractor | head -3 || true
+      # no graphics nor files of the game here: that it opens, finds what is inside and closes
+      - name: Try
+        run: |
+          app=build/mac/Val-Macos.app/Contents
+          "$app/Resources/extractor/extractor" 2>&1 | grep -q "usage: extractor"
+          mkdir shots; VAL_HOME=$PWD/shots VAL_LAUNCHER=$PWD/shots "$app/MacOS/Val-Macos" --launcher; ls shots/ready.png
       - name: Package
         run: ditto -c -k --norsrc --keepParent build/mac/Val-Macos.app Val-Macos-mac.zip
       - uses: actions/upload-artifact@v7

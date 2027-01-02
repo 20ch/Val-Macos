@@ -1,13 +1,13 @@
 # Testing
 
-On the Mac, GitHub builds and tests every change. To try the game by itself, without a window, close it and run its test mode
-from the folder of the project:
+On the Mac, GitHub builds and tests every change. To try the game by itself, without a window, run its test mode:
 
 ```sh
-root=$PWD; . mac/env.sh; mkdir -p build/test
-VAL_TIME=6 VAL_BOTS=6 VAL_ACTION=hunt VAL_BOTS_MODE=p "$wine" play/Val-Macos.exe --test "Z:$root/build/test" 240 0 "Z:$root/data/Ascent.map"
+mac/build.sh; mkdir -p build/test   # the shaders it needs: see its first lines
+VAL_TIME=6 VAL_BOTS=6 VAL_ACTION=hunt VAL_BOTS_MODE=p build/mac/Val-Macos.app/Contents/MacOS/Val-Macos --test $PWD/build/test 240 0 <folder of the player>/data/Ascent.map
 ```
 
+`VAL_HOME` is another folder of the player, and `VAL_LAUNCHER=<folder>` with `--launcher` leaves pictures of the launcher there, without showing it.
 The image and the measurements are left in `build/test`. The variables are in "Test mode", below. The rest of this page is about
 working on Windows, with `tools/dev.ps1`.
 

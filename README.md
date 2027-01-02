@@ -36,29 +36,33 @@ No Windows, no Vanguard, and VALORANT does not have to be installed.
 
 ## Install
 
-You need a Mac with Apple silicon, macOS 14 or newer and **50 GB free**.
+You need a Mac with Apple silicon, macOS 14 or newer and **50 GB free**. Paste this in Terminal:
 
 ```sh
-softwareupdate --install-rosetta        # once, if you never did
-xcode-select --install                  # the same
-brew install zstd                       # needs Homebrew: https://brew.sh
-
-git clone https://github.com/20ch/Val-Macos.git ~/Games/Val-Macos
-cd ~/Games/Val-Macos
-mac/install.sh
+curl -fsSL https://raw.githubusercontent.com/20ch/Val-Macos/main/mac/install.sh | zsh
 ```
 
-Keep it out of iCloud Drive. The script stops once to ask for the key: write it in `.env` and run it again.
+**Val-Macos** opens, and its window does the rest:
 
-| In `.env` | |
-| --- | --- |
-| `VAL_AES_KEY` | The key of the packages of VALORANT, for its current version: `0x` and 64 hexadecimal digits. This project does not provide it |
-| `VAL_MAPPINGS` | Leave it as it is: the script downloads the right ones |
+1. Paste the **AES key** of the current version of VALORANT: `0x` and 64 hexadecimal digits. This project does not provide it.
+2. Press **START**. The key is tried first, and then the files of VALORANT are downloaded: 32 GB, once. It can be paused or closed, and goes on from
+   where it was.
+3. Press **PLAY**. The first time, it reads the maps, the weapons and the sounds, which takes about a minute.
 
-Then open **Val-Macos** in Applications. The first time, it reads the map, the weapons and the sounds, which takes about a minute.
+There is nothing else to install: no Wine, no Rosetta, no Homebrew.
 
-The script can be stopped and run again at any time, and goes on from where it was. Everything stays in this folder, except
-`/Applications/Val-Macos.app`; to uninstall, delete both.
+<details>
+<summary>Without Terminal</summary>
+
+Download `Val-Macos-mac.zip` from the [last release](https://github.com/20ch/Val-Macos/releases/latest), open it and move the application to Applications. macOS
+does not know who made it, so the first time it says it cannot be opened: go to System Settings, Privacy & Security, and press *Open Anyway*.
+
+</details>
+
+**Coming from a version before 2.00?** The same line, or `git pull && mac/install.sh`. Your files, settings, rank and drills are used where they are, and nothing is
+downloaded again.
+
+To uninstall, delete `Val-Macos` from Applications and `~/Library/Application Support/Val-Macos`.
 
 ## Play
 
@@ -87,34 +91,33 @@ They can be changed in the Controls page.
   themselves, from what it hears: shoot the taps on time and keep firing on the holds. Move them in the editor, or just play. *Show the Video* puts the video behind them.
 - **If it stutters:** lower the resolution in the Video page.
 
-Your settings, drills and songs are in `play/settings.ini`, `drills/` and `beatmaps/`.
+Your settings, drills and songs are in `~/Library/Application Support/Val-Macos`, or in the folder of before if you come from an older version.
 
 ## Update
 
-```sh
-cd ~/Games/Val-Macos && git pull && mac/install.sh
-```
+Val-Macos updates by itself: a new version is downloaded while you play, and opens the next time, or right away with *Update and restart* in the lobby.
 
-Do the same after a patch of VALORANT. Only what changed is downloaded, with the new mappings. Some patches change the key: the script
-says so, and then it goes in `.env`.
+After a patch of VALORANT, hold **Option** (⌥) while Val-Macos opens, and press *Check for new files*. Only what changed is downloaded. Some patches change the
+key: the window says so and asks for the new one.
 
 ## How it works
 
 ```
-Val-Macos.app ─▶ Wine + Game Porting Toolkit ─▶ the game, in C++ and Direct3D 11
-                                                  │  asks for a map, a weapon, a skin
-                                                  ▼
-  valorant/  ─▶ the extractor, native on Apple silicon ─▶ data/
+Val-Macos.app ─▶ the game, in C++ and Direct3D 11 ─▶ DXMT ─▶ Metal
+                   │  asks for a map, a weapon, a skin
+                   ▼
+  valorant/ ─▶ the extractor ─▶ data/
 ```
 
-The game is a Windows program, and the Game Porting Toolkit of Apple turns its Direct3D 11 into Metal. What reads the files of VALORANT runs
-directly on the Mac. The files come from the same public servers as the ones of the Riot Client, and are only read.
+Everything in it runs on Apple silicon. The game draws with Direct3D 11, which [DXMT](https://github.com/3Shain/dxmt) turns into Metal, with the window, the sound, the
+mouse and the keyboard of macOS. The files of VALORANT come from the same public servers as the ones of the Riot Client, and are only read.
 
 | Folder | |
 | --- | --- |
 | `src/engine`, `src/game`, `src/app` | Video, sound and collision; weapons, bots and modes; menus and main loop |
 | `tools/extractor` | Reads the files of VALORANT |
-| `mac` | Everything that is only for the Mac: installer, launcher, bridge and downloads |
+| `src/platform/mac` | What macOS does in the place of Windows: window, sound, launcher and updates |
+| `mac` | The installer, and `mac/build.sh`, which builds the application |
 | `tests` | Automatic tests, run by GitHub on every change |
 
 More in [Architecture](docs/ARCHITECTURE.md), [Testing](docs/TESTING.md), [Adding an agent](docs/NEW_AGENT.md),
@@ -125,10 +128,9 @@ More in [Architecture](docs/ARCHITECTURE.md), [Testing](docs/TESTING.md), [Addin
 | | |
 | --- | --- |
 | *SOMETHING IS MISSING* when it opens | `Enter` tries again. The reason is in the last lines of `data/setup*.log` |
-| The key does not open the files | It is from another version of VALORANT |
-| It does not open at all | Look at `build/last-run.log`. Some antivirus programs put files of Wine in quarantine |
+| *This key does not open VALORANT* | It is from another version of VALORANT |
+| *Val-Macos cannot be opened* | It was downloaded with a browser: System Settings, Privacy & Security, *Open Anyway*. With the line of [Install](#install) this does not happen |
 | *macOS cannot read this video* | Songs play what QuickTime plays: MP4, M4V and MOV. Convert MKV, WebM or AVI first |
-| The view stops turning at the edge of the screen | Fixed in 1.02.00: the cursor stays in the middle while you play |
 | The orbs are late or early | *Timing Offset*, in the settings of the `Esc` menu: a few milliseconds, or more with Bluetooth headphones |
 
 ## What never goes here
@@ -141,11 +143,10 @@ Do not send them to anyone, not even in an issue.
 Val-Macos is built on **[ValEngine](https://github.com/koalabrezo/ValEngine)** 1.14.02, by **[koalabrezo](https://github.com/koalabrezo)**.
 The engine, the game, its modes and the extractor are that work. Thank you.
 
-Changed here, since January 2027: the native extractor and the bridge to it, the installer, the launcher and the downloads for macOS, the build, the name, the
-logo and this documentation. The updater of Windows is off.
+Changed here, since January 2027: the native version for macOS, with its window, sound, launcher, downloads and updates, the native
+extractor, the build, the name, the logo and this documentation.
 
-It also stands on [CUE4Parse](https://github.com/FabianFG/CUE4Parse), [Dear ImGui](https://github.com/ocornut/imgui), [Wine](https://www.winehq.org) and
-the [builds of Gcenx](https://github.com/Gcenx/game-porting-toolkit). The whole list is in [THIRD_PARTY.md](THIRD_PARTY.md).
+It also stands on [CUE4Parse](https://github.com/FabianFG/CUE4Parse), [Dear ImGui](https://github.com/ocornut/imgui) and [DXMT](https://github.com/3Shain/dxmt). The whole list is in [THIRD_PARTY.md](THIRD_PARTY.md).
 
 ## License
 

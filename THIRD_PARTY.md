@@ -15,6 +15,9 @@ It uses the software below, each under its own license. The texts are in
 | [ww2ogg](https://github.com/hcs64/ww2ogg), only its codebooks | BSD 3-Clause | sounds |
 | [NVorbis](https://github.com/NVorbis/NVorbis) | MIT | sounds |
 | [.NET](https://github.com/dotnet/runtime), inside the releases | MIT | running the extractor |
+| [DXMT](https://github.com/3Shain/dxmt), not changed: [how it was built](third_party/dxmt/README.md) | LGPL 2.1 | Direct3D 11 on Metal |
+| [LLVM](https://llvm.org) 15 and [Zstandard](https://github.com/facebook/zstd), inside DXMT | Apache 2.0 with LLVM exceptions, BSD 3-Clause | compiling its shaders |
+| Headers of Direct3D of [MinGW-w64](https://www.mingw-w64.org), in `third_party/dxmt/include` | public domain, ZPL 2.1 and LGPL 2.1 | building the game |
 
 CUE4Parse brings these, all in the releases:
 
@@ -24,9 +27,6 @@ CUE4Parse brings these, all in the releases:
 - Apache 2.0: Serilog, Serilog.Sinks.Console
 - BSD 2-Clause: Blake3
 
-`mac/install.sh` downloads these from their authors; none of them is in this repository:
-
-- [Wine](https://www.winehq.org) (LGPL 2.1), in the [build of Gcenx](https://github.com/Gcenx/game-porting-toolkit), with the
-  Game Porting Toolkit of Apple, under the license of Apple
-- the shader compiler of Microsoft, `d3dcompiler_47.dll`
-- [Zstandard](https://github.com/facebook/zstd) (BSD 3-Clause), installed with Homebrew
+The installations from before 2.00 also have these, which their installer downloaded from their authors and are in no release:
+[Wine](https://www.winehq.org) (LGPL 2.1), in the [build of Gcenx](https://github.com/Gcenx/game-porting-toolkit) with the Game Porting Toolkit of Apple, and the
+shader compiler of Microsoft, `d3dcompiler_47.dll`.

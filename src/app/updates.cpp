@@ -30,7 +30,7 @@ void App::pollUpdater() {
     const auto view = program.updater->view();
 #ifdef __APPLE__
     // it comes by itself, and waits for the game to be closed
-    if (view.stage == Stage::Offered && !std::exchange(program.pressed, true)) program.updater->start();
+    if (view.stage == Stage::Offered && !std::exchange(program.begun, true)) program.updater->start();
     if (view.stage == Stage::Ready && std::exchange(chatTold["version"], view.version) != view.version)
         chat.say(ChatLog::Channel::System, "Version " + view.version + " is ready. It opens the next time, or now: Esc, then Update and restart", time);
     return;
@@ -87,7 +87,7 @@ void App::updateButton(bool isSide) {
             kit.art.rect({kit.center() - 110, 1046}, {220 * std::min(part, 1.f), 3}, MenuKit::green());
         }
     }
-    if (test.update && !cancels && elapsed() > 2 && !std::exchange(program.pressed, true)) pressed = true;
+    if (test.update && !cancels && (updateReady() || !program.begun) && elapsed() > 2 && !std::exchange(program.pressed, true)) pressed = true;
     if (!pressed) return;
     if (updateReady()) openUpdate(level.name);
     else if (cancels) program.updater->cancel();

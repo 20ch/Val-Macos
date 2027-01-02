@@ -185,7 +185,7 @@ namespace {
     BOOL refused_;
 }
 
-- (void)open {
+- (void)make {
     mac::startApplication();
     const NSRect place = NSMakeRect(0, 0, 940, 540);
     window_ = [[NSWindow alloc] initWithContentRect:place styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskFullSizeContentView
@@ -203,7 +203,7 @@ namespace {
     [back_ addSubview:label(@"VAL-MACOS", NSMakeRect(48, 456, 400, 24), heavy(16), rgb(kRed))];
     title_ = label(@"", NSMakeRect(46, 378, 560, 62), heavy(50), rgb(kCream));
     says_ = label(@"", NSMakeRect(48, 306, 500, 62), [NSFont systemFontOfSize:14], rgb(kCream, .85));
-    field_ = [[NSTextField alloc] initWithFrame:NSMakeRect(48, 232, 500, 40)];
+    field_ = [[NSTextField alloc] initWithFrame:NSMakeRect(48, 240, 500, 26)];
     field_.font = [NSFont monospacedSystemFontOfSize:13 weight:NSFontWeightRegular];
     field_.placeholderString = @"0x…";
     field_.textColor = rgb(kCream);
@@ -227,6 +227,10 @@ namespace {
     other_.target = self;
     other_.action = @selector(pressOther);
     for (NSView* v in @[title_, says_, field_, numbers_, more_, go_, other_]) [back_ addSubview:v];
+}
+
+- (void)open {
+    [self make];
     if (!savedKey().length) [self askKey:nil];
     else if (isComplete()) [self finish];
     else [self work];
@@ -410,6 +414,28 @@ namespace {
     return YES;
 }
 
+// Pictures of the window in the folder of VAL_LAUNCHER, without showing it: for the tests.
+- (void)draw:(NSString*)folder {
+    const auto picture = [&](NSString* name) {
+        NSBitmapImageRep* b = [back_ bitmapImageRepForCachingDisplayInRect:back_.bounds];
+        [back_ cacheDisplayInRect:back_.bounds toBitmapImageRep:b];
+        [[b representationUsingType:NSBitmapImageFileTypePNG properties:@{}] writeToFile:[folder stringByAppendingPathComponent:name] atomically:YES];
+    };
+    [self askKey:nil];
+    picture(@"key.png");
+    field_.stringValue = [@"0x" stringByPaddingToLength:66 withString:@"0" startingAtIndex:0];
+    [self askKey:@"This key does not open VALORANT 13.11. Each version may have a new one."];
+    picture(@"wrong.png");
+    [self work];
+    for (const NSTimeInterval end = NSDate.timeIntervalSinceReferenceDate + 14; state_ == Works && NSDate.timeIntervalSinceReferenceDate < end;)
+        [NSRunLoop.currentRunLoop runMode:NSDefaultRunLoopMode beforeDate:[NSDate dateWithTimeIntervalSinceNow:.1]];
+    picture(@"work.png");
+    if (state_ == Works) [self press];
+    picture(@"stopped.png");
+    [self finish];
+    picture(@"ready.png");
+}
+
 - (BOOL)run {
     [self open];
     NSMenuItem* quit = NSApp.mainMenu.itemArray[0].submenu.itemArray.lastObject;
@@ -452,7 +478,15 @@ bool mac::launcher(bool asked) {
     fs::create_directories(home() / "play", e);
     asked |= (NSEvent.modifierFlags & NSEventModifierFlagOption) != 0;
     if (!asked && isComplete() && isKey(savedKey())) return true;
-    @autoreleasepool { return [[Launcher new] run]; }
+    @autoreleasepool {
+        Launcher* l = [Launcher new];
+        if (const char* folder = std::getenv("VAL_LAUNCHER")) {
+            [l make];
+            [l draw:@(folder)];
+            return false;
+        }
+        return [l run];
+    }
 }
 
 void mac::unpack() {
