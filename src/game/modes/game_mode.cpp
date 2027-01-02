@@ -49,11 +49,15 @@ namespace {
             r.armor = s.botsArmor > 0 || r.everyone;
             r.shootBack = r.everyone || (s.botsShoot > 0 && playerAlive);
             r.playerOut = !playerAlive;
+            r.headsOnly = s.drillHeads > 0 && !r.everyone;
             applyRank(r, int(s.botsRank));
             return r;
         }
 
-        float lifeAfterKill(float life) const override { return heals_ ? kFullLife : life; }
+        float lifeAfterKill(float life, const Settings& s) const override {
+            const bool heals = rules_.everyone || s.drillHeals == 0 ? heals_ : s.drillHeals == 1;
+            return heals ? kFullLife : life;
+        }
         bool endlessMagazine(const Settings& s) const override { return s.drillAmmo == 0 && !rules_.everyone; }
         bool endlessReserve(const Settings& s) const override { return rules_.allies > 0 ? false : s.drillAmmo < 2 || rules_.everyone; }  // five against five counts its bullets
     private:

@@ -44,6 +44,7 @@ template <class F> static void fields(Settings& a, F f) {
     f("stat_gpu", a.statGpu, 0.f, 3.f);
     f("stat_memory", a.statMemory, 0.f, 3.f);
     f("stat_speed", a.statSpeed, 0.f, 3.f);
+    f("stat_error", a.statError, 0.f, 3.f);
     f("minimap_fixed", a.minimapFixed, 0.f, 1.f);
     f("minimap_centered", a.minimapCentered, 0.f, 1.f);
     f("minimap_zoom", a.minimapZoom, .8f, 2.f);
@@ -83,6 +84,9 @@ template <class F> static void fields(Settings& a, F f) {
     f("bots_rank", a.botsRank, 0.f, 8.f);
     f("deathmatch_bots", a.deathmatchBots, 1.f, 13.f);
     f("drill_ammo", a.drillAmmo, 0.f, 2.f);
+    f("drill_still", a.drillStill, 0.f, 1.f);
+    f("drill_heads", a.drillHeads, 0.f, 1.f);
+    f("drill_heals", a.drillHeals, 0.f, 2.f);
     f("bots_armor", a.botsArmor, 0.f, 1.f);
     f("bots_hitboxes", a.botsHitboxes, 0.f, 1.f);
     f("kill_banner", a.killBanner, 0.f, 1.f);

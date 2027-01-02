@@ -37,6 +37,7 @@ struct BotRules {
     bool everyone = false;  // deathmatch: each one fights all the others, by Bot::foe, and the player is just one more
     bool playerOut = false;  // the same: the player is dead
     bool heals = true;  // the same: a kill gives the life back
+    bool headsOnly = false;  // the bullets of the player only hurt the head
     int allies = 0;  // the same, in two teams: the first ones of the list play with the player, and nobody hurts who plays with them
     std::vector<BotGun> guns{BotGun::Vandal};  // each one that appears rolls one of these; a pilot may give another
 };

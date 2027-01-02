@@ -410,7 +410,7 @@ void AttackDrill::prepare(size_t which, Bot& b, float dt) {
     if (a.lost > .5f) a.instincts.calm();
     b.defuses = false;
     if (!plays) return;
-    react(a, b, dt);
+    if (!still) react(a, b, dt);
     if (a.reaction.away()) {
         const float ahead = a.reaction.faces(b.j.pos);
         if (a.turn == Actor::Holds) a.instincts.watch(b, mind_, b.j.pos + Vec3{0, 0, kEyes}, ahead, 0, true);
@@ -471,6 +471,12 @@ Command AttackDrill::drive(size_t which, const Bot& b, float dt) {
         return !walks || a.waits || (a.reaction.does() == Reaction::Holds && b.j.onGround) || end_ != End::None || (fights && b.j.onGround) ? still : a.run.move(b, dt);
     }
     const bool stands = a.opener.state == Opener::Out || (a.opener.state == Opener::Hidden && !a.as.opens);
+    if (still && stands) {
+        Command c;
+        c.yaw = b.yaw;
+        c.crouch = a.opener.state == Opener::Out ? a.as.way == OpenWay::Crouch : a.as.crouched;
+        return c;
+    }
     if (stands && b.fights() && b.j.onGround && end_ == End::None)
         return a.instincts.fight(b, *world_, a.opener.state == Opener::Out ? a.as.way == OpenWay::Crouch : a.as.crouched, dt);
     return a.opener.move(a.as, b, dt);

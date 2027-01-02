@@ -306,7 +306,7 @@ BotGun App::gunInHand() const {
 // Whoever kills while falling, or with what it left behind, stays dead: with the life back and the match waiting for it to come back, it went to
 // the start two seconds later in the middle of a fight.
 void App::gainFromKill() {
-    if (life > 0) life = mode->lifeAfterKill(life);
+    if (life > 0) life = mode->lifeAfterKill(life, settings);
 }
 
 void App::die(int region, const Vec3& dir) {

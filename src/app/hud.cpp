@@ -295,6 +295,15 @@ void App::hudInfo() {
         gameHud.drawGraph(y, all[k].name, all[k].text, past, kKept);
         y += 62;
     }
+    if (const int mode = int(settings.statError); mode && hasWeapons) {
+        constexpr size_t kShots = 30;
+        const size_t n = std::min(kShots, weapon.errors.size());
+        const std::vector<std::array<float, 2>> shots(weapon.errors.end() - ptrdiff_t(n), weapon.errors.end());
+        char last[48] = "-";
+        if (n) std::snprintf(last, sizeof last, "%.2f + %.2f", shots.back()[0], shots.back()[1]);
+        if (mode != 2) stats.push_back({"Shooting Error", last});
+        if (mode >= 2) gameHud.drawErrors(y, last, shots, kShots);
+    }
     if (updateReady()) stats.push_back({"New version", "Esc"});
     gameHud.drawStats(stats);
 }

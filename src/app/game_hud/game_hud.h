@@ -134,6 +134,7 @@ public:
     // The panel of the announcements of the game: what is behind it out of focus, a line above and another below, with their ends.
     void drawFrame(ImVec2 at, ImVec2 size, const HudColor& tint, float alpha = 1);
     void drawStats(const std::vector<std::pair<std::string, std::string>>& stats);
+    void drawErrors(float y, const std::string& last, const std::vector<std::array<float, 2>>& shots, size_t most);  // from moving and from firing
     void drawGraph(float y, const char* name, const std::string& now, const std::vector<float>& past, size_t most);  // at the right of the screen
     void drawDamage(const Vec3& eye, float yaw);
     static constexpr float kWeak = 35;  // life under which it is about to end

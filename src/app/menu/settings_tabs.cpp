@@ -194,6 +194,7 @@ void App::videoPage() {
         chosen("GPU Render Time", settings.statGpu, how);
         chosen("Used Physical Memory", settings.statMemory, how);
         chosen("Speed", settings.statSpeed, how);
+        chosen("Shooting Error", settings.statError, how, "Movement (blue) and firing (orange) error for each shot.");
         kit.enabled(true);
         return kit.endList();
     }

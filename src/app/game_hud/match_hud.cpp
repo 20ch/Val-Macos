@@ -251,6 +251,24 @@ void GameHud::drawStats(const std::vector<std::pair<std::string, std::string>>& 
     }
 }
 
+void GameHud::drawErrors(float y, const std::string& last, const std::vector<std::array<float, 2>>& shots, size_t most) {
+    constexpr float kWide = 220, kTall = 60, kOff = 16, kHead = 17, kLeast = 1;  // degrees: a still shot stays small
+    constexpr HudColor kMoves{.2396f, .8567f, 1, .9f}, kFires{1, .36f, .05f, .9f};
+    const float x = art.width() - kWide - kOff;
+    art.rect({x, y}, {kWide, kTall + kHead + 1}, {.02f, .03f, .04f, .45f});
+    art.text(HudArt::Regular, 10, {x + 5, y + 2}, "Shooting Error", {.8125f, .8125f, .8125f});
+    const ImVec2 b = art.measure(HudArt::Bold, 10, last);
+    art.text(HudArt::Bold, 10, {x + kWide - b.x - 5, y + 2}, last, {.8125f, .8125f, .8125f});
+    float high = kLeast;
+    for (const auto& s : shots) high = std::max(high, s[0] + s[1]);
+    const float each = kWide / float(most);
+    for (size_t k = 0; k < shots.size(); k++) {
+        const float at = x + float(k + most - shots.size()) * each, moves = shots[k][0] / high * kTall, fires = shots[k][1] / high * kTall, floor = y + kHead + kTall;
+        art.rect({at + 1, floor - moves}, {each - 2, moves}, kMoves);
+        art.rect({at + 1, floor - moves - fires}, {each - 2, fires}, kFires);
+    }
+}
+
 void GameHud::drawGraph(float y, const char* name, const std::string& now, const std::vector<float>& past, size_t most) {
     constexpr float kWide = 220, kTall = 34, kOff = 16;
     const float x = art.width() - kWide - kOff;

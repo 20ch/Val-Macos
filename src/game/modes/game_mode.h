@@ -14,7 +14,7 @@ public:
     virtual ~GameMode() = default;
     virtual bool hasBots(const Settings& settings) const = 0;
     virtual BotRules botRules(const Settings& settings, bool playerAlive) const = 0;
-    virtual float lifeAfterKill(float) const { return kFullLife; }  // like the deathmatch kit
+    virtual float lifeAfterKill(float, const Settings&) const { return kFullLife; }  // like the deathmatch kit
     virtual bool endlessMagazine(const Settings&) const { return false; }
     virtual bool endlessReserve(const Settings&) const { return false; }
     virtual double respawnDelay() const { return 1.2; }  // seconds

@@ -134,7 +134,10 @@ void App::simulate() {
     if (test.on) rhythm ? testRhythm() : testHunt();
     c.yaw = yaw;
     c.pitch = pitch;
-    if (drill) c = drill->steer(c);
+    if (drill) {
+        drill->still = settings.drillStill > 0;
+        c = drill->steer(c);
+    }
     if (brawl) brawl->playerLooks(yaw);
     stepTime += dt;
     abilityKeys();

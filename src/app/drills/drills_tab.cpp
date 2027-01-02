@@ -208,6 +208,10 @@ void App::drillRows() {
     if (kit.dropdown("Ammo", ammo, {"Endless magazine", "Endless, with reloading", "As in a match"})) settings.drillAmmo = float(ammo);
     abilityRow();
     kit.onOff("Bots Shoot Back", settings.botsShoot);
+    kit.onOff("Bots Stay in Place", settings.drillStill, "In an attack they do not go after what they hear, nor step aside in a fight: to practice where to aim.");
+    kit.onOff("Headshots Only", settings.drillHeads, "Your bullets only hurt them in the head.");
+    int heals = int(settings.drillHeals);
+    if (kit.dropdown("Heal on Kill", heals, {"As the drill says", "On", "Off"})) settings.drillHeals = float(heals);
     kit.onOff("Armor", settings.botsArmor);
     kit.onOff("Show Hitboxes", settings.botsHitboxes);
 }

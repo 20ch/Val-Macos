@@ -585,6 +585,36 @@ int main() {
             verifies("   until it is defused", float(defused), kTimes, kTimes);
         }
 
+        {
+            // whoever asks for it has them in their places, whatever they hear and with the player in front
+            DrillPlan calm = one;
+            calm.spike.reset();
+            float moved = 0;
+            for (const bool still : {false, true}) {
+                moved = 0;
+                for (unsigned seed = 1; seed < 9; seed++) {
+                    Match q(calm, m, seed);
+                    q.drill.still = still;
+                    q.run(3.2f);
+                    std::vector<Vec3> from;
+                    for (const Bot& b : q.bots.list) from.push_back(b.j.pos);
+                    for (int k = 0; k < 6; k++) q.drill.heard(q.player.pos + Vec3{0, 0, 175}), q.run(1);
+                    for (size_t i = 0; i < from.size() && i < q.bots.list.size(); i++) moved = std::max(moved, std::hypot(q.bots.list[i].j.pos.x - from[i].x, q.bots.list[i].j.pos.y - from[i].y));
+                }
+                still ? verifies("   unless they are asked to stay in their places", moved, 0, 3) : verifies("the bots leave their places", moved, 30, 1e6f);
+            }
+            Match q(calm, m, 2);
+            q.rules.headsOnly = true;
+            q.run(3.2f);
+            const Bot& b = q.bots.list[0];
+            const float life = b.life;
+            const Vec3 chest = b.j.pos + Vec3{0, 0, 115}, head = b.j.pos + Vec3{0, 0, 165};
+            for (int k = 0; k < 5; k++) q.bots.shoot(chest - Vec3{300, 0, 0}, {1, 0, 0}, 20000);
+            verifies("with only the head, the body takes nothing", b.life - life, 0, 0);
+            q.bots.shoot(head - Vec3{300, 0, 0}, {1, 0, 0}, 20000);
+            verifies("   and the head does", b.life - life, -500, -50);
+        }
+
         Match h(one, m, 3);
         far(h);
         h.run(3.5f);

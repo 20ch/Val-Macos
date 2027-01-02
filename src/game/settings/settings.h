@@ -26,7 +26,7 @@ struct Settings {
     float clarity = 0, sharpening = 0, vignette = 0, bloom = 0;
     float corpses = 1;
     // what each one shows of the stats: 0 hidden, 1 text, 2 graph, 3 both
-    float statFps = 1, statLow = 1, statGame = 1, statRender = 1, statGpu = 1, statMemory = 1, statSpeed = 1;
+    float statFps = 1, statLow = 1, statGame = 1, statRender = 1, statGpu = 1, statMemory = 1, statSpeed = 1, statError = 0;
     float minimapFixed = 0, minimapCentered = 0, minimapZoom = 1, minimapSight = 1;  // fixed: the same way up on both sides
     float renderScale = 100;  // of the world, in %
     float showHud = 1;  // off: only the crosshair and the kill banner stay
@@ -52,6 +52,7 @@ struct Settings {
     float botsGun = 13;  // see BotGun; -1: each one with any of them
     float botsRank = 3;  // see kRanks
     float deathmatchBots = 13;
+    float drillStill = 0, drillHeads = 0, drillHeals = 0;  // in drills: the bots stay in their places; only the head hurts them; a kill heals: 0 as the drill says, 1 yes, 2 no
     float drillAmmo = 1;  // in drills: 0 the magazine never empties, 1 only the reserve, 2 as in a match
     float outline = 1, outlineColor = 0;  // see BotHighlight
     // only for the tests: bots that appear around the player on an open map; see BotsMode

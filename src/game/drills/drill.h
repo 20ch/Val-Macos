@@ -41,6 +41,7 @@ public:
     };
     virtual News news() const = 0;  // how the round ended
     float wait() const { return wait_; }  // seconds until it starts
+    bool still = false;  // the bots of an attack do not leave their places for what they hear, nor step aside in a fight
     void linger(float seconds) { lingers_ = seconds; }  // how long the end of this round is seen, at least
     Spike* spike() { return spike_ ? &*spike_ : nullptr; }  // null in those without one
 protected:

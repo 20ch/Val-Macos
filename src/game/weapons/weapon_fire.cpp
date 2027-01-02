@@ -110,7 +110,10 @@ void Weapon::fire(bool alt, const ShotState& e, const Vec3& eye, float yaw, floa
         tArmShot_ = 0;
     }
     if (cutOff) stitch(before, kSplice);
-    requestedFx_.push_back({shotAnim_ == names::kShoot && e.aiming ? names::kShootAdditive : shotAnim_, recoil_.errors(e, alt)});
+    const auto opens = recoil_.errors(e, alt);
+    errors.push_back({opens[1], opens[0]});
+    if (constexpr size_t kKept = 200; errors.size() > kKept) errors.erase(errors.begin());
+    requestedFx_.push_back({shotAnim_ == names::kShoot && e.aiming ? names::kShootAdditive : shotAnim_, opens});
     if (item_->skinPack) item_->skinPack->fx.shotError = recoil_.errorShare(e, alt);
     {
         Package& p = item_->skinPack && (item_->skinPack->shot[0] >= 0 || !item_->skinPack->voiceLines.empty()) ? *item_->skinPack : *item_->base;

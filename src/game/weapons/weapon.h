@@ -161,6 +161,7 @@ public:
 
     bool hasVariants() const { return item_ && item_->skinPack && item_->skinPack->fx.varies(); }
     void clearKills();
+    std::vector<std::array<float, 2>> errors;  // of the last shots, in degrees: from moving, and from firing. Whoever reads them may shorten it
     Coat coat;  // over the arms, for the moment; which < 0: none
     std::shared_ptr<const Hands> hands;  // the agent's; without it, the arms of the weapon file
     std::shared_ptr<const Buddy> buddy;  // what hangs from it; null: nothing
