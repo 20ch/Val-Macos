@@ -1,5 +1,5 @@
 # Builds Val-Macos.app. A tag such as v2.00.00 also publishes it, and there the application finds its new versions.
-# The first job is on Windows: the tests are there, and the compiler of the shaders. It also makes the version for Wine, which was the only one before 2.00.
+# "programs" is on Windows: the tests are there. It also makes the version for Wine, which was the only one before 2.00.
 name: Build
 on:
   push:
@@ -47,9 +47,18 @@ jobs:
         with:
           name: Val-Macos-wine
           path: Val-Macos.zip
-      - name: Shaders
+
+  # the Mac has no compiler for them
+  shaders:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build
         shell: bash
-        run: build/Release/shaders.exe build/shaders
+        run: |
+          cmake -S . -B build -A x64
+          cmake --build build --config Release --target shaders
+          build/Release/shaders.exe build/shaders
       - uses: actions/upload-artifact@v7
         with:
           name: shaders
@@ -57,7 +66,7 @@ jobs:
           if-no-files-found: error
 
   mac:
-    needs: programs
+    needs: shaders
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v7
@@ -82,12 +91,17 @@ jobs:
         with:
           name: Val-Macos
           path: Val-Macos-mac.zip
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: [programs, mac]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
       - uses: actions/download-artifact@v7
-        if: github.ref_type == 'tag'
         with:
-          name: Val-Macos-wine
-      - name: Release
-        if: github.ref_type == 'tag'
-        env:
+          pattern: Val-Macos*
+          merge-multiple: true
+      - env:
           GH_TOKEN: ${{ github.token }}
         run: gh release create "$GITHUB_REF_NAME" Val-Macos-mac.zip Val-Macos.zip --title "Val-Macos ${GITHUB_REF_NAME#v}" --notes-file mac/release-notes.md
