@@ -125,6 +125,15 @@ sealed partial class Weapon {
         return r;
     }
 
+    // Gloves that take the place of the hands copy the pose of the arms, bone by bone with the same name. Of those they only share the first one,
+    // which in the arms does not turn: with its own, the gauntlets of Arcane looked at the sky.
+    Pose[][] Copied(Pose[][] q, bool additive, Model m, string? graph) {
+        if (additive || graph == null || m.Bones.Length == 0 || m.Bones[0] != "Skeleton"
+            || !new Graph(game, graph).Nodes.Any(n => n?.Type == "CopyPoseFromMesh")) return q;
+        Log.Step("Gloves that copy the arms", m.Name);
+        return [.. q.Select(f => f.Select((p, i) => i == 0 ? new Pose(Quaternion.Identity, p.T, p.S) : p).ToArray())];
+    }
+
     void WriteOthers(BinaryWriter w) {
         w.Write(others.Count);
         foreach (var o in others) {
@@ -158,13 +167,13 @@ sealed partial class Weapon {
             static bool Local(UAnimSequence a) => a.AdditiveAnimType == EAdditiveAnimationType.AAT_LocalSpaceBase;
             if (idle != null) {
                 var (q, ad, dur) = Animate(idle, o.M);
-                Anim(Names.Idle, Masked(q, ad, o.M, o.Graph), ad, Local(idle), dur, 0, 0, 0);
+                Anim(Names.Idle, Copied(Masked(q, ad, o.M, o.Graph), ad, o.M, o.Graph), ad, Local(idle), dur, 0, 0, 0);
             }
             foreach (var (name, mo, pace) in o.Plays) {
                 var (q, ad, dur, back) = Assemble(mo, o.M, name.StartsWith(Names.Inspect));
                 float Blend(string field) => Montage(game.LoadPackage(mo))?.GetOrDefault<FStructFallback>(field)
                     ?.GetOrDefault("BlendTime", .25f) ?? .25f;
-                Anim(name, Masked(q, ad, o.M, o.Graph), ad, Sequence(mo) is {} s && Local(s), dur / pace, back < 0 ? back : back / pace, Blend("BlendIn"),
+                Anim(name, Copied(Masked(q, ad, o.M, o.Graph), ad, o.M, o.Graph), ad, Sequence(mo) is {} s && Local(s), dur / pace, back < 0 ? back : back / pace, Blend("BlendIn"),
                     Blend("BlendOut"));
             }
             Log.Step("Other weapon", $"{o.Slot} {o.M.Name} at {o.Point}{(o.Follows ? ", follows the main one" : "")}");
