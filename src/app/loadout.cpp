@@ -505,6 +505,7 @@ void App::changeHand() {
         knife.unholster();
     } else if (previousHand == 2)
         knife.store(sound);
+    lastHand = previousHand;
     previousHand = hand;
 }
 

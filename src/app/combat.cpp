@@ -218,7 +218,7 @@ void App::playerShot(std::vector<Bullet>& bullets, const Damage& damage, bool is
         for (const auto& [hit, wall] : kills) feedKill(hit, weapon.name(), wall);
         finish(weapon, kills.back().first.who);
         for (size_t i = 0; i < kills.size(); i++) narrateKill(kills[i].first, false, int(kills.size() - 1 - i));
-        life = mode->lifeAfterKill(life);
+        gainFromKill();
     }
 }
 
@@ -246,7 +246,7 @@ void App::knifeSwing(const KnifeSwing& g, int which) {
         finish(knife, c.who);
         feedKill(c, kKnife, false);
         narrateKill(c, true);
-        life = mode->lifeAfterKill(life);
+        gainFromKill();
     }
 }
 
@@ -277,6 +277,12 @@ BotGun App::gunInHand() const {
     for (int g = 0; g < kBotGuns; g++)
         if (name == gunName(BotGun(g))) return BotGun(g);
     return BotGun::Classic;
+}
+
+// Whoever kills while falling, or with what it left behind, stays dead: with the life back and the match waiting for it to come back, it went to
+// the start two seconds later in the middle of a fight.
+void App::gainFromKill() {
+    if (life > 0) life = mode->lifeAfterKill(life);
 }
 
 void App::die(int region, const Vec3& dir) {

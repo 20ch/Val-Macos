@@ -3,7 +3,7 @@
 #import <GameController/GameController.h>
 #import <QuartzCore/CAMetalLayer.h>
 #include "platform/mac/window.h"
-#include <atomic>
+#include <utility>
 
 @interface GameView : NSView
 @end
@@ -17,7 +17,41 @@ namespace {
     GameView* view;
     GameDelegate* delegate;
     bool captured = false;
-    std::atomic<bool> raw = false;  // the mouse tells its own counts, before macOS speeds them up
+    // A mouse tells its own counts, before macOS speeds them up (GCMouse). It may stop telling them in the middle of a match, as one without a
+    // cable that sleeps, or never do it, as a trackpad: what macOS says of the movement is kept aside, and counts when nothing else came.
+    struct Motion {
+        static constexpr double kPatience = .06;  // seconds that the movement of macOS waits for the one of the mouse
+        bool raw = false;
+        double rawAt = -1, heldSince = -1;
+        float x = 0, y = 0;  // kept aside
+    } motion;
+    void listenToAll();
+
+    void movesRaw(float dx, float dy) {
+        motion.raw = true;
+        motion.rawAt = CACurrentMediaTime();
+        motion.x = motion.y = 0;
+        motion.heldSince = -1;
+        if (captured) mac::onMove(dx, dy);
+    }
+
+    void movesOfSystem(float dx, float dy) {
+        if (!motion.raw) return mac::onMove(dx, dy);
+        const double now = CACurrentMediaTime();
+        if (now - motion.rawAt < Motion::kPatience) return;  // the same movement, told twice
+        if (motion.heldSince < 0) motion.heldSince = now;
+        motion.x += dx;
+        motion.y += dy;
+    }
+
+    // Once per frame: nothing came from the mouse itself and the cursor did move.
+    void trustSystem() {
+        if (motion.heldSince < 0 || CACurrentMediaTime() - motion.heldSince < Motion::kPatience) return;
+        motion.raw = false;
+        motion.heldSince = -1;
+        if (captured) mac::onMove(std::exchange(motion.x, 0.f), std::exchange(motion.y, 0.f));
+        listenToAll();  // it may be another one by now
+    }
 
     // From the keys of the Mac, which are places of the keyboard, to the codes of the settings.
     int codeOf(unsigned short k) {
@@ -49,9 +83,12 @@ namespace {
     void listen(GCMouse* m) {
         m.handlerQueue = dispatch_get_main_queue();
         m.mouseInput.mouseMovedHandler = ^(GCMouseInput*, float dx, float dy) {
-            raw = true;
-            if (captured) mac::onMove(dx, -dy);
+            movesRaw(dx, -dy);
         };
+    }
+
+    void listenToAll() {
+        for (GCMouse* m in GCMouse.mice) listen(m);
     }
 
     void handle(NSEvent* e) {
@@ -78,7 +115,7 @@ namespace {
             }
             case NSEventTypeMouseMoved: case NSEventTypeLeftMouseDragged: case NSEventTypeRightMouseDragged: case NSEventTypeOtherMouseDragged: {
                 if (captured) {
-                    if (!raw) mac::onMove(float(e.deltaX), float(e.deltaY));
+                    movesOfSystem(float(e.deltaX), float(e.deltaY));
                     return;
                 }
                 int x, y;
@@ -186,7 +223,7 @@ void* mac::openWindow(bool full) {
     view.layer.contentsScale = window.backingScaleFactor;
     window.contentView = view;
     [window makeFirstResponder:view];
-    for (GCMouse* m in GCMouse.mice) listen(m);
+    listenToAll();
     [NSNotificationCenter.defaultCenter addObserverForName:GCMouseDidConnectNotification object:nil queue:nil usingBlock:^(NSNotification* n) { listen(n.object); }];
     return (__bridge void*)view;
 }
@@ -208,6 +245,7 @@ void mac::pump() {
             if (!key) [NSApp sendEvent:e];
         }
     }
+    trustSystem();
 }
 
 void mac::waitForScreen(bool yes) {

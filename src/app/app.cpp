@@ -54,8 +54,7 @@ int App::run(HINSTANCE instance) {
         SetPriorityClass(GetCurrentProcess(), BELOW_NORMAL_PRIORITY_CLASS);
 #endif
     }
-    settingsFile = (options.exe.parent_path() / "settings.ini").string();
-    if (!test.on) loadSettings(settings, settingsFile);
+    if (!test.on) settingsFile.open(settings, (options.exe.parent_path() / "settings.ini").string());
     else {
         if (const char* own = std::getenv("VAL_SETTINGS")) loadSettings(settings, own);
         settings.gameFps = settings.menuFps = test.fps;
@@ -361,6 +360,7 @@ bool App::frame() {
     // The menus change what is open during the frame; the decisions of this frame use what was open at its start.
     const bool isPlaying = playing();
     readKeys();
+    if (constexpr double kLooks = 2; !test.on && now() - settingsKept > kLooks) settingsKept = now(), settingsFile.keep(settings);
     sprayKeys();
     drillKeys();
     squadKeys();
@@ -440,8 +440,7 @@ void App::close() {
     if (ui.ready) chatMatch();
     if (!program.next) endMatch();  // closed in the middle of it
     sound.muteAll();
-    const bool saved = test.on || saveSettings(settings, settingsFile);
-    if (!saved) MessageBoxW(window, L"Could not save the settings.", L"Val-Macos", MB_ICONWARNING);
+    if (!test.on && !settingsFile.keep(settings)) MessageBoxW(window, L"Could not save the settings.", L"Val-Macos", MB_ICONWARNING);
     ui.ready = false;
     rhythm.reset();  // its canvas uses the interface
     ImGui_ImplDX11_Shutdown();

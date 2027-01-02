@@ -38,6 +38,7 @@ struct Player {
     Vec3 pos, vel;  // pos is at the feet
     float height = 196, eye = 175;
     bool onGround = false;
+    bool softly = false;  // the last time it was on the ground, it walked or was crouched
     float groundZ = 0;  // height of the support point
     float smooth = 0;  // camera deviation that hides the jump when going up or down a step
     float smoothSpeed = 0, climb = 0;  // of that deviation; how fast the ground walked on goes up

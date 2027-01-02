@@ -85,6 +85,7 @@ public:
 
     void drawLife(float health, float armor, float fullArmor);
     void drawAmmo(const std::string& weapon, int bullets, int magazine, int reserve, bool reloading);  // reserve below 0: there is none
+    static constexpr float kInventoryTop = 910 - 3 * 84;
     void drawInventory(const std::array<Item, 3>& items, int inHand);  // primary, secondary and knife
     // One of the abilities at the bottom of the screen.
     struct Slot {

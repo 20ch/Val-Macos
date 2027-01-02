@@ -439,9 +439,14 @@ int main() {
     s.volume = 0.25f;
     s.gameFps = 60;
     const std::string file = (std::filesystem::temp_directory_path() / "engine_test.ini").string();
-    saveSettings(s, file);
+    std::filesystem::remove(file);
+    SettingsFile kept;
+    kept.open(s, file);
+    s.sens = s.sens + .01f;
+    kept.keep(s);
     s.gameFps = 144;
-    saveSettings(s, file);  // over the one before
+    s.sens = s.sens + .01f;
+    kept.keep(s);  // over the one before
     Settings l;
     loadSettings(l, file);
     std::filesystem::remove(file);

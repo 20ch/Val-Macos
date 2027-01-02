@@ -4,7 +4,7 @@ Foot Footsteps::step(const Player& before, const Player& now, const MovementSett
     if (before.onGround != now.onGround) {
         bank_ = pace / 2;
         if (now.onGround) return now.peakFeet - now.pos.z >= landing ? Foot::Land : Foot::None;
-        return now.vel.z > 0 ? Foot::Jump : Foot::None;
+        return now.vel.z > 0 && !now.softly ? Foot::Jump : Foot::None;
     }
     // The files do not say from which speed on it is a run: halfway between walking and running is our choice, and so is the first
     // step coming in half the time.

@@ -2,6 +2,7 @@
 #include "engine/core/safe_file.h"
 #include <algorithm>
 #include <cmath>
+#include <filesystem>
 #include <fstream>
 #include <sstream>
 
@@ -88,8 +89,9 @@ template <class F> static void fields(Settings& a, F f) {
 }
 
 bool loadSettings(Settings& a, const std::string& file) {
+    std::error_code e;
     std::ifstream in(file);
-    if (!in) return false;
+    if (!in || !std::filesystem::is_regular_file(file, e)) return false;
     std::string line;
     std::vector<Crosshair> crosshairs;
     std::array<bool, kActionCount> read{};
@@ -129,19 +131,43 @@ bool loadSettings(Settings& a, const std::string& file) {
         for (size_t o = 0; o < kActionCount && !read[i]; o++)
             for (int k : a.keys.t[o])
                 if (read[o] && k && k == a.keys.t[i][0]) a.keys.t[i][0] = 0;
+    if (in.bad()) return false;
     if (!crosshairs.empty()) a.crosshairs = std::move(crosshairs);
     a.currentCrosshair = std::floor(std::min(a.currentCrosshair, float(a.crosshairs.size() - 1)));
     return true;
 }
 
-bool saveSettings(const Settings& a, const std::string& file) {
-    const std::string fresh = file + ".tmp";
-    std::ofstream out(fresh, std::ios::trunc);
+std::string textOf(const Settings& a) {
+    std::ostringstream out;
     Settings copy = a;
     fields(copy, [&](const char* n, float& v, float, float) { out << n << '=' << v << '\n'; });
     for (size_t i = 0; i < kActionCount; i++)
         out << kKeyPrefix << kActionInfos[i].lookupKey << '=' << a.keys.t[i][0] << ' ' << a.keys.t[i][1] << '\n';
     for (const Crosshair& c : a.crosshairs) out << "crosshair=" << c.name << '\t' << writeCode(c) << '\n';
-    out.close();
-    return out && settleFile(fresh, file);
+    return out.str();
+}
+
+void SettingsFile::open(Settings& a, std::string file) {
+    file_ = std::move(file);
+    std::error_code e;
+    // one that is there and does not open is of somebody who set it up: another program has it, or it has no permission
+    ours_ = loadSettings(a, file_) || !std::filesystem::exists(file_, e);
+    written_ = textOf(a);
+}
+
+bool SettingsFile::keep(const Settings& a) {
+    if (file_.empty() || !ours_) return ours_;
+    std::string now = textOf(a);
+    std::error_code e;
+    if (now == written_ && std::filesystem::exists(file_, e)) return true;
+    const std::string fresh = file_ + ".tmp";
+    {
+        std::ofstream out(fresh, std::ios::trunc);
+        out << now;
+        out.close();
+        if (!out) return false;
+    }
+    if (!settleFile(fresh, file_)) return false;
+    written_ = std::move(now);
+    return true;
 }

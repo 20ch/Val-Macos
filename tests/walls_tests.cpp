@@ -110,6 +110,37 @@ static void walls() {
     same("invisible wall of the player", shoot(m), "");
 }
 
+// Between somebody who pushes and a thin wall, nobody comes out at the other side.
+static void squeezed() {
+    const MovementSettings a;
+    World room;
+    room.add(Box{{-500, -500, -50}, {500, 500, 0}});
+    for (const float x : {100.f, -500.f}) {
+        room.add(Vec3{x, -500, 0}, Vec3{x, 500, 0}, Vec3{x, 500, 400});
+        room.add(Vec3{x, -500, 0}, Vec3{x, 500, 400}, Vec3{x, -500, 400});
+    }
+    room.prepare();
+    float worst = -500, lowest = 0;
+    for (int from = -40; from <= 55; from += 5)
+        for (const bool jumps : {false, true}) {
+            Player p;
+            p.pos = {57, 0, 1};
+            for (int i = 0; i < 20; i++) stepMovement(p, {}, a, room);
+            Command c;
+            c.forward = 1;
+            c.jump = jumps;
+            const std::vector<OtherBody> others{{{float(from), 3, 0}, 196}, {{float(from) - 30, -20, 40}, 196}};
+            for (int i = 0; i < 256; i++) {
+                stepMovement(p, c, a, room, kStep, &others);
+                c.jump = false;
+                worst = std::max(worst, p.pos.x);
+                lowest = std::min(lowest, p.pos.z);
+            }
+        }
+    verifies("nobody is pushed through a wall", worst, 0, 60);
+    verifies("   or through the floor", lowest, -1, 0);
+}
+
 static void feet() {
     const MovementSettings a;
     World ground;
@@ -122,7 +153,11 @@ static void feet() {
         Footsteps f;
         Heard h;
         if (height < 2)
-            for (int i = 0; i < 200; i++) stepMovement(now, c, a, ground);
+            for (int i = 0; i < 200; i++) {
+                Command rests = c;
+                rests.jump = false;
+                stepMovement(now, rests, a, ground);
+            }
         for (int i = 0; i < int(seconds / kStep); i++) {
             const Player before = now;
             stepMovement(now, c, a, ground);
@@ -145,6 +180,16 @@ static void feet() {
     verifies("standing is silent", float(listen({}, 3).runs), 0, 0);
     verifies("a high fall is heard", float(listen({}, 2, 150).lands), 1, 1);
     verifies("a low one is not", float(listen({}, 2, 60).lands), 0, 0);
+    // listen gives the jump after the ground, and keeps the other keys
+    Command soft;
+    soft.jump = true;
+    verifies("a jump is heard", float(listen(soft, 1).jumps), 1, 1);
+    for (bool Command::* quiet : {&Command::crouch, &Command::walk}) {
+        Command q = soft;
+        q.*quiet = true;
+        verifies("   not one that leaves crouched or walking", float(listen(q, 1).jumps), 0, 0);
+        verifies("   but its landing is", float(listen(q, 1).lands), 1, 1);
+    }
     // a jump
     Player now;
     now.pos.z = 1;
@@ -290,6 +335,7 @@ int main() {
     walls();
     doors();
     otherDoors();
+    squeezed();
     feet();
     std::printf("%d failures\n", failures);
     return failures != 0;

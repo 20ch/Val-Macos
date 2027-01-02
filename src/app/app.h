@@ -135,6 +135,7 @@ private:
     void restartBots();
     void restartDrill();
     void drillKills();
+    void gainFromKill();
     void backToStart();
     void respawn();
     void suffer(const Vec3& eye);
@@ -481,7 +482,8 @@ private:
     Program& program;
     Renderer& renderer;
     Settings settings;
-    std::string settingsFile;
+    SettingsFile settingsFile;
+    double settingsKept = 0;  // when they were last looked at
     HWND window = nullptr;
     float dpi = 1;
     Level level;
@@ -550,7 +552,8 @@ private:
     std::string wantedWeapon = "Vandal", weaponNotice;
     std::array<std::string, 2> loadout{"Vandal", "Classic"};  // primary and secondary
     int hand = 0;  // 0 primary, 1 secondary, 2 knife
-    int previousHand = 0;
+    int previousHand = 0, lastHand = 2;  // lastHand: the one before the one in use
+    double turnedAt = 0;  // the wheel
     bool hasWeapons = false;
     char filter[64]{};
     std::ofstream traceFile;
@@ -730,7 +733,7 @@ private:
     float portalWait = 0;  // seconds until a door of light takes the player again
 
     // Keys: the current state, with the wheel valid for one frame.
-    std::array<bool, kKeyCount> pressed{};
+    std::array<bool, kKeyCount> pressed{}, alreadyDown{};  // alreadyDown: see captureKey
     // held: without the wheel, which the game presses and releases at once. It jumps, but it does not hold the jump.
     std::array<bool, kActionCount> valid{}, held{}, clicked{}, wasValid{};
     long mouseX = 0, mouseY = 0;  // counts of this frame

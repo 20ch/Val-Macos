@@ -150,6 +150,17 @@ static void moveHorizontal(Player& j, float dt, const MovementSettings& a, const
     }
 }
 
+// Whether the body went through something on its way. The middle of each of its ends stays a radius away from every surface, so none of them ever
+// crosses one in a step that is right. Between a wall and somebody who pushes, or in a dash, it could come out at the other side and fall out
+// of the map.
+static bool crossed(const Vec3& from, float tallBefore, const Player& now, float radius, const World& world) {
+    const auto through = [&](float before, float after) {
+        const Vec3 a = from + Vec3{0, 0, before}, b = now.pos + Vec3{0, 0, after}, d = b - a;
+        return dot(d, d) > 1e-4f && world.raycast(a, b, true).found;
+    };
+    return through(radius, radius) || through(tallBefore - radius, now.height - radius);
+}
+
 // Capsule against capsule: characters do not go through each other. The one walking is the one displaced; standing on top is
 // possible. Returns true if supported.
 static bool againstBodies(Player& j, const MovementSettings& a, const World& world, const std::vector<OtherBody>& bodies) {
@@ -192,6 +203,7 @@ void stepMovement(Player& j, const Command& c, const MovementSettings& a, const 
     // Crouching: the height changes gradually and only rises if there is room.
     const float target = c.crouch ? a.crouchedHeight : a.height;
     const float step = (a.height - a.crouchedHeight) / std::max(0.01f, a.crouchTime) * dt, before = j.height;
+    const Player came = j;
     const float fresh = before < target ? std::min(target, before + step) : std::max(target, before - step);
     Vec3 pe = j.pos;
     if (!j.onGround)
@@ -216,6 +228,7 @@ void stepMovement(Player& j, const Command& c, const MovementSettings& a, const 
     // The forces of the abilities come before everything, as in the game (ApplyAccumulatedForces): friction and gravity already act on
     // the speed they gave.
     const bool wasWalking = j.onGround;
+    if (wasWalking) j.softly = c.walk || c.crouch || j.height < a.height - 1;
     bool jumped = false;
     j.vel = j.vel + c.force * dt;
     if (j.onGround && j.vel.z > 0 && c.force.z > 0) {
@@ -308,9 +321,20 @@ void stepMovement(Player& j, const Command& c, const MovementSettings& a, const 
             j.vel.z = 0;
         }
     } else j.onGround = false;
-    if (bodies && againstBodies(j, a, world, *bodies)) {
-        j.onGround = true;
-        j.groundZ = j.pos.z;
+    if (bodies) {
+        const Player alone = j;
+        if (againstBodies(j, a, world, *bodies)) {
+            j.onGround = true;
+            j.groundZ = j.pos.z;
+        }
+        if (crossed(alone.pos, alone.height, j, a.radius, world)) j = alone;  // squeezed against a wall: they overlap for a moment
+    }
+    if (crossed(came.pos, came.height, j, a.radius, world)) {
+        j.pos = came.pos;
+        j.height = came.height;
+        j.vel = {};
+        j.onGround = came.onGround;
+        j.groundZ = came.groundZ;
     }
 
     // Landing: the slowdown depends on how far it fell, compared with how far it had risen.

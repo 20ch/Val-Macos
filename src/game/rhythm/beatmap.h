@@ -28,6 +28,7 @@ struct Beatmap {
     double start = 0, end = 0;  // the part of the video that is played, in seconds; end 0: until the video ends
     std::vector<Orb> orbs;  // in time order; the ones outside that part stay in the file, but are not played
 
+    void add(std::vector<Orb> many);  // put in order once: one at a time, a long song took seconds
     void add(Orb orb);  // gives it an id
     void sort();
     Orb* find(unsigned id);

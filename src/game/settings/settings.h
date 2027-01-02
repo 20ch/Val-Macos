@@ -59,4 +59,15 @@ struct Settings {
 };
 
 bool loadSettings(Settings& a, const std::string& file);
-bool saveSettings(const Settings& a, const std::string& file);
+std::string textOf(const Settings& a);  // as they are written in the file
+
+// The file of the settings: written as soon as something in them changes, so a crash does not take anything back.
+class SettingsFile {
+public:
+    void open(Settings& a, std::string file);
+    bool keep(const Settings& a);  // writes what is different from the file; false: it could not
+    bool isOurs() const { return ours_; }
+private:
+    std::string file_, written_;
+    bool ours_ = false;  // false: there is a file and it cannot be read, so nothing is written over it
+};

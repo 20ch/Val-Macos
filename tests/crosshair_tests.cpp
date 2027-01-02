@@ -2,6 +2,7 @@
 #include "game/settings/settings.h"
 #include <cmath>
 #include <cstdio>
+#include <filesystem>
 static int failures = 0;
 
 static void verifies(const char* n, bool ok) {
@@ -81,10 +82,20 @@ int main() {
     x.crosshairs[1].name = "Pro 1";
     x.currentCrosshair = 1;
     const char* file = "crosshair_tests.ini";
-    verifies("saves and reads the settings", saveSettings(x, file) && loadSettings(y, file) && nearby(y.sens, .314f)
+    std::remove(file);
+    SettingsFile kept;
+    Settings standard;
+    kept.open(standard, file);
+    verifies("nothing to keep, but the file is made", kept.keep(standard) && std::filesystem::exists(file));
+    verifies("saves and reads the settings", kept.keep(x) && loadSettings(y, file) && nearby(y.sens, .314f)
         && nearby(y.adsSens, 1.2f) && y.toggleCrouch == 1 && y.keys.t == q.t && y.crosshairs.size() == 2
         && y.crosshair().name == "Pro 1" && writeCode(y.crosshair()) == before);
     std::remove(file);
+    std::filesystem::create_directory(file);  // there is something and it does not open
+    SettingsFile busy;
+    busy.open(y, file);
+    verifies("what cannot be read is not written over", !busy.isOurs() && !busy.keep(standard) && std::filesystem::is_directory(file));
+    std::filesystem::remove_all(file);
     std::printf("%d failure(s)\n", failures);
     return failures != 0;
 }

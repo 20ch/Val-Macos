@@ -45,7 +45,7 @@ void App::narrate() {
         narrator.say(sound, narration.wonBySpike(!s->ours(), drill->remaining()));
     // whoever the explosion kills is no news
     if (const Spike* s = spikeHere(); s && s->state() == Spike::Exploded) return narrator.say(sound, {});
-    narrator.say(sound, narration.step(dt, drill ? drill->remaining() : -1, drill ? drill->clock() : std::nullopt));
+    narrator.say(sound, narration.step(dt, drill ? drill->remaining() : -1, drill ? drill->deadline() : std::nullopt));
 }
 
 // later: the ones the same bullet killed and that will be told after this one

@@ -74,7 +74,7 @@ void App::abilityKeys() {
         abilityClicks.down[k] = held[ActAbilityC + k];
         abilityClicks.clicked[k] |= clicked[ActAbilityC + k];
     }
-    abilityClicks.leaves |= clicked[ActPrimary] || clicked[ActSecondary] || clicked[ActMelee];
+    for (int a = ActPrimary; a <= ActLastWeapon; a++) abilityClicks.leaves |= clicked[size_t(a)];
     // the click that chose something in a menu does not throw a knife
     const bool shoots = triggerReleased && !ui.shopOpen && !(drill && drill->holds());
     abilityClicks.fire = shoots && valid[ActFire];
@@ -231,7 +231,7 @@ void App::abilityKills(const std::vector<std::pair<Hit, bool>>& dead, const std:
         narrateKill(hit, false, int(dead.size() - 1 - i));
         abilities->killed(true);
     }
-    life = mode->lifeAfterKill(life);
+    gainFromKill();
 }
 
 // The beam of the overdrive: each shot of it is as a bullet that no wall lets through.

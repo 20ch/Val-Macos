@@ -62,20 +62,23 @@ void App::readKeys() {
     wasValid = valid;
     if (clicked[ActChat] && chatShows()) chatOpen = !chatOpen;
     if (ui.captureAction >= 0) captureKey();
+    if (ui.captureRest > 0 && (pressed[VK_LBUTTON] || pressed[VK_RBUTTON])) ui.captureRest = now() + .1;
+    else if (now() > ui.captureRest) ui.captureRest = 0;
     if (!ui.menuOpen && hasWeapons && clicked[ActShop]) ui.shopOpen = !ui.shopOpen && !editor && !(brawl && brawl->hasRounds() && brawl->wait() <= 0);
 }
 
-// Choosing a key in the menu: waits for everything to be released and takes the first.
+// Choosing a key in the menu: the first one that goes down. The ones that were already down, as a finger that rests on another key or the
+// click that asked, count only after being let go.
 void App::captureKey() {
-    int which = 0;
-    for (int q = 1; q < kKeyCount; q++)
-        if (pressed[size_t(q)] && q != VK_SHIFT && q != VK_CONTROL && q != VK_MENU && q != VK_ESCAPE && !which)
-            which = q;
+    if (std::exchange(ui.captureBegins, false)) alreadyDown = pressed;
     if (!ui.menuOpen) ui.captureAction = -1;
-    else if (!ui.captureReleased) ui.captureReleased = !which;
-    else if (which) {
-        settings.keys.bind(ui.captureAction, ui.captureSlot, which);
+    for (size_t q = 1; q < pressed.size() && ui.captureAction >= 0; q++) {
+        alreadyDown[q] = alreadyDown[q] && pressed[q];
+        // the two sides of Shift, Ctrl and Alt are keys of their own
+        if (!pressed[q] || alreadyDown[q] || q == VK_SHIFT || q == VK_CONTROL || q == VK_MENU || q == VK_ESCAPE) continue;
+        settings.keys.bind(ui.captureAction, ui.captureSlot, int(q));
         ui.captureAction = -1;
+        ui.captureRest = now() + .25;
     }
 }
 
@@ -92,12 +95,18 @@ Command App::handsCommand() {
     c.crouch = crouches.step(valid[ActCrouch], settings.toggleCrouch > 0);
     if (clicked[ActJump] && alive) jumpRequested = true;
     if (hasWeapons && !request.reading && alive && defuse.since < 0 && !(usesAbilities() && abilities->blocksWeapons())) {
-        for (int q = 0; q < 2; q++)
-            if (clicked[size_t(ActPrimary + q)] && hand != q) {
-                use(loadout[size_t(q)], skinInUse[loadout[size_t(q)]]);
-                break;
-            }
-        if (clicked[ActMelee]) hand = 2;
+        int wanted = hand;
+        // in a circle, skipping the place without a weapon. One flick of a smooth wheel tells many turns: they are a single one
+        if (const int way = int(clicked[ActNextWeapon]) - int(clicked[ActPreviousWeapon]); way && now() - turnedAt > .12) {
+            turnedAt = now();
+            do wanted = (wanted + way + 3) % 3;
+            while (wanted < 2 && loadout[size_t(wanted)].empty());
+        }
+        if (clicked[ActLastWeapon]) wanted = lastHand;
+        for (int q = 0; q < 3; q++)
+            if (clicked[size_t(ActPrimary + q)]) wanted = q;
+        if (wanted == 2) hand = 2;
+        else if (wanted != hand && !loadout[size_t(wanted)].empty()) use(loadout[size_t(wanted)], std::string(skinInUse[loadout[size_t(wanted)]]));
     }
     return c;
 }

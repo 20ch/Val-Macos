@@ -55,12 +55,12 @@ void App::generalPage() {
 void App::keyRow(Action a) {
     auto& slots = settings.keys.t[size_t(a)];
     const int box = kit.keys(kActionInfos[size_t(a)].name, keyName(slots[0]), keyName(slots[1]), ui.captureAction == a ? ui.captureSlot : -1);
-    if (box < 0 || ui.captureAction >= 0) return;
+    if (box < 0 || ui.captureAction >= 0 || ui.captureRest > 0) return;
     if (box >= 2) slots[size_t(box - 2)] = 0;
     else {
         ui.captureAction = a;
         ui.captureSlot = box;
-        ui.captureReleased = false;
+        ui.captureBegins = true;
     }
 }
 
@@ -68,7 +68,7 @@ void App::controlsPage() {
     struct Group { const char* section; std::vector<Action> keys; int tab; };
     static const std::vector<Group> kGroups{
         {"ABILITIES", {ActAbilityC, ActAbilityQ, ActAbilityE, ActUltimate}, 0}, {"MOVEMENT", {ActForward, ActBack, ActLeft, ActRight, ActWalk, ActJump, ActCrouch}, 0}, {"WORLD", {ActUse, ActSpike}, 0},
-        {"EQUIP", {ActPrimary, ActSecondary, ActMelee}, 1}, {"WEAPONS", {ActFire, ActAim, ActReload, ActInspect}, 1}, {"INTERFACE", {ActShop, ActScoreboard, ActChat, ActSpray, ActRestart}, 2}};
+        {"EQUIP", {ActPrimary, ActSecondary, ActMelee, ActNextWeapon, ActPreviousWeapon, ActLastWeapon}, 1}, {"WEAPONS", {ActFire, ActAim, ActReload, ActInspect}, 1}, {"INTERFACE", {ActShop, ActScoreboard, ActChat, ActSpray, ActRestart}, 2}};
     kit.narrow(true);
     HudArt& art = kit.art;
     constexpr float kSide = 318;
@@ -105,7 +105,7 @@ void App::controlsPage() {
             if (a == ActCrouch && shows("Toggle Crouch")) kit.onOff("Toggle Crouch", settings.toggleCrouch);
             if (a == ActAim && shows("Aim Down Sights")) kit.pair("Aim Down Sights", settings.toggleAim, "Hold", "Toggle");
             if (a == ActAim && shows("Sniper Rifle Aim")) kit.pair("Sniper Rifle Aim", settings.toggleScope, "Hold", "Toggle");
-            if (a == ActMelee && shows("Auto-Equip Prioritizes"))
+            if (a == ActLastWeapon && shows("Auto-Equip Prioritizes"))
                 kit.pair("Auto-Equip Prioritizes", settings.autoEquip, "Most Recent", "Strongest", "Which weapon comes back after an ability or the spike.");
         }
     }

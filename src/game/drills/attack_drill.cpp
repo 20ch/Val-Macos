@@ -99,8 +99,9 @@ void AttackDrill::begin() {
     for (size_t i = 0; i < all.size(); i++) all[i] = i;
     std::shuffle(all.begin(), all.end(), rng_);
     all = plan_.places(all);
+    // how many places there are depends on the order of the marks, when several are almost together: never more than the bots that wait
     const auto [least, most] = plan_.bots(all.size());
-    spread(all, size_t(std::uniform_int_distribution<int>(least, most)(rng_)));
+    spread(all, size_t(std::min(std::uniform_int_distribution<int>(least, most)(rng_), plan_.bots().second)));
     std::shuffle(drawn_.begin(), drawn_.end(), rng_);
     for (size_t i : drawn_) {
         Actor a;

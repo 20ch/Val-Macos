@@ -51,8 +51,6 @@ void App::testSettings() {
             for (const Skin& k : skinsOf(shelf.weapon))
                 if (const std::string its = test.collection.substr(bar + 1); skinFile(dataFolder, k).stem() == plainColor(its)) shelf.color = k.color + its.substr(plainColor(its).size());
     }
-    for (const FakeKey& k : test.keys)
-        if (isWheel(k.k)) settings.keys.bind(ActJump, 1, k.k);
     if (test.toggle) settings.toggleCrouch = settings.toggleAim = 1;
 }
 

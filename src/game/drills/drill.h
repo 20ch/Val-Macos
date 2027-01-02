@@ -31,6 +31,8 @@ public:
     virtual bool holds() const = 0;  // the player neither moves nor shoots yet
     virtual std::optional<std::pair<int, int>> score() const = 0;  // of the top of the screen
     virtual std::optional<float> clock() const = 0;  // the same; empty: the time of the match
+    // seconds until time ends the round; with the spike on the ground it is not time that does
+    std::optional<float> deadline() const { return spike_ ? std::nullopt : clock(); }
     virtual int remaining() const = 0;  // bots left in the round; -1: they never end
     struct News {
         std::string text, with;

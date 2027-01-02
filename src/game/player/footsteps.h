@@ -1,4 +1,5 @@
-// When the player's feet make noise: a step at each pace of the run, the jump and the landing. Walking and crouching are silent.
+// When the player's feet make noise: a step at each pace of the run, the jump and the landing. Walking and crouching are silent,
+// also when jumping; a landing is heard by its height alone.
 #pragma once
 #include "game/player/movement.h"
 
