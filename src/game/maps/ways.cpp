@@ -117,7 +117,9 @@ std::vector<int> Ways::route(int from, int to, float most, bool sound) const {
     std::priority_queue<Open> open;
     // Trusting the straight line a bit too much costs a slightly longer way, and saves most of the search.
     constexpr float kStraight = 1.3f;
-    constexpr int kMostTried = 2500;  // points: nothing in the match waits longer than this for a way
+    // points: nothing in the match waits longer than this for a way, unless it goes from one end of the map to the other
+    constexpr float kLong = 20000;
+    const int kMostTried = most > kLong ? 16000 : 2500;
     int tried = 0;
     const Vec3& end = at(to);
     far[size_t(from)] = 0;

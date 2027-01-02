@@ -14,7 +14,7 @@ namespace {
         return g == BotGun::Shorty || g == BotGun::Bucky || g == BotGun::Judge || g == BotGun::Spectre || g == BotGun::Stinger || g == BotGun::Frenzy;
     }
     // what people bring to a deathmatch, of each 100
-    BotGun drawn(unsigned luck) {
+    BotGun drawnOf(unsigned luck) {
         static constexpr std::pair<unsigned, BotGun> kShares[]{{38, BotGun::Vandal}, {70, BotGun::Phantom}, {77, BotGun::Sheriff}, {83, BotGun::Operator},
             {88, BotGun::Guardian}, {92, BotGun::Spectre}, {94, BotGun::Ghost}, {96, BotGun::Bulldog}, {97, BotGun::Marshal}, {98, BotGun::Outlaw}, {99, BotGun::Judge}, {100, BotGun::Odin}};
         for (const auto& [until, gun] : kShares)
@@ -22,6 +22,8 @@ namespace {
         return BotGun::Vandal;
     }
 }
+
+BotGun Deathmatch::drawnGun() { return drawnOf(rng_() % 100); }
 
 Deathmatch::Deathmatch(const World& world, std::shared_ptr<const Ways> ways, const Vec3& start, int bots) : world_(&world), ways_(std::move(ways)) {
     if (!ways_ || ways_->empty()) {
@@ -157,7 +159,7 @@ void Deathmatch::kill(int by, int who) {
     if (by == who) return;
     killer.kills++;
     killer.best = std::max(killer.best, ++killer.streak);
-    if (killer.kills >= kKills) ended_ = true;
+    scored(by);
 }
 
 void Deathmatch::struck(size_t which, int by, float taken, bool killed) {
@@ -212,7 +214,7 @@ void Deathmatch::fired(size_t which, BotGun gun, const Vec3& from) {
 void Deathmatch::noise(int who, const Vec3& at, float reach) {
     constexpr float kFloor = 600;
     for (size_t i = 0; i < minds_.size(); i++) {
-        if (int(i) == who || bodies_[i].out) continue;
+        if (int(i) == who || bodies_[i].out || !areFoes(int(i), who)) continue;
         const float far = flat(bodies_[i].feet, at);
         if (far > reach || std::fabs(bodies_[i].feet.z - at.z) > kFloor) continue;
         Memory& o = minds_[i].of[placeOf(who)];
@@ -287,13 +289,19 @@ std::optional<Vec3> Deathmatch::appear(size_t which, const std::vector<Bot>& lis
     if (!me_.out) others.push_back(eye - up(kEyes));
     const auto at = quiet(others);
     if (!at) return {};
+    arrives(which, *at, drawnGun());
+    return at;
+}
+
+// Another life: it knows nothing of the one before.
+void Deathmatch::arrives(size_t which, const Vec3& at, BotGun gun) {
     Mind& m = minds_[which];
     Mind fresh;
     fresh.agent = m.agent;
     fresh.talent = m.talent;
     fresh.bold = m.bold;
     fresh.of.resize(minds_.size() + 1);
-    fresh.gun = drawn(rng_() % 100);
+    fresh.gun = gun;
     fresh.thinks = between(0, .1f);
     fresh.glances = between(1, 3);
     fresh.hand.begin(rng_);
@@ -301,9 +309,8 @@ std::optional<Vec3> Deathmatch::appear(size_t which, const std::vector<Bot>& lis
     Body& b = bodies_[which];
     b.out = false;
     b.since = 0;
-    b.feet = *at;
+    b.feet = at;
     b.vel = {};
-    return at;
 }
 
 Vec3 Deathmatch::open(const Vec3& eyes) const {
@@ -414,7 +421,7 @@ void Deathmatch::look(size_t which, const Bot& b) {
     const Vec3 eyes = b.j.pos + up(kEyes);
     constexpr float kNear = 180, kFar = 9000;
     for (int who = kPlayer; who < int(bodies_.size()); who++) {
-        if (who == int(which)) continue;
+        if (who == int(which) || !areFoes(int(which), who)) continue;
         const Body& o = body(who);
         Memory& k = m.of[placeOf(who)];
         k.inSight = false;
@@ -476,7 +483,7 @@ void Deathmatch::think(size_t which, Bot& b) {
     if (foe && foe->seen > 1.6f) {
         // gone: after them, or the aim stays where they went
         const Vec3 at = foe->at + foe->way * .4f;
-        const bool goes = between(0, 1) < .25f + .6f * m.bold - (hurt ? .35f : 0);
+        const bool goes = chases(m, at) && between(0, 1) < .25f + .6f * m.bold - (hurt ? .35f : 0);
         m.foe = -2;
         if (m.does == Does::Hides) return;
         if (!b.reloading && goes && hunt(m, feet, at)) return;
@@ -505,7 +512,7 @@ void Deathmatch::think(size_t which, Bot& b) {
                 if (m.hurt < .4f && hurt && m.hides <= 0 && hide(m, feet, news->at + up(kEyes))) return;
                 return hold(m, between(.7f, 1.6f), m.looks);
             }
-        } else if (!busy && m.does != Does::Holds && far < 3200 && m.since > 1) {
+        } else if (!busy && m.does != Does::Holds && far < 3200 && m.since > 1 && chases(m, news->at)) {
             const float luck = between(0, 1);
             if (luck < .1f + .35f * m.bold) {
                 if (hunt(m, feet, news->at)) return;
@@ -526,7 +533,7 @@ void Deathmatch::think(size_t which, Bot& b) {
         return roam(m, feet);
     }
     if (m.does == Does::Holds && m.since < m.holds) return;
-    if (m.does == Does::Holds && m.hasLook && between(0, 1) < .3f * m.bold && hunt(m, feet, m.looks - up(kHead))) return;
+    if (m.does == Does::Holds && m.hasLook && between(0, 1) < .3f * m.bold && chases(m, m.looks - up(kHead)) && hunt(m, feet, m.looks - up(kHead))) return;
     roam(m, feet);
 }
 
@@ -599,6 +606,10 @@ void Deathmatch::prepare(size_t which, Bot& b, float dt) {
         return;
     }
     if (b.j.onGround && horizontalSpeed(b.j) > 400 && o.steps <= 0) o.steps = .35f, noise(int(which), b.j.pos, 2200);
+    if (busy(which)) {
+        b.holdsFire = true;
+        return;
+    }
     for (float* t : {&m.thinks, &m.glances, &m.glance, &m.hides}) *t -= dt;
     m.since += dt;
     m.hurt = std::min(m.hurt + dt, kNever);
@@ -640,7 +651,7 @@ bool Deathmatch::arrived(size_t which, const Bot&) {
 Command Deathmatch::drive(size_t which, const Bot& b, float dt) {
     Command still;
     still.yaw = b.yaw;
-    if (which >= minds_.size() || wait_ > 0 || ended_) return still;
+    if (which >= minds_.size() || wait_ > 0 || ended_ || busy(which)) return still;
     Mind& m = minds_[which];
     if (m.runs && m.does == Does::Hides) return m.run.move(b, dt);
     if (m.fights && b.j.onGround) {

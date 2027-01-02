@@ -268,9 +268,10 @@ void Bots::hitOthers(Bot& b, const World& m, BotShot& t, const std::vector<Vec3>
         const float along = dot(v, t.dir);
         if (along > 0 && norm(v - t.dir * along) < 120 + along * .12f) all.push_back({who, p});
     };
-    if (!rules.playerOut) add(-1, player_);
+    const int self = int(&b - list.data());
+    if (!rules.playerOut && !together(self, -1)) add(-1, player_);
     for (const Bot& o : list)
-        if (o.alive && &o != &b) add(int(&o - list.data()), asPlayer(o));
+        if (o.alive && &o != &b && !together(self, int(&o - list.data()))) add(int(&o - list.data()), asPlayer(o));
     const WeaponStats& w = guns_[size_t(b.gun)];
     for (const Vec3& way : ways) {
         float nearby = 1e9f;
@@ -782,7 +783,7 @@ Hit Bots::aimAt(const Vec3& from, const Vec3& dir, float until, float k, size_t*
     Hit a;
     a.dist = until;
     for (const Bot& b : list) {
-        if (!b.alive) continue;
+        if (!b.alive || together(int(&b - list.data()), -1)) continue;
         const Vec3 v = b.j.pos + Vec3{0, 0, 100} - from;
         const float outside = norm(v - dir * dot(v, dir));
         if (dot(v, dir) < 0 || outside > 180) continue;
@@ -819,7 +820,7 @@ void Bots::hurt(Bot& target, Hit& a, const Vec3& dir, int by) {
     a.killed = true;
     a.lasted = time_ - target.tFirst;
     target.alive = false;
-    if (by >= 0) list[size_t(by)].life = rules.armor ? 150.f : 100.f;  // as the player
+    if (by >= 0 && rules.heals) list[size_t(by)].life = rules.armor ? 150.f : 100.f;  // as the player
     if (pilot) pilot->died(size_t(&target - list.data()));
     target.tDeath = target.motion.death = 0;
     target.stays = -1;
@@ -862,7 +863,7 @@ Hit Bots::strike(const Vec3& from, const Vec3& dir, const KnifeSwing& g, const W
     size_t which = 0;
     float best = 1e9f;
     for (const Bot& b : list) {
-        if (!b.alive) continue;
+        if (!b.alive || together(int(&b - list.data()), -1)) continue;
         const Vec3 v = b.j.pos + Vec3{0, 0, 100} - from;
         if (norm(v) > g.range + g.radius + 200) continue;
         const auto o = bones(b, k);

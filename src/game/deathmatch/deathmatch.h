@@ -62,7 +62,15 @@ public:
     Command drive(size_t which, const Bot& b, float dt) override;
     bool arrived(size_t which, const Bot& b) override;  // fell where there is no way out of: it comes back somewhere else
     void died(size_t which) override;
-private:
+protected:
+    struct Mind;
+    // What another match played by the same bots changes (SpikeMatch, Skirmish).
+    virtual bool areFoes(int a, int b) const { return a != b; }
+    virtual void scored(int by) { if (body(by).kills >= kKills) ended_ = true; }
+    virtual void roam(Mind& m, const Vec3& feet);  // with nobody around: where it goes next
+    virtual bool chases(const Mind&, const Vec3& /*at*/) { return true; }  // may leave what it does for somebody there
+    virtual bool busy(size_t /*which*/) const { return false; }  // it has its hands full: it neither thinks nor moves
+    size_t placeIn(const Mind& m) const { return size_t(&m - minds_.data()); }
     static constexpr float kNever = 99;
     struct Score { int kills = 0, deaths = 0, assists = 0, streak = 0, best = 0; float damage = 0; };
     // What everybody can be seen or heard doing, in this step.
@@ -103,11 +111,12 @@ private:
     size_t placeOf(int who) const { return who < 0 ? minds_.size() : size_t(who); }
     Body& body(int who) { return who < 0 ? me_ : bodies_[size_t(who)]; }
     const Body& body(int who) const { return who < 0 ? me_ : bodies_[size_t(who)]; }
+    void arrives(size_t which, const Vec3& at, BotGun gun);
+    BotGun drawnGun();
     void noise(int who, const Vec3& at, float reach);
     void look(size_t which, const Bot& b);
     void think(size_t which, Bot& b);
     void choose(size_t which, Bot& b);
-    void roam(Mind& m, const Vec3& feet);
     bool go(Mind& m, const Vec3& from, const Vec3& to, Does does, float most = 9000);
     bool hunt(Mind& m, const Vec3& feet, const Vec3& at);
     bool hide(Mind& m, const Vec3& feet, const Vec3& from);

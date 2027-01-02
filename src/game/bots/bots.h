@@ -36,6 +36,8 @@ struct BotRules {
     float corpse = 2.5f;  // seconds a dead one stays on the ground
     bool everyone = false;  // deathmatch: each one fights all the others, by Bot::foe, and the player is just one more
     bool playerOut = false;  // the same: the player is dead
+    bool heals = true;  // the same: a kill gives the life back
+    int allies = 0;  // the same, in two teams: the first ones of the list play with the player, and nobody hurts who plays with them
     std::vector<BotGun> guns{BotGun::Vandal};  // each one that appears rolls one of these; a pilot may give another
 };
 
@@ -183,6 +185,8 @@ public:
     // How each weapon goes through walls; without it the first one stops the bullet.
     std::function<BulletPath(const World&, const Vec3& from, const Vec3& dir, float range, BotGun)> crosses;
     BotPilot* pilot = nullptr;  // empty: they move by the rules
+    bool isAlly(int who) const { return who < rules.allies; }  // of the player, who is -1
+    bool together(int a, int b) const { return rules.allies > 0 && isAlly(a) == isAlly(b); }
     BotSkeleton skeleton;
     size_t points() const { return points_.size(); }
 private:

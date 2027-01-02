@@ -16,10 +16,10 @@ struct SpikeSpot {
 struct BombSite {
     std::string map, name;
     Vec3 from, to;
-    // ground: where the feet of whoever plants are. What has to be inside is the middle of the spike.
+    // ground: where the feet of whoever plants are. The spike has to touch it: those of Fracture and Pearl are as thin as a sheet, on the floor.
     bool holds(const Vec3& ground) const {
-        const float z = ground.z + 44;
-        return ground.x >= from.x && ground.x <= to.x && ground.y >= from.y && ground.y <= to.y && z >= from.z && z <= to.z;
+        constexpr float kTall = 60, kUnder = 15;
+        return ground.x >= from.x && ground.x <= to.x && ground.y >= from.y && ground.y <= to.y && ground.z + kTall >= from.z && ground.z - kUnder <= to.z;
     }
 };
 

@@ -51,6 +51,7 @@ add_library(val_rules STATIC
   src/game/rhythm/spectrum.cpp
   src/game/settings/keys.cpp
   src/game/spike/spike.cpp
+  src/game/spike_match/spike_match.cpp
   src/game/settings/settings.cpp
   src/game/ui/chat_log.cpp
   src/game/ui/crosshair.cpp
