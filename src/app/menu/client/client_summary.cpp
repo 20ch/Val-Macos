@@ -28,13 +28,14 @@ void App::clientSummary() {
     };
     // the place, far behind a blue night
     const HudImage* behind = art.find("loading:" + r.map);
-    art.rect({0, 0}, {wide, 1080}, hex(0x0B1A26));
-    art.cover(behind ? behind : c.art.find("menu"), {0, 0}, {wide, 1080}, {.16f, .3f, .4f}, 1.45f);
-    art.blur({0, 0}, {wide, 1080}, 3.2f);
+    const float tall = kit.height();
+    art.rect({0, 0}, {wide, tall}, hex(0x0B1A26));
+    art.cover(behind ? behind : c.art.find("menu"), {0, 0}, {wide, tall}, {.16f, .3f, .4f}, 1.45f);
+    art.blur({0, 0}, {wide, tall}, 3.2f);
     b.shade({0, 0}, {wide, 620}, hex(0x04405F, .74f), hex(0x0C3A52, .66f));
-    b.shade({0, 620}, {wide, 460}, hex(0x0C3A52, .66f), hex(0x1C3348, .74f));
-    b.across({0, 0}, {wide * .42f, 1080}, hex(0x0A121A, .93f), hex(0x0A121A, 0));
-    b.across({wide * .58f, 0}, {wide * .42f, 1080}, hex(0x0A121A, 0), hex(0x0A121A, .9f));
+    b.shade({0, 620}, {wide, tall - 620}, hex(0x0C3A52, .66f), hex(0x1C3348, .74f));
+    b.across({0, 0}, {wide * .42f, tall}, hex(0x0A121A, .93f), hex(0x0A121A, 0));
+    b.across({wide * .58f, 0}, {wide * .42f, tall}, hex(0x0A121A, 0), hex(0x0A121A, .9f));
     // the drawing behind the title
     for (const float s : {-1.f, 1.f}) {
         b.line({{m + s * 105, 70}, {m + s * 4, 170}, {m + s * 4, 232}, {m + s * 10, 246}}, hex(0x5AA9C4, .2f), 1);

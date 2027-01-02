@@ -78,7 +78,7 @@ void App::clientSprays() {
     const Brush b{kit, kit.art, c.art};
     HudArt& art = kit.art;
     const float wide = kit.width(), m = kit.center(), half = std::min(820.f, wide / 2 - 40);
-    b.glass({0, 0}, {wide, 1080}, hex(0x05080C, .8f));
+    b.glass({0, 0}, {wide, kit.height()}, hex(0x05080C, .8f));
     art.rect({0, 96}, {wide, 888}, hex(0x0F1B26, .985f));
     b.label(HudArt::Title, 34, {m, 145}, "EXPRESSIONS", hex(0xECE8E1), Brush::Middle);
     const bool closes = kit.zone("close", {m + half - 26, 117}, {52, 52});

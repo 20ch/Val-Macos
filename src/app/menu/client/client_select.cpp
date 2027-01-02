@@ -34,14 +34,14 @@ void App::clientPlace(float done, float alpha) {
     HudArt& art = kit.art;
     const Client::Going going = c.going.value_or(Client::Going{});
     const std::string map = textOf(going.map);
-    const float wide = art.width(), m = wide / 2, age = float(now() - c.openedAt), in = eased(age / .45f);
+    const float wide = art.width(), tall = art.height(), m = wide / 2, age = float(now() - c.openedAt), in = eased(age / .45f);
     const auto color = [&](unsigned rgb, float a = 1) { return hex(rgb, a * alpha); };
-    art.rect({0, 0}, {wide, 1080}, color(0x05090D));
+    art.rect({0, 0}, {wide, tall}, color(0x05090D));
     const HudImage* picture = art.find("loading:" + map);
     constexpr float lit = .62f;
-    art.cover(picture ? picture : art.find("mode:" + map), {0, 0}, {wide, 1080}, {.78f * lit, .95f * lit, 1.04f * lit, alpha}, 1.02f + .05f * std::min(age / 8, 1.f) + .05f * (1 - in));
-    b.across({0, 0}, {wide * .3f, 1080}, color(0x061420, .55f), color(0x061420, 0));
-    b.across({wide * .7f, 0}, {wide * .3f, 1080}, color(0x061420, 0), color(0x061420, .45f));
+    art.cover(picture ? picture : art.find("mode:" + map), {0, 0}, {wide, tall}, {.78f * lit, .95f * lit, 1.04f * lit, alpha}, 1.02f + .05f * std::min(age / 8, 1.f) + .05f * (1 - in));
+    b.across({0, 0}, {wide * .3f, tall}, color(0x061420, .55f), color(0x061420, 0));
+    b.across({wide * .7f, 0}, {wide * .3f, tall}, color(0x061420, 0), color(0x061420, .45f));
     // the large diamonds, which open from the middle
     for (const float r : {392.f, 424.f, 470.f}) {
         const float now_ = r * (1.5f - .5f * in);
@@ -66,10 +66,10 @@ void App::clientPlace(float done, float alpha) {
     art.rect({96, 1008}, {148, 2}, color(0xFFFFFF, .18f));
     b.across({96 + 148 * std::max(0.f, run - .3f), 1007}, {148 * (run - std::max(0.f, run - .3f)), 4}, color(0x35E8C6, 0), color(0x35E8C6, .95f));
     (void)done;
-    if (age < .25f) art.rect({0, 0}, {wide, 1080}, hex(0x000000, 1 - std::clamp((age - .03f) / .2f, 0.f, 1.f)));
+    if (age < .25f) art.rect({0, 0}, {wide, tall}, hex(0x000000, 1 - std::clamp((age - .03f) / .2f, 0.f, 1.f)));
     drawBurst(b, {m + 8, 500}, wide, age);
     // it goes to black before the agents come
-    if (c.leavesPlace > 0) art.rect({0, 0}, {wide, 1080}, hex(0x000000, eased(float(now() - c.leavesPlace) / .3f)));
+    if (c.leavesPlace > 0) art.rect({0, 0}, {wide, tall}, hex(0x000000, eased(float(now() - c.leavesPlace) / .3f)));
 }
 
 // Once, when the place is open.
@@ -145,7 +145,7 @@ void App::clientSelect() {
     if (locked) {
         // a wave of light when it is locked
         const float since = float(time - chosen.lockedAt);
-        if (since < .5f) art.rect({0, 0}, {wide, 1080}, hex(0xFFFFFF, .35f * (1 - since / .5f)));
+        if (since < .5f) art.rect({0, 0}, {wide, kit.height()}, hex(0xFFFFFF, .35f * (1 - since / .5f)));
     }
 
     // what is left to do today, as in the lobby
@@ -349,5 +349,5 @@ void App::clientSelect() {
     for (int k = 0; k < 5; k++) b.diamond({wide - 58 - 37.5f * float(k), 1033}, 9, hex(0xFFFFFF, (age > 2.5f + 1.7f * float(k) || locked ? 1.f : .35f) * in));
     clientChat();
     // the scene comes out of black
-    if (age < .6f) art.rect({0, 0}, {wide, 1080}, hex(0x000000, 1 - eased(age / .6f)));
+    if (age < .6f) art.rect({0, 0}, {wide, kit.height()}, hex(0x000000, 1 - eased(age / .6f)));
 }
