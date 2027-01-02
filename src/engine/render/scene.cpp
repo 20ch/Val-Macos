@@ -468,9 +468,7 @@ float Scene::study() {
     return v;
 }
 
-void Scene::draw(Renderer& v, const Camera& cam, const Light& light) {
-    ID3D11DeviceContext* x = v.ctx();
-    visiblePieces = calls = 0;
+void Scene::bind(ID3D11DeviceContext* x) {
     x->IASetInputLayout(il_.Get());
     x->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
     x->PSSetSamplers(0, 1, sa_.GetAddressOf());
@@ -481,6 +479,12 @@ void Scene::draw(Renderer& v, const Camera& cam, const Light& light) {
     x->PSSetShaderResources(8, 1, dataP);
     x->VSSetConstantBuffers(0, 1, cb_.GetAddressOf());
     x->PSSetConstantBuffers(0, 1, cb_.GetAddressOf());
+}
+
+void Scene::draw(Renderer& v, const Camera& cam, const Light& light) {
+    ID3D11DeviceContext* x = v.ctx();
+    visiblePieces = calls = 0;
+    bind(x);
     x->OMSetBlendState(nullptr, nullptr, ~0u);
     if (!shadowReady_) makeShadow(v);
     if (!v.targets()) return;
@@ -519,9 +523,21 @@ void Scene::draw(Renderer& v, const Camera& cam, const Light& light) {
     x->VSSetShader(vs_.Get(), nullptr, 0);
     x->PSSetShader(ps_.Get(), nullptr, 0);
     drawGroups(v, sky_, Pass::Color);
+}
+
+// What one sees through: after the bots and what lies around, so that they are seen behind the glass and with its color.
+void Scene::drawClear(Renderer& v) {
+    if (transp_.empty() && effects_.empty()) return;
+    ID3D11DeviceContext* x = v.ctx();
+    bind(x);
+    x->RSSetState(rs_.Get());
+    x->PSSetShaderResources(3, 1, srvS_.GetAddressOf());
+    x->OMSetDepthStencilState(reads_.Get(), 0);
+    x->VSSetShader(vs_.Get(), nullptr, 0);
+    x->PSSetShader(ps_.Get(), nullptr, 0);
     x->OMSetBlendState(blend_.Get(), nullptr, ~0u);
     drawGroups(v, transp_, Pass::Color);
-    if (ver == 11) {
+    if (study() == 11) {
         // study: without effects, to measure their cost
         x->OMSetBlendState(nullptr, nullptr, ~0u);
         return;

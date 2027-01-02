@@ -14,7 +14,7 @@ void World::add(const Vec3& a, const Vec3& b, const Vec3& c, int who, int surfac
         return;  // discards triangles with no area or invalid
     tri_.push_back({a, b, c, std::min({a.z, b.z, c.z}), std::max({a.z, b.z, c.z}), std::min({a.x, b.x, c.x}),
         std::max({a.x, b.x, c.x}), std::min({a.y, b.y, c.y}), std::max({a.y, b.y, c.y}), static_cast<unsigned char>(who),
-        static_cast<unsigned char>(surface), static_cast<unsigned char>(part + 1)});
+        static_cast<unsigned char>(surface & (kClear - 1)), static_cast<unsigned char>(part + 1), (surface & kClear) != 0});
     if (size_t(part + 1) >= parts_.size()) parts_.resize(size_t(part + 2));
 }
 
@@ -346,5 +346,16 @@ bool World::sees(Vec3 from, Vec3 until) const {
         const float b = dot(o, d) / away, h = b * b - c;
         if (h > 0 && b < 0 && -b - std::sqrt(h) < away) return false;
     }
-    return !raycast(from, until).found;
+    return !hides(from, until);
+}
+
+bool World::hides(Vec3 from, Vec3 until) const {
+    bool found = false;
+    float nearest = 1;
+    along(from, until - from, false, nearest, [&](const Tri& t, float, const Vec3&) {
+        if (t.clear) return;
+        found = true;
+        nearest = 0;
+    });
+    return found;
 }

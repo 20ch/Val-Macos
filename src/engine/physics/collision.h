@@ -19,7 +19,8 @@ struct GroundContact {
     bool found = false;
 };
 
-// surface: the game's surface type (EAresSurfaceType)
+// surface: the game's surface type (EAresSurfaceType); plus kClear in the files and in World::add: glass, which one sees through
+inline constexpr int kClear = 128;
 struct RayHit {
     float t = 1;
     Vec3 n;
@@ -58,6 +59,7 @@ public:
     struct Veil { Vec3 center; float radius = 0; };
     std::vector<Veil> veils;
     bool sees(Vec3 from, Vec3 until) const;
+    bool hides(Vec3 from, Vec3 until) const;  // something that is not glass stands between; the smokes do not count
     size_t triangles() const { return tri_.size(); }
 private:
 
@@ -67,6 +69,7 @@ private:
         unsigned char who;
         unsigned char surface;
         unsigned char part = 0;  // plus one
+        bool clear = false;
         uint32_t body = 0;  // triangles joined by their corners are one solid
     };
 

@@ -144,7 +144,7 @@ bool Bots::hideout(Bot& b, const World& m, const Vec3& eye, const Vec3& p) {
     for (float w : {150.f, 250.f})
         for (float s : {1.f, -1.f}) {
             const Vec3 q = p + side * (w * s);
-            if (!m.raycast(eye, q + high).found || !m.raycast(eye, q + middle).found) continue;
+            if (!m.hides(eye, q + high) || !m.hides(eye, q + middle)) continue;
             if (m.raycast(p + middle, q + middle, true).found || !m.raycast(q + Vec3{0, 0, 60}, q - Vec3{0, 0, 70}, true).found
                 || m.deeper(q + Vec3{0, 0, 60}, 42, 150).background > 1)
                 continue;
@@ -630,7 +630,7 @@ void Bots::walk(Bot& b, const World& m, const Vec3& eye, bool looks, float dt, C
     if (looks)
         b.blocked = m.raycast(b.j.pos + Vec3{0, 0, 100}, ahead + Vec3{0, 0, 100}, true).found
             || !m.raycast(ahead + Vec3{0, 0, 60}, ahead - Vec3{0, 0, 70}, true).found
-            || (b.mode != Peeking && m.raycast(eye, b.j.pos + dir * 100 + Vec3{0, 0, 150}).found);
+            || (b.mode != Peeking && m.hides(eye, b.j.pos + dir * 100 + Vec3{0, 0, 150}));
     if (b.blocked) {
         b.blocked = false;
         if (b.mode == MoveAfterShooting) b.side = -b.side;

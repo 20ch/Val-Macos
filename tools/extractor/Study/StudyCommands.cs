@@ -6,6 +6,13 @@ using CUE4Parse.FileProvider;
 // Commands to study the game files; the application does not use them.
 static class StudyCommands {
     public static int Run(DefaultFileProvider p, string[] args) {
+        if (args[0] == "raw") {  // study: the files as they come, such as the .ini: raw <part of the name> <folder>
+            foreach (var f in p.Files.Values.Where(f => f.Path.Contains(args[1], StringComparison.OrdinalIgnoreCase)).Take(200)) {
+                Console.WriteLine($"{f.Size}\t{f.Path}");
+                if (args.Length > 2) File.WriteAllBytes(Path.Combine(Directory.CreateDirectory(args[2]).FullName, f.Path.Replace('/', '_')), f.Read());
+            }
+            return 0;
+        }
         if (args[0] == "search")
             foreach (var f in p.Files.Keys.Where(k => args.Skip(1).All(a => k.Contains(a, StringComparison.OrdinalIgnoreCase)))
                 .OrderBy(k => k).Take(200000))

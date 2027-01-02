@@ -134,7 +134,23 @@ sealed partial class Map(DefaultFileProvider game, string code) {
     // class, and a loose model of the map (StaticMeshActor) uses those of the model until it says otherwise.
     static FStructFallback? Body(UStaticMeshComponent c, UBodySetup body) =>
         c.GetOrDefault("bUseDefaultCollision", c.Outer?.Load()?.ExportType == "StaticMeshActor")
-            ? body.GetOrDefault<FStructFallback?>("DefaultInstance") : c.GetOrDefault<FStructFallback?>("BodyInstance");
+            ? body.GetOrDefault<FStructFallback?>("DefaultInstance") : OwnBody(c);
+
+    // The piece of an actor only writes what it changes of the one it was made from, and inside BodyInstance too: the tufts of grass say "Custom", and
+    // that the player goes through them is written in their blueprint.
+    static FStructFallback? OwnBody(UStaticMeshComponent c) {
+        FStructFallback? whole = null;
+        UObject? a = c;
+        for (var k = 0; k < 8 && a != null; k++, a = a.Template?.Load()) {
+            if (a.Properties.FirstOrDefault(v => v.Name.Text == "BodyInstance")?.Tag?.GetValue(typeof(FStructFallback)) is not FStructFallback one) continue;
+            whole ??= new FStructFallback();
+            foreach (var v in one.Properties)
+                if (!whole.Properties.Exists(w => w.Name.Text == v.Name.Text)) whole.Properties.Add(v);
+            // a profile with a name brings its own answers, whatever was there before
+            if (one.Properties.Exists(v => v.Name.Text == "CollisionProfileName") && one.GetOrDefault<FName>("CollisionProfileName").Text != "Custom") break;
+        }
+        return whole;
+    }
 
     // Decides whether the piece blocks the character, from the collision responses recorded in it.
     static bool BlocksPlayer(UStaticMeshComponent c, UBodySetup body) {
@@ -143,7 +159,8 @@ sealed partial class Map(DefaultFileProvider game, string code) {
         if (bi.GetOrDefault<FName>("CollisionEnabled").Text is var e && (e.EndsWith("NoCollision") || e.EndsWith("PhysicsOnly")))
             return false;
         if (bi.GetOrDefault<FName>("CollisionProfileName")
-            .Text is "NoCollision" or "IgnoreOnlyPawn" or "OverlapOnlyPawn" or "OverlapAll" or "OverlapAllDynamic" or "Trigger")
+            .Text is "NoCollision" or "IgnoreOnlyPawn" or "OverlapOnlyPawn" or "OverlapAll" or "OverlapAllDynamic" or "Trigger" or "WorldVisCollision"
+            or "AudioZoneTrigger" or "ExpandedProjectile" or "PawnMovementAbility" or "PawnIgnoreAll" or "Water" or "Ragdoll" or "CharacterMesh")
             return false;
         foreach (var r in bi.GetOrDefault<FStructFallback?>("CollisionResponses")?.GetOrDefault<FStructFallback[]>(
             "ResponseArray", []) ?? [])
@@ -159,7 +176,8 @@ sealed partial class Map(DefaultFileProvider game, string code) {
         if (bi?.GetOrDefault<FName>("CollisionEnabled").Text is {} e && (e.EndsWith("NoCollision") || e.EndsWith("PhysicsOnly")))
             return true;
         if (bi?.GetOrDefault<FName>("CollisionProfileName")
-            .Text is "NoCollision" or "OverlapOnlyPawn" or "OverlapAll" or "OverlapAllDynamic" or "Trigger" or "InvisibleWall" or "InvisibleWallDynamic" or "Ragdoll" or "UI")
+            .Text is "NoCollision" or "OverlapOnlyPawn" or "OverlapAll" or "OverlapAllDynamic" or "Trigger" or "InvisibleWall" or "InvisibleWallDynamic" or "Ragdoll" or "UI"
+            or "WorldInvisibleCollision" or "AudioZoneTrigger" or "ExpandedProjectile" or "PawnMovementAbility" or "PawnIgnoreAll")
             return true;
         return ChannelIgnores(c, body);
     }
@@ -183,6 +201,29 @@ sealed partial class Map(DefaultFileProvider game, string code) {
             yield return Vector3.Transform(f[mirrored ? i + 2 : i + 1], m);
             yield return Vector3.Transform(f[mirrored ? i + 1 : i + 2], m);
         }
+    }
+
+    // What walks touches the simple shapes of a model, and what is shot its triangles (DefaultShapeComplexity, in DefaultEngine.ini), unless the
+    // model says otherwise: a heap of snow or a bush without simple shapes is walked through.
+    static bool IsSolid(UBodySetup b) => b.CollisionTraceFlag == ECollisionTraceFlag.CTF_UseComplexAsSimple
+        || b.AggGeom is {} g && g.ConvexElems.Length + g.BoxElems.Length + g.SphereElems.Length + g.SphylElems.Length > 0;
+
+    // A capsule along its third axis; without length, a sphere.
+    static void Round(List<Vector3> l, Matrix4x4 m, float radius, float length) {
+        const int around = 12, rings = 8;
+        Vector3 At(int ring, int k) {
+            var (up, side) = MathF.SinCos(MathF.PI * ring / rings - MathF.PI / 2);
+            var (y, x) = MathF.SinCos(MathF.Tau * k / around);
+            return Vector3.Transform(new Vector3(x * side * radius, y * side * radius, up * radius + (ring * 2 < rings ? -length / 2 : ring * 2 > rings ? length / 2 : 0)), m);
+        }
+        var from = l.Count;
+        for (var ring = 0; ring < rings; ring++)
+            for (var k = 0; k < around; k++) {
+                Vector3 a = At(ring, k), b = At(ring, k + 1), c = At(ring + 1, k), d = At(ring + 1, k + 1);
+                if (ring > 0) l.AddRange([a, b, d]);
+                if (ring < rings - 1) l.AddRange([a, d, c]);
+            }
+        Outward(l, from);
     }
 
     Vector3[] Shape(UStaticMesh sm, UBodySetup b) {
@@ -209,7 +250,8 @@ sealed partial class Map(DefaultFileProvider game, string code) {
                         (i & 4) != 0 ? h.Z : -h.Z), m));
                 Outward(l, from);
             }
-            if (g.SphereElems.Length + g.SphylElems.Length > 0) Ignore("collision sphere or capsule");
+            foreach (var x in g.SphereElems) Round(l, Matrix(new FTransform(FRotator.ZeroRotator, x.Center, FVector.OneVector)), x.Radius, 0);
+            foreach (var x in g.SphylElems) Round(l, Matrix(new FTransform(x.Rotation, x.Center, FVector.OneVector)), x.Radius, x.Length);
         } else if (sm.RenderData?.LODs is { Length: > 0 } lods) {
             var lod = lods[Math.Clamp(sm.LODForCollision, 0, lods.Length - 1)];
             if (lod.SkipLod) lod = lods.FirstOrDefault(q => !q.SkipLod);
@@ -248,6 +290,26 @@ sealed partial class Map(DefaultFileProvider game, string code) {
         }
         return materialSurface[name] = r;
     }
+    // Glass: bots and the sun see through it, and it still stops or slows the bullets. In the surface of each triangle, kClear of collision.h.
+    const byte Clear = 128;
+    readonly Dictionary<string, bool> clear = [];
+    bool IsClear(UMaterialInterface? m) {
+        if (m == null) return false;
+        var name = m.GetPathName();
+        if (clear.TryGetValue(name, out var already)) return already;
+        EBlendMode? blend = null;
+        UObject? a = m;
+        for (var k = 0; k < 12 && a != null && blend == null; k++) {
+            if (a is UMaterial u) blend = u.BlendMode;
+            else if (a is UMaterialInstance { BasePropertyOverrides: { bOverride_BlendMode: true } o }) blend = o.BlendMode;
+            a = a.GetOrDefault<FPackageIndex?>("Parent")?.Load();
+        }
+        return clear[name] = blend is EBlendMode.BLEND_Translucent or EBlendMode.BLEND_Additive or EBlendMode.BLEND_AlphaComposite
+            && !m.Name.Contains("Frost", StringComparison.OrdinalIgnoreCase) && !m.Name.Contains("Opaque", StringComparison.OrdinalIgnoreCase);
+    }
+    bool IsClear(UStaticMeshComponent c, UStaticMesh sm) =>
+        Enumerable.Range(0, sm.StaticMaterials?.Length ?? 0) is var all && all.Any() && all.All(i => IsClear(MaterialOf(c, sm, i)));
+
     static UMaterialInterface? MaterialOf(UStaticMeshComponent c, UStaticMesh sm, int i) {
         var per = c.GetOrDefault<FPackageIndex[]>("OverrideMaterials", []);
         if (i < per.Length && per[i] is { IsNull: false } p) return p.Load() as UMaterialInterface;
@@ -256,14 +318,14 @@ sealed partial class Map(DefaultFileProvider game, string code) {
 
     // What the piece or its model imposes on every material.
     static byte? Anchored(UStaticMeshComponent c, UBodySetup? b) =>
-        Surface(c.GetOrDefault<FStructFallback?>("BodyInstance")?.GetOrDefault<FPackageIndex?>("PhysMaterialOverride"))
+        Surface(OwnBody(c)?.GetOrDefault<FPackageIndex?>("PhysMaterialOverride"))
         ?? Surface(b?.GetOrDefault<FPackageIndex?>("PhysMaterial"));
 
     void Collide(UStaticMeshComponent c) {
         var sm = c.GetOrDefault<FPackageIndex?>("StaticMesh")?.Load<UStaticMesh>();
         var b = sm?.BodySetup?.Load<UBodySetup>();
         if (sm == null || b == null || c is USplineMeshComponent) return;
-        var player = BlocksPlayer(c, b);
+        var player = IsSolid(b) && BlocksPlayer(c, b);
         var bullet = !IgnoresBullet(c, b);
         if (!player && !bullet) return;
         if (c.Outer?.Load()?.GetOrDefault("bActorEnableCollision", true) == false) return;
@@ -281,13 +343,31 @@ sealed partial class Map(DefaultFileProvider game, string code) {
         var f = Shape(sm, b);
         var m = InWorld(c);
         var type = c.Outer?.Load()?.ExportType ?? "";
+        if (Environment.GetEnvironmentVariable("EXTRACTOR_NEAR") is { Length: > 0 } near) {
+            // study: what collides close to a place, "x y z radius", and why
+            var q = near.Split(' ').Select(v => float.Parse(v, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
+            var all = c is UInstancedStaticMeshComponent many ? many.GetInstances().Select(i => Matrix(i.TransformData) * m).ToList() : [m];
+            var steep = 0;
+            var found = 0;
+            foreach (var at in all) {
+                var l = Placed(f, at).ToList();
+                for (var i = 0; i + 2 < l.Count; i += 3) {
+                    if (Vector3.Distance((l[i] + l[i + 1] + l[i + 2]) / 3, new Vector3(q[0], q[1], q[2])) > q[3]) continue;
+                    found++;
+                    if (MathF.Abs(Vector3.Normalize(Vector3.Cross(l[i + 1] - l[i], l[i + 2] - l[i])).Z) < .7f) steep++;
+                }
+            }
+            if (found > 0) Console.WriteLine($"NEAR\t{sm.GetPathName()}\t{c.ExportType} of {type}\tplayer {player} bullet {bullet}\t{found} of {f.Length / 3} triangles, {steep} steep\t{b.CollisionTraceFlag}"
+                + $"\tpiece {Newtonsoft.Json.JsonConvert.SerializeObject(c.GetOrDefault<FStructFallback?>("BodyInstance"), Newtonsoft.Json.Formatting.None)}\tdefault {c.GetOrDefault("bUseDefaultCollision", false)} {Newtonsoft.Json.JsonConvert.SerializeObject(b.GetOrDefault<FStructFallback?>("DefaultInstance"), Newtonsoft.Json.Formatting.None)}"
+                + $"\tproperties {string.Join(" ", c.Properties.Select(v => v.Name.Text))}");
+        }
         if (type.Contains("PlayerKillVolume")) {
             var q = f.Select(v => Vector3.Transform(v, m)).ToArray();
             if (q.Length > 0) fallZones.Add((q.Aggregate(Vector3.Min), q.Aggregate(Vector3.Max)));
             return;
         }
         if (PartOf(c) is var part and >= 0) {
-            var on = Anchored(c, b) ?? MaterialSurface(MaterialOf(c, sm, 0));
+            var on = (byte)((Anchored(c, b) ?? MaterialSurface(MaterialOf(c, sm, 0))) | (IsClear(c, sm) ? Clear : 0));
             this.parts[part].Faces.AddRange(Placed(f, m));
             this.parts[part].Who.AddRange(Enumerable.Repeat((!bullet ? (byte)1 : player ? (byte)0 : (byte)2, on), f.Length / 3));
             return;
@@ -300,13 +380,14 @@ sealed partial class Map(DefaultFileProvider game, string code) {
         var surfaces = !bullet ? playerSurface : player ? collisionSurface : bulletSurface;
         var anchored = Anchored(c, b);
         var one = new List<byte>();
-        if (anchored == null && segments.TryGetValue(sm.GetPathName(), out var parts))
+        if (segments.TryGetValue(sm.GetPathName(), out var parts))
             foreach (var (nv, mat) in parts) {
-                var q = MaterialSurface(MaterialOf(c, sm, mat));
+                var made = MaterialOf(c, sm, mat);
+                var q = (byte)((anchored ?? MaterialSurface(made)) | (IsClear(made) ? Clear : 0));
                 for (var k = 0; k < nv / 3; k++) one.Add(q);
             }
         else {
-            var q = anchored ?? MaterialSurface(MaterialOf(c, sm, 0));
+            var q = (byte)((anchored ?? MaterialSurface(MaterialOf(c, sm, 0))) | (IsClear(c, sm) ? Clear : 0));
             for (var k = 0; k < f.Length / 3; k++) one.Add(q);
         }
         if (c is UInstancedStaticMeshComponent ism)

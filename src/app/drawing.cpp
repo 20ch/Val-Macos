@@ -22,6 +22,7 @@ void App::renderWorld(bool advance) {
     ID3D11ShaderResourceView* reflection = level.hasMap ? scene.reflection() : weapon.reflection();
     if (botsActive())
         botRenderer.draw(renderer, bots, drawAlpha, view, light, level.world(), sun, level.hasSun(), level.air, reflection, advance ? dt : 0.f);
+    if (level.hasMap) scene.drawClear(renderer);
     const Vec3 air = level.air.at(view.eye - Vec3{0, 0, AirLight::kBelowEyes});
     impacts.draw(renderer, view, light, air, sunVisible, sun, reflection, advance ? dt : 0.f);
     const SpikeView::Frame spikeFrame{view, light, air, sunVisible, sun, reflection, advance ? dt : 0.f};

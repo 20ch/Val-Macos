@@ -9,6 +9,7 @@ class Scene {
 public:
     bool init(Renderer& v, const MapCpu& m, std::string& error);
     void draw(Renderer& v, const Camera& cam, const Light& light);
+    void drawClear(Renderer& v);  // glass, light shafts and water: once everything solid is drawn
     ID3D11ShaderResourceView* reflection() const { return srvR_.Get(); }
     static float study();  // VAL_VIEW; 1 to 9 show raw data, without the tone curve
     int visiblePieces = 0, calls = 0;
@@ -58,6 +59,7 @@ private:
     // Depth: only the solid part of the scene, so that what ends up covered costs no light
     enum class Pass { Shadow, Depth, Color };
     void findVisible(const float vp[16], const Camera& cam, float width);
+    void bind(ID3D11DeviceContext* x);
     void drawGroups(Renderer& v, const std::vector<Group>& gs, Pass pass);
     void makeShadow(Renderer& v);
     std::vector<Mesh> meshes_;

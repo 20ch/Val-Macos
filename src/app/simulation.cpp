@@ -340,7 +340,7 @@ void App::updateWeapons() {
     if (!bots.fallen) camera.fovH = zoomedFov();
     // looking for the sun through a whole map is slow: again only after some steps
     if (const Vec3 moved = camera.eye - sunFrom; level.hasSun() && dot(moved, moved) > 25 * 25) {
-        sunTarget = world.raycast(camera.eye, camera.eye + level.map.sun * 30000).found ? 0.f : 1.f;
+        sunTarget = world.hides(camera.eye, camera.eye + level.map.sun * 30000) ? 0.f : 1.f;
         sunFrom = camera.eye;
     }
     sunVisible += (sunTarget - sunVisible) * std::min(1.f, dt * 8);

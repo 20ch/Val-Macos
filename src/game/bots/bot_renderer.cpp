@@ -209,7 +209,7 @@ void BotRenderer::draw(Renderer& v, const Bots& bots, float k, const Camera& cam
         // looking for the sun through a whole map is slow: again only after some steps
         SunSeen& seen = sun_[which];
         if (const Vec3 moved = chest - seen.from; !seen.known || dot(moved, moved) > 25 * 25)
-            seen = {chest, hasSun && world.raycast(chest, chest + sun * 30000).found ? 0.f : 1.f, true};
+            seen = {chest, hasSun && world.hides(chest, chest + sun * 30000) ? 0.f : 1.f, true};
         q.sun[3] = seen.sun;
         pi_.climb(x, pi_.cb.Get(), &q, sizeof q);
         PaintFrame qp;
