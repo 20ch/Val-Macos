@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <cmath>
 #include <utility>
+#include <optional>
 
 namespace {
     constexpr float kRad = .0174532925f, kWaits = .22f;  // EquipQueueTime of the abilities
