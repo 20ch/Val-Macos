@@ -302,6 +302,9 @@ void App::pollAgents() {
     std::vector<int> used;
     for (const Bot& b : bots.list)
         if (b.exists || bots.rules.everyone) used.push_back(b.agent);
+    // who plays a match is the same one from its start to its end, also while it is out
+    for (int i = 0; brawl && i < bots.rules.living; i++)
+        if (const int a = brawl->agentOf(size_t(i)); a >= 0) used.push_back(a);
     pool.step(used, bots.rules.living, test.on && elapsed() < 1);  // a test starts with every agent ready
     pool.wear(agentInUse);
     bots.agents = pool.bodies();
