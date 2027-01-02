@@ -1,156 +1,233 @@
 <div align="center">
 
-<img src="assets/logo.png" width="140" alt="Val-Macos">
+<img src="assets/readme/banner.png" alt="Val-Macos, the aim and skins trainer, native on your Mac">
 
-# Val-Macos
+<br>
 
-**An aim and skins trainer with the feel, the weapons and the look of VALORANT, on your Mac.**<br>
-No Windows, no Vanguard, and VALORANT does not have to be installed.
+[![Build](https://img.shields.io/github/actions/workflow/status/20ch/Val-Macos/build.yml?branch=main&style=for-the-badge&label=build&labelColor=0f1923&color=24c8a0)](https://github.com/20ch/Val-Macos/actions/workflows/build.yml)
+[![Version](https://img.shields.io/github/v/release/20ch/Val-Macos?style=for-the-badge&label=version&labelColor=0f1923&color=ff4655)](https://github.com/20ch/Val-Macos/releases/latest)
+![macOS 14 or newer](https://img.shields.io/badge/macOS-14%2B-ece8e1?style=for-the-badge&logo=apple&logoColor=ece8e1&labelColor=0f1923)
+![Apple silicon](https://img.shields.io/badge/Apple-silicon-ece8e1?style=for-the-badge&labelColor=0f1923)
 
-<p>
-<img alt="macOS 14 or newer" src="https://img.shields.io/badge/macOS-14%2B-0f1923?style=flat-square&logo=apple&logoColor=white">
-<img alt="Apple silicon" src="https://img.shields.io/badge/Apple%20silicon-only-0f1923?style=flat-square">
-<img alt="C++20 and Direct3D 11" src="https://img.shields.io/badge/C%2B%2B20-Direct3D%2011%20on%20Metal-0f1923?style=flat-square">
-<img alt="GPL 3.0" src="https://img.shields.io/badge/License-GPL%203.0-ff4655?style=flat-square">
-</p>
-
-[Install](#install) · [Play](#play) · [Update](#update) · [How it works](#how-it-works) · [Problems](#problems) · [Credits](#credits)
-
-<img src="assets/screenshot.jpg" width="900" alt="Jett with the gold Prime Vandal on Ascent, thirteen kills in, in front of Raze">
+**[Install](#install)** · **[What is in it](#what-is-in-it)** · **[Play](#play)** · **[Updates](#updates)** · **[Problems](#problems)** · **[For developers](#for-developers)**
 
 </div>
 
-## What is in it
-
-- **The 13 maps**, with their light, their doors, their glass, their ropes and ziplines and the teleporters of Bind, to walk, to train or to fight in
-- **Every weapon and skin**, at any of its levels, with its animations, sounds, effects, kill banners and finishers
-- **More than 200 drills** on the 13 maps, ready to play: takes, executes, retakes, post plants, operators, pistol rounds and sites to hold. And an editor to make your own: attack or defense, with or without the spike, and a code to share them
-- **Deathmatch** on any of the maps, to 40 kills or for 9 minutes: up to 13 bots that fight each other as much as you, with their own sight, hearing and memory
-- **Bots** that peek, sidestep, listen and trade
-- **Minimap**, with the names of the places, what you see and the enemies in sight. It can be turned off
-- **Jett**, with her four abilities
-- **A main menu** as the one of the game, with its music: lobby, queue, the choice of the agent in 3D, both teams, missions, career, collection and store. It stays on your Mac
-- **Ranks**, from Iron to Radiant: five placement matches, and then every match you find from the lobby moves your rating. Better bots give more
-- **Every gun buddy**, which swings from your weapons
-- **Rhythm mode**: orbs to shoot, to the music of a video.
-
 ## Install
 
-You need a Mac with Apple silicon, macOS 14 or newer and **50 GB free**. Paste this in Terminal:
+Paste this in Terminal:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/20ch/Val-Macos/main/mac/install.sh | zsh
 ```
 
-**Val-Macos** opens, and its window does the rest:
+<table>
+<tr>
+<td width="52%">
 
-1. Paste the **AES key** of the current version of VALORANT: `0x` and 64 hexadecimal digits. This project does not provide it.
-2. Press **START**. The key is tried first, and then the files of VALORANT are downloaded: 32 GB, once. It can be paused or closed, and goes on from
-   where it was.
-3. Press **PLAY**. The first time, it reads the maps, the weapons and the sounds, which takes about a minute.
+**1.** Paste your **AES key**, the one of the current version of VALORANT: `0x` and 64 hexadecimal digits. This project does not provide it.
 
-There is nothing else to install: no Wine, no Rosetta, no Homebrew.
+**2.** Press **START**. The key is tried first, and then the files of the game come from the servers of Riot: 32 GB, once. Pause it or close it whenever you want.
+
+**3.** Press **PLAY**. The first time, the game gets ready in about a minute.
+
+</td>
+<td width="48%">
+
+<img src="assets/readme/launcher.png" alt="The window of Val-Macos, asking for the key">
+
+</td>
+</tr>
+</table>
+
+You need a Mac with **Apple silicon**, **macOS 14** or newer and **50 GB free**. Nothing else has to be installed.
 
 <details>
-<summary>Without Terminal</summary>
+<summary><b>I prefer to download it</b></summary>
+<br>
 
-Download `Val-Macos-mac.zip` from the [last release](https://github.com/20ch/Val-Macos/releases/latest), open it and move the application to Applications. macOS
-does not know who made it, so the first time it says it cannot be opened: go to System Settings, Privacy & Security, and press *Open Anyway*.
+Take `Val-Macos-mac.zip` from the [last release](https://github.com/20ch/Val-Macos/releases/latest), open it and move Val-Macos to Applications.
+
+The application is not signed with an account of Apple, so the first time macOS says that it cannot be opened: go to **System Settings → Privacy & Security** and press
+**Open Anyway**. With the line of Terminal this does not happen.
 
 </details>
 
-**Coming from a version before 2.00?** The same line, or `git pull && mac/install.sh`. Your files, settings, rank and drills are used where they are, and nothing is
-downloaded again.
+<details>
+<summary><b>I had Val-Macos before 2.00, with Wine</b></summary>
+<br>
 
-To uninstall, delete `Val-Macos` from Applications and `~/Library/Application Support/Val-Macos`.
+Use the same line, or `git pull && mac/install.sh` in its folder. Your files, settings, rank and drills are used where they are, and nothing is downloaded again.
 
-## Play
+</details>
 
-| Key | | Key | |
-| --- | --- | --- | --- |
-| `B` | Buy menu | `C` | Smoke, hold to bend it |
-| `Esc` | Match, Collection and settings | `Q` | Updraft |
-| `F5` | Start the drill again | `E` | Tailwind, and again to dash |
-| `F` | Use a door | `X` | Blade Storm |
-| `Y` | Inspect the weapon | `Space` | Jump, hold to glide |
-| `Tab` | Scoreboard | `4` | Hold to defuse |
-| `Enter` | Chat, with everything that was said | `G` | Plant the spike, in the editor |
+<details>
+<summary><b>I want to remove it</b></summary>
+<br>
 
-They can be changed in the Controls page.
+Delete Val-Macos from Applications, and the folder `~/Library/Application Support/Val-Macos`, where everything else is.
 
-- **Skins:** Collection, in the main menu or with `Esc`. A new skin takes a few seconds the first time. All of them at once take about
-  20 GB: what the variants of a skin have in common is kept only once, compressed.
-- **Maps:** Ascent opens first, and the other twelve are read from your VALORANT while the menu is open, in a minute or two: 5 GB. After them comes how each agent is chosen, another gigabyte. `F` takes a rope
-  or a zipline, looking up or down chooses the way, and `F` or a jump lets go.
-- **Sprays:** `T` paints the last one, and holding it opens the wheel. They are chosen in the Collection.
-- **Ready drills:** `PLAY`, `CHANGE DRILL`, by site, and then `START`. `CHANGE MODE` has the deathmatch. In a match, `Esc`. Rhythm and the skins range are in the same page. *Main take*, *Site execute*, *Through Tree*, *Post plant*, *Operators*, *Pistol round*... The bots hold real
-  angles, and each round draws some of them: they peek, walk out, jump or crouch, hear your steps, fall back and, after the plant, come to defuse.
-- **Your own drill:** choose *Walk the map*, press `Esc` and open the editor in the Match page. Place the bots, say where they look and where they
-  come out, and mark where you start.
-- **Your own song:** in the Rhythm mode, press *New song from a video* and choose an MP4 with music, such as a music video. The orbs are placed by
-  themselves, from what it hears: shoot the taps on time and keep firing on the holds. Move them in the editor, or just play. *Show the Video* puts the video behind them.
-- **If it stutters:** lower the resolution in the Video page.
+</details>
 
-Your settings, drills and songs are in `~/Library/Application Support/Val-Macos`, or in the folder of before if you come from an older version.
+## What is in it
 
-## Update
-
-Val-Macos updates by itself: a new version is downloaded while you play, and opens the next time, or right away with *Update and restart* in the lobby.
-
-After a patch of VALORANT, hold **Option** (⌥) while Val-Macos opens, and press *Check for new files*. Only what changed is downloaded. Some patches change the
-key: the window says so and asks for the new one.
-
-## How it works
-
-```
-Val-Macos.app ─▶ the game, in C++ and Direct3D 11 ─▶ DXMT ─▶ Metal
-                   │  asks for a map, a weapon, a skin
-                   ▼
-  valorant/ ─▶ the extractor ─▶ data/
-```
-
-Everything in it runs on Apple silicon. The game draws with Direct3D 11, which [DXMT](https://github.com/3Shain/dxmt) turns into Metal, with the window, the sound, the
-mouse and the keyboard of macOS. The files of VALORANT come from the same public servers as the ones of the Riot Client, and are only read.
-
-| Folder | |
-| --- | --- |
-| `src/engine`, `src/game`, `src/app` | Video, sound and collision; weapons, bots and modes; menus and main loop |
-| `tools/extractor` | Reads the files of VALORANT |
-| `src/platform/mac` | What macOS does in the place of Windows: window, sound, launcher and updates |
-| `mac` | The installer, and `mac/build.sh`, which builds the application |
-| `tests` | Automatic tests, run by GitHub on every change |
-
-More in [Architecture](docs/ARCHITECTURE.md), [Testing](docs/TESTING.md), [Adding an agent](docs/NEW_AGENT.md),
-[Adding a mode](docs/NEW_MODE.md) and [Beatmaps](docs/BEATMAPS.md).
-
-## Problems
+<table>
+<tr>
+<td width="50%"><img src="assets/readme/fight.jpg" alt="A headshot with the Elderflame Vandal on Ascent"></td>
+<td width="50%"><img src="assets/readme/collection.jpg" alt="The Elderflame Vandal in the Collection, with its variants and levels"></td>
+</tr>
+<tr>
+<td><b>Fights</b><br>Up to 13 bots that peek, listen, remember and trade. Deathmatch on any map, where they also fight each other.</td>
+<td><b>Every weapon and skin</b><br>With all their variants and levels: animations, sounds, effects, kill banners, finishers and gun buddies.</td>
+</tr>
+<tr>
+<td><img src="assets/readme/agents.jpg" alt="Jett in the choice of the agent"></td>
+<td><img src="assets/readme/lobby.jpg" alt="The lobby"></td>
+</tr>
+<tr>
+<td><b>All the agents</b><br>Chosen in 3D, with their animations and what they carry. Jett can be played with her four abilities.</td>
+<td><b>The whole client</b><br>Lobby, queue, missions, career, store and ranks from Iron to Radiant. All of it stays on your Mac.</td>
+</tr>
+</table>
 
 | | |
 | --- | --- |
-| *SOMETHING IS MISSING* when it opens | `Enter` tries again. The reason is in the last lines of `data/setup*.log` |
-| *This key does not open VALORANT* | It is from another version of VALORANT |
-| *Val-Macos cannot be opened* | It was downloaded with a browser: System Settings, Privacy & Security, *Open Anyway*. With the line of [Install](#install) this does not happen |
-| *macOS cannot read this video* | Songs play what QuickTime plays: MP4, M4V and MOV. Convert MKV, WebM or AVI first |
-| The orbs are late or early | *Timing Offset*, in the settings of the `Esc` menu: a few milliseconds, or more with Bluetooth headphones |
+| **13 maps** | With their light, doors, glass, ropes, ziplines and the teleporters of Bind |
+| **200+ drills** | Takes, executes, retakes, post plants, operators, pistol rounds and sites to hold |
+| **Drill editor** | Make your own, attack or defense, with or without the spike, and share them with a code |
+| **Rhythm mode** | Orbs to shoot, placed by themselves on the music of any video |
+| **Minimap** | Names of the places, what you see and the enemies in sight. It can be turned off |
+| **Sprays** | On any wall, with their wheel |
 
-## What never goes here
+## Play
 
-The key, the mappings and everything read from VALORANT stay on your computer: git ignores them, and a check stops a push that has any of them.
-Do not send them to anyone, not even in an issue.
+<table>
+<tr><th>Match</th><th>Abilities of Jett</th><th>Screens</th></tr>
+<tr>
+<td valign="top">
+
+`F` door, rope or zipline<br>
+`Y` inspect the weapon<br>
+`T` spray, hold for the wheel<br>
+`4` hold to defuse<br>
+`F5` start the drill again
+
+</td>
+<td valign="top">
+
+`C` smoke, hold to bend it<br>
+`Q` updraft<br>
+`E` tailwind, and again to dash<br>
+`X` blade storm<br>
+`Space` jump, hold to glide
+
+</td>
+<td valign="top">
+
+`B` buy menu<br>
+`Esc` match, collection, settings<br>
+`Tab` scoreboard<br>
+`Enter` chat<br>
+`G` plant the spike, in the editor
+
+</td>
+</tr>
+</table>
+
+All of them can be changed in **Settings → Controls**.
+
+<details>
+<summary><b>Drills, and how to make yours</b></summary>
+<br>
+
+**Ready ones:** `PLAY`, `CHANGE DRILL`, choose the site and `START`. The bots hold real angles, and each round draws some of them: they walk out, jump, crouch, hear your steps, fall
+back and, after the plant, come to defuse.
+
+**Yours:** choose *Walk the map*, press `Esc` and open the editor in the Match page. Place the bots, say where they look and where they come out, and mark where you start.
+
+</details>
+
+<details>
+<summary><b>Songs of the rhythm mode</b></summary>
+<br>
+
+Press *New song from a video* and choose an MP4 with music. The orbs are placed from what it hears: shoot the taps on time and keep firing on the holds. Move them in the editor, or
+just play. *Show the Video* puts the video behind them.
+
+Orbs late or early? *Timing Offset*, in the settings of the `Esc` menu: a few milliseconds, or more with Bluetooth headphones.
+
+</details>
+
+<details>
+<summary><b>What it takes on the disk</b></summary>
+<br>
+
+| | |
+| --- | --- |
+| Files of VALORANT | 32 GB |
+| Maps and agents, read while the menu is open the first time | 6 GB |
+| Each skin, when you first use it | A few MB and a few seconds. All of them: about 20 GB |
+
+</details>
+
+## Updates
+
+**Val-Macos** updates by itself. A new version is downloaded while you play and opens the next time, or right away with *Update and restart* in the lobby.
+
+**VALORANT** has a new version? Hold <kbd>⌥ Option</kbd> while Val-Macos opens, and press *Check for new files*. Only what changed is downloaded. If the key changed too, the window asks for
+the new one.
+
+## Problems
+
+| What you see | What to do |
+| --- | --- |
+| *This key does not open VALORANT* | It is from another version: you need the one of the version written there |
+| *It stopped*, or *Not enough space* | Press *Try again*: it goes on from where it was |
+| *Something is missing* | `Enter` tries again. The reason is at the end of `data/setup*.log`, in the folder of Val-Macos |
+| *Val-Macos cannot be opened* | **System Settings → Privacy & Security → Open Anyway** |
+| *macOS cannot read this video* | Songs take MP4, M4V and MOV. Convert MKV, WebM or AVI first |
+| It is not smooth | Lower the resolution in **Settings → Video** |
+
+> [!IMPORTANT]
+> Your key and everything read from VALORANT stay on your Mac. Do not send them to anyone, not even in an issue.
+
+## For developers
+
+```
+Val-Macos.app ── the game, C++20 and Direct3D 11 ── DXMT ── Metal
+                   │ asks for a map, a weapon, a skin
+                   ▼
+   valorant/ ── the extractor, C# ── data/
+```
+
+| Folder | |
+| --- | --- |
+| `src/engine` `src/game` `src/app` | Video, sound and collision · weapons, bots and modes · menus and main loop |
+| `src/platform/mac` | Window, sound, launcher and updates of macOS |
+| `tools/extractor` | Downloads the files of VALORANT, and reads them |
+| `mac/build.sh` | Builds the application. GitHub runs it on every change, and publishes each version |
+| `tests` | Automatic tests, also run by GitHub |
+
+Read next: [Architecture](docs/ARCHITECTURE.md) · [Testing](docs/TESTING.md) · [Adding an agent](docs/NEW_AGENT.md) · [Adding a mode](docs/NEW_MODE.md) ·
+[Beatmaps](docs/BEATMAPS.md)
 
 ## Credits
 
-Val-Macos is built on **[ValEngine](https://github.com/koalabrezo/ValEngine)** 1.14.02, by **[koalabrezo](https://github.com/koalabrezo)**.
-The engine, the game, its modes and the extractor are that work. Thank you.
+Val-Macos is built on **[ValEngine](https://github.com/koalabrezo/ValEngine)** 1.14.02, by **[koalabrezo](https://github.com/koalabrezo)**. The engine, the game, its modes and the
+extractor are that work. Thank you.
 
-Changed here, since January 2027: the native version for macOS, with its window, sound, launcher, downloads and updates, the native
-extractor, the build, the name, the logo and this documentation.
+Changed here, since January 2027: the native version for macOS, with its window, sound, launcher, downloads and updates, the native extractor, the build, the name, the logo and this
+documentation.
 
-It also stands on [CUE4Parse](https://github.com/FabianFG/CUE4Parse), [Dear ImGui](https://github.com/ocornut/imgui) and [DXMT](https://github.com/3Shain/dxmt). The whole list is in [THIRD_PARTY.md](THIRD_PARTY.md).
+It also stands on [CUE4Parse](https://github.com/FabianFG/CUE4Parse), [Dear ImGui](https://github.com/ocornut/imgui) and [DXMT](https://github.com/3Shain/dxmt). The whole list is in
+[THIRD_PARTY.md](THIRD_PARTY.md).
 
-## License
+<div align="center">
+<br>
 
-[GNU GPL 3.0](LICENSE), the same as the original.
+**[GNU GPL 3.0](LICENSE)**, the same as the original.
 
-A free project made by fans, not affiliated with Riot Games nor endorsed by it. VALORANT and everything read from it belong to Riot Games,
-whose terms do not allow extracting its files: use it at your own discretion.
+<sub>A free project made by fans, not affiliated with Riot Games nor endorsed by it. VALORANT and everything read from it belong to Riot Games,<br>whose terms do not allow extracting its
+files: use it at your own discretion.</sub>
+
+</div>

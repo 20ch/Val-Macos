@@ -5,7 +5,7 @@ on:
   push:
     branches: [main]
     tags: ['v*']
-    paths-ignore: ['**.md', 'assets/screenshot*', 'docs/**']
+    paths-ignore: ['**.md', 'assets/readme/**', 'docs/**']
   pull_request:
   workflow_dispatch:
 permissions:
