@@ -6,22 +6,39 @@
 #include <d3dcompiler.h>
 #include <filesystem>
 #include <fstream>
+#include "engine/render/shader_inputs.h"
 
-static P<ID3D11VertexShader> screenProgram(ID3D11Device* d, const std::vector<char>& pixel) {
-    P<ID3D11ShaderReflection> r;
-    D3D11_SHADER_DESC sd{};
-    if (FAILED(D3DReflect(pixel.data(), pixel.size(), IID_PPV_ARGS(&r))) || FAILED(r->GetDesc(&sd))) return {};
+#ifdef __APPLE__
+#include "game/weapons/trace_shader.h"
+
+// Nothing compiles there: one program for all of them, which is told what goes in each register.
+static P<ID3D11VertexShader> screenProgram(ID3D11Device* d, const std::vector<char>& pixel, unsigned (&fields)[16]) {
+    const std::vector<ShaderInput> inputs = shaderInputs(pixel);
+    bool taken[16]{};
+    for (const ShaderInput& q : inputs) {
+        if (q.system == D3D_NAME_IS_FRONT_FACE || q.system == D3D_NAME_POSITION || q.place >= 16 || taken[q.place]) continue;
+        taken[q.place] = true;
+        fields[q.place] = q.name == "COLOR" ? 1 : q.name != "TEXCOORD" ? 0 : q.index < 4 ? 2 : q.index == 7 ? 3 : q.index == 10 ? 4 : q.index == 11 ? 5 : 6;
+    }
+    P<ID3DBlob> b, er;
+    P<ID3D11VertexShader> vs;
+    if (!inputs.empty() && SUCCEEDED(compileShader(kTraceShader, sizeof kTraceShader - 1, "vs", "vs_5_0", D3DCOMPILE_OPTIMIZATION_LEVEL3, &b, &er)))
+        d->CreateVertexShader(b->GetBufferPointer(), b->GetBufferSize(), nullptr, &vs);
+    return vs;
+}
+#else
+static P<ID3D11VertexShader> screenProgram(ID3D11Device* d, const std::vector<char>& pixel, unsigned (&)[16]) {
+    const std::vector<ShaderInput> inputs = shaderInputs(pixel);
+    if (inputs.empty()) return {};
     std::map<UINT, std::pair<std::string, std::string>> fields;
-    for (UINT i = 0; i < sd.InputParameters; i++) {
-        D3D11_SIGNATURE_PARAMETER_DESC q{};
-        r->GetInputParameterDesc(i, &q);
-        const std::string n = q.SemanticName;
-        if (q.SystemValueType == D3D_NAME_IS_FRONT_FACE || fields.count(q.Register)) continue;
-        const bool pos = q.SystemValueType == D3D_NAME_POSITION;
-        const std::string v = pos ? "p" : n == "COLOR" ? "1" : n != "TEXCOORD" ? "0" : q.SemanticIndex < 4 ? "float4(uv, uv)"
-            : q.SemanticIndex == 7 ? "float4(0, 0, 0, 1)" : q.SemanticIndex == 10 ? "float4(1, 0, 0, 0)" : q.SemanticIndex == 11
+    for (const ShaderInput& q : inputs) {
+        const std::string& n = q.name;
+        if (q.system == D3D_NAME_IS_FRONT_FACE || fields.count(q.place)) continue;
+        const bool pos = q.system == D3D_NAME_POSITION;
+        const std::string v = pos ? "p" : n == "COLOR" ? "1" : n != "TEXCOORD" ? "0" : q.index < 4 ? "float4(uv, uv)"
+            : q.index == 7 ? "float4(0, 0, 0, 1)" : q.index == 10 ? "float4(1, 0, 0, 0)" : q.index == 11
             ? "float4(0, 0, 1, 1)" : "p";
-        fields[q.Register] = {pos ? "SV_POSITION" : n + std::to_string(q.SemanticIndex), v};
+        fields[q.place] = {pos ? "SV_POSITION" : n + std::to_string(q.index), v};
     }
     std::string e, c;
     UINT k = 0;
@@ -43,6 +60,7 @@ static P<ID3D11VertexShader> screenProgram(ID3D11Device* d, const std::vector<ch
         d->CreateVertexShader(b->GetBufferPointer(), b->GetBufferSize(), nullptr, &vs);
     return vs;
 }
+#endif
 
 std::shared_ptr<Weapon::Package> Weapon::read(ID3D11Device* d, const std::wstring& file, const Package* base) {
     auto pac = std::make_shared<Package>();
@@ -103,7 +121,7 @@ std::shared_ptr<Weapon::Package> Weapon::read(ID3D11Device* d, const std::wstrin
             k.l = l.one<float>();
             k.a = l.one<float>();
             if (k.mat < 0 || size_t(k.mat) >= q0.mat.size()) throw std::runtime_error("bad reticle");
-            if (pt[size_t(k.mat)].exists) k.vs = screenProgram(d, pt[size_t(k.mat)].ps.code);
+            if (pt[size_t(k.mat)].exists) k.vs = screenProgram(d, pt[size_t(k.mat)].ps.code, k.fields);
         }
         q0.pieces.push_back(std::move(p));
     }

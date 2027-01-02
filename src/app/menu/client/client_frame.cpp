@@ -359,9 +359,15 @@ void App::clientNews() {
     art.rect({m - 420, y}, {5, 600}, hex(0xFF4655));
     b.label(HudArt::Title, 34, {m - 376, y + 58}, std::string("PATCH NOTES ") + kNews, kCream);
     static constexpr std::pair<const char*, const char*> kLines[]{
-        {"FINISHERS", "The last kill of a round brings the finisher of your skin, read from your VALORANT the first time you take it. Settings, General: turn them off."},
-        {"AGENT SELECT", "The agents come with what they hold and with their effects: the rifle of Chamber, the bow of Sova, the turret of Killjoy, the knives of Jett."},
-        {"IN 1.08", "The choice of the agent in 3D, the minimap, the moving lobby, more than 200 drills on all the maps and the levels of the skins."}};
+#ifdef __APPLE__
+        {"A MAC APPLICATION", "The game runs on Apple silicon by itself, without Wine or Rosetta: it opens sooner, stutters less and asks less of your Mac."},
+        {"ONE WINDOW FOR EVERYTHING", "Paste your key and the files of VALORANT are downloaded, with pause and resume. Hold Option while Val-Macos opens to see it again, for a new key or a new version of VALORANT."},
+        {"IT UPDATES BY ITSELF", "New versions are downloaded while you play, and open the next time."},
+#else
+        {"THIS ONE IS THE OLD WAY", "Val-Macos is now an application of the Mac, without Wine: it opens sooner, stutters less, and updates by itself. Your files, settings and rank are kept."},
+        {"HOW TO CHANGE", "Close the game, open Terminal in the folder of Val-Macos and write: git pull && mac/install.sh"},
+#endif
+        {"IN 1.09", "The finishers of the skins, and the agents come with their weapons and effects."}};
     float at = y + 122;
     for (const auto& [name, text] : kLines) {
         b.label(HudArt::Medium, 13, {m - 376, at}, name, hex(0x24FFC8), Brush::Left, .5f);

@@ -12,7 +12,7 @@
 #include <map>
 #include <tuple>
 #include <atomic>
-#include <thread>
+#include <future>
 
 static constexpr UINT kShadow = 8192;
 struct Frame { float vp[16], vpS[16], eye[4], sun[4], sunColor[4], light[4], indirect[4], fog[12]; };
@@ -129,8 +129,8 @@ bool Scene::init(Renderer& v, const MapCpu& m, std::string& error) {
             if (tex_[k] = create(m.textures[k]); !tex_[k]) all = false;
     };
     {
-        std::vector<std::jthread> others;
-        for (int k = 0; k < 3; k++) others.emplace_back(work);
+        std::vector<std::future<void>> others;  // each one is waited for at the end
+        for (int k = 0; k < 3; k++) others.push_back(std::async(std::launch::async, work));
         work();
     }
     c(all ? S_OK : E_FAIL, "texture");

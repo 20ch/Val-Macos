@@ -16,17 +16,21 @@ namespace {
     std::map<std::string, Blob> known;
     std::mutex door;  // places open with several threads
 
-    std::string nameOf(const std::string& all) {
-        std::string r;
-        for (uint64_t h : {14695981039346656037ull, 1099511628211ull}) {
-            for (const char c : all) h = (h ^ static_cast<unsigned char>(c)) * 1099511628211ull;
-            char b[20];
-            std::snprintf(b, sizeof b, "%016llx", static_cast<unsigned long long>(h));
-            r += b;
-        }
-        return r;
-    }
+}
 
+std::string shaderName(const char* source, size_t size, const char* entry, const char* target, UINT flags) {
+    const std::string all = std::string(source, size) + '\0' + entry + '\0' + target + '\0' + std::to_string(flags) + '\0' + std::to_string(D3D_COMPILER_VERSION);
+    std::string r;
+    for (uint64_t h : {14695981039346656037ull, 1099511628211ull}) {
+        for (const char c : all) h = (h ^ static_cast<unsigned char>(c)) * 1099511628211ull;
+        char b[20];
+        std::snprintf(b, sizeof b, "%016llx", static_cast<unsigned long long>(h));
+        r += b;
+    }
+    return r;
+}
+
+namespace {
     // Only a whole one: its size is written in it.
     Blob read(const std::filesystem::path& file) {
         std::ifstream f(file, std::ios::binary | std::ios::ate);
@@ -49,8 +53,7 @@ void keepShaders(const std::filesystem::path& folder) {
 }
 
 HRESULT compileShader(const char* source, size_t size, const char* entry, const char* target, UINT flags, ID3DBlob** code, ID3DBlob** why) {
-    const std::string name = nameOf(std::string(source, size) + '\0' + entry + '\0' + target + '\0' + std::to_string(flags) + '\0'
-        + std::to_string(D3D_COMPILER_VERSION));
+    const std::string name = shaderName(source, size, entry, target, flags);
     std::filesystem::path file;
     {
         const std::lock_guard lock(door);

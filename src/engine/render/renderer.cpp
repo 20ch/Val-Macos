@@ -2,9 +2,11 @@
 #include "engine/render/renderer_shader.h"
 #include "engine/render/shader.h"
 #include <algorithm>
+#include <filesystem>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <d3d11_4.h>
 #include <d3dcompiler.h>
 #include <fstream>
 
@@ -30,6 +32,8 @@ bool Renderer::init(HWND window) {
             created = D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr, flags, &level, 1, D3D11_SDK_VERSION, &dev_,
                 nullptr, &ctx_);
     if (failed(created, "Create the device")) return false;
+    // a place opens in threads of its own, which put its doors where they go while the picture of the loading is drawn
+    if (P<ID3D11Multithread> turns; SUCCEEDED(ctx_.As(&turns))) turns->SetMultithreadProtected(TRUE);
     P<IDXGIDevice1> dx;
     P<IDXGIAdapter> ad;
     P<IDXGIFactory2> fab;
@@ -494,7 +498,7 @@ bool Renderer::saveBmp(const std::wstring& file) {
     fh.bfType = 0x4D42;
     fh.bfOffBits = sizeof fh + sizeof ih;
     fh.bfSize = DWORD(fh.bfOffBits + px.size());
-    std::ofstream o(file.c_str(), std::ios::binary);
+    std::ofstream o(std::filesystem::path(file), std::ios::binary);
     o.write(reinterpret_cast<char*>(&fh), sizeof fh);
     o.write(reinterpret_cast<char*>(&ih), sizeof ih);
     o.write(reinterpret_cast<char*>(px.data()), std::streamsize(px.size()));

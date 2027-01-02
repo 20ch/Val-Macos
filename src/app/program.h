@@ -35,7 +35,7 @@ struct Program {
     std::unique_ptr<Refresher> refresher;
     std::unique_ptr<update::Updater> updater;  // null: not installed, as in the folder of the project
     std::string notOpened;  // a new version that the launcher had to take back
-    bool restarted = false, pressed = false;  // for the update; pressed: by a test
+    bool restarted = false, pressed = false, begun = false;  // for the update; pressed: by a test; begun: on the Mac, it downloads by itself
     Progress extraction;
     int extracting = -1;  // -1 nothing, 0 reading, 1 finished, 2 failed
 

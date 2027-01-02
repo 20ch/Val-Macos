@@ -115,3 +115,6 @@ float4 ps(V v) : SV_Target {
     return float4(tColor.Sample(s0, v.uv).rgb * light.w * (1 + .5 * dot(normalize(v.n), light.xyz)), 1);
 }
 )";
+
+static const char* const kFxMeasure =
+    "cbuffer C : register(b0) { int4 p[32]; }; Texture2D<float> prof : register(t0); RWStructuredBuffer<float> r : register(u0); [numthreads(32, 1, 1)] void cs(uint3 i : SV_DispatchThreadID) { r[i.x] = prof.Load(int3(p[i.x].xy, 0)); }";

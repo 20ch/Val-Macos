@@ -194,6 +194,12 @@ add_executable(bridge mac/bridge.cpp)
 set_target_properties(bridge PROPERTIES OUTPUT_NAME extractor RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bridge")
 target_compile_definitions(bridge PRIVATE UNICODE _UNICODE NOMINMAX WIN32_LEAN_AND_MEAN)
 
+# The shaders, compiled: the Mac has no compiler for them.
+add_executable(shaders tools/shaders/main.cpp src/engine/render/shader.cpp)
+target_include_directories(shaders PRIVATE src)
+target_compile_definitions(shaders PRIVATE UNICODE _UNICODE NOMINMAX WIN32_LEAN_AND_MEAN)
+target_link_libraries(shaders PRIVATE d3dcompiler)
+
 enable_testing()
 set(STATS_FILE "${CMAKE_SOURCE_DIR}/tests/weapon_stats.txt")
 foreach(name lz4 abilities chat movement recoil bots crosshair rhythm light attack_drill deathmatch defense_drill drill_code spike narration ranked walls ways scene)

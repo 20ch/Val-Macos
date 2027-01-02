@@ -1,4 +1,5 @@
-# Builds and tests the programs that run under Wine. A tag such as v1.00.00 also publishes them, and mac/install.sh takes them from there.
+# Builds Val-Macos.app. A tag such as v2.00.00 also publishes it, and there the application finds its new versions.
+# "programs" is on Windows: the tests are there. It also makes the version for Wine, which was the only one before 2.00.
 name: Build
 on:
   push:
@@ -44,11 +45,63 @@ jobs:
           cd package && 7z a -tzip ../Val-Macos.zip .
       - uses: actions/upload-artifact@v7
         with:
-          name: Val-Macos
+          name: Val-Macos-wine
           path: Val-Macos.zip
-      - name: Release
-        if: github.ref_type == 'tag'
+
+  # the Mac has no compiler for them
+  shaders:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build
         shell: bash
-        env:
+        run: |
+          cmake -S . -B build -A x64
+          cmake --build build --config Release --target shaders
+          build/Release/shaders.exe build/shaders
+      - uses: actions/upload-artifact@v7
+        with:
+          name: shaders
+          path: build/shaders/*.cso
+          if-no-files-found: error
+
+  mac:
+    needs: shaders
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/download-artifact@v7
+        with:
+          name: shaders
+          path: build/shaders
+      - name: Build
+        run: mac/build.sh
+      # no graphics nor files of the game here: that it opens, finds what is inside and closes
+      - name: Try
+        run: |
+          app=build/mac/Val-Macos.app/Contents
+          "$app/Resources/extractor/extractor" 2>&1 | grep -q "usage: extractor"
+          mkdir shots; VAL_HOME=$PWD/shots VAL_LAUNCHER=$PWD/shots "$app/MacOS/Val-Macos" --launcher; ls shots/ready.png
+      - name: Package
+        run: ditto -c -k --norsrc --keepParent build/mac/Val-Macos.app Val-Macos-mac.zip
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Val-Macos
+          path: Val-Macos-mac.zip
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: [programs, mac]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: Val-Macos*
+          merge-multiple: true
+      - env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" Val-Macos.zip --title "Val-Macos ${GITHUB_REF_NAME#v}" --notes 'Installed by `mac/install.sh`. See the README.'
+        run: gh release create "$GITHUB_REF_NAME" Val-Macos-mac.zip Val-Macos.zip --title "Val-Macos ${GITHUB_REF_NAME#v}" --notes-file mac/release-notes.md

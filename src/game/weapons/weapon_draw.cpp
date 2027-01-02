@@ -924,8 +924,9 @@ void Weapon::draw(Renderer& v, const Camera& cam, const Light& light, const Vec3
             if (noScopeDot && k.l <= 24) continue;
             else if (const Paint& p = owner->pin[size_t(k.mat)]; p.exists && k.vs) {
                 // reticle: the size comes from the game, for a 1080-line screen
-                const float d[4] = {k.l / 1080 / v.aspect(), k.a / 1080, 0, 0};
-                x->UpdateSubresource(cbTrace_.Get(), 0, nullptr, d, 0, 0);
+                struct { float size[4]; unsigned fields[16]; } d{{k.l / 1080 / v.aspect(), k.a / 1080, 0, 0}, {}};
+                std::copy(std::begin(k.fields), std::end(k.fields), d.fields);
+                x->UpdateSubresource(cbTrace_.Get(), 0, nullptr, &d, 0, 0);
                 pi_.originals.bind(x, p, true);
                 x->IASetInputLayout(nullptr);
                 x->VSSetShader(k.vs.Get(), nullptr, 0);

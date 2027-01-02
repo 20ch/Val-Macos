@@ -3,6 +3,7 @@
 #include "app/menu/client/client_parts.h"
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 namespace {
     const HudColor kCream = hex(0xECE8E1), kDark = hex(0x0F1923), kGreen = hex(0x24FFC8);
@@ -206,6 +207,11 @@ void App::clientLobby() {
         art.rect({rx, 837}, {3.5f, 59}, hex(0xFF4655));
         b.label(HudArt::Title, 18.5f, {rx + 10, 860}, "PATCH NOTES", kCream);
         b.label(HudArt::Regular, 10, {rx + 10, 880}, kNews, kCream, Brush::Left, .8f);
+    }
+    if (updateReady() && !c.searches()) {
+        const bool pressed = heroButton(b, "update", {rx, 906}, {239, 44}, hex(0x24FFC8));
+        b.label(HudArt::Medium, 12, {rx + 119.5f, 928}, "UPDATE AND RESTART", hex(0x0F1923), Brush::Middle);
+        if (pressed || (test.update && elapsed() > 2 && !std::exchange(program.pressed, true))) openUpdate(level.name);
     }
 
     // the button

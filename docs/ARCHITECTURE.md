@@ -14,26 +14,35 @@ how a new version is found, downloaded and installed.
 
 ## On the Mac
 
-The game is a Windows program that runs under Wine, where the Game Porting Toolkit turns Direct3D 11 into Metal. Everything of the Mac is in
-`mac/`, and the rest of the code hardly knows about it:
+The same code makes a program of the Mac and one of Windows. What macOS does in another way is in `src/platform/mac`, and in the rest of the code there
+are few `#ifdef __APPLE__`:
 
-- `Val-Macos.app` runs `mac/launch.sh`, which opens the launcher under Wine with the settings of `mac/env.sh`.
-- **The extractor is native.** .NET does not survive its own exceptions under this Wine, so the one that reads VALORANT is built for the Mac
-  (`build/extractor`). The game still opens `play/extractor/extractor.exe`: that one is `mac/bridge.cpp`, which runs `mac/bridge.sh` and waits for
-  the code it leaves in `build/run`. The extractor takes the paths of Wine (`Z:\...`) as paths of the Mac.
-- **The chunks of the skins are LZ4**, opened by `src/engine/core/lz4.h`: this Wine has no decompression of Windows.
-- **Shaders** are compiled by the `d3dcompiler_47.dll` of Microsoft, in `play/`: the one of Wine does not know all of HLSL.
-- **Songs** are decoded by macOS: the Media Engine of Windows is empty in this Wine. `mac/media.swift` sends the whole sound and then the images, one by
-  one, through a local connection (`src/engine/video/mac_media.cpp`), and `VideoPlayer` plays them: the sound says what time it is. It also opens the
-  window that chooses a file. A slower song in the editor sounds lower too.
-- **The cursor** goes back to the middle of the window while one plays (`App::keepCursorInside`), because macOS says nothing of a mouse whose cursor is
-  against the edge of the screen, and this Wine cannot hold it with `ClipCursor`.
-- **Ready drills** are in `assets/drills`, and `mac/install.sh` copies them to `drills/`. Their places were searched on the collision of the map: out of sight
+- **The words of Windows** the code uses (`HWND`, `MSG`, `XAudio2`...) are in `src/platform/mac/include`: small headers with only what is needed.
+- **Direct3D 11** is [DXMT](../third_party/dxmt/README.md), which turns it into Metal. `window.mm` gives it the layer to draw on.
+- **Window, mouse and keyboard:** `window.mm` is the part of Cocoa, and `events.cpp` does what `src/app/window.cpp` does on Windows. While one plays, the
+  mouse gives its own counts (`GCMouse`), without the acceleration of macOS.
+- **Sound:** `mixer.cpp` mixes what the game asks of XAudio2 and gives it to Core Audio.
+- **Shaders** cannot be compiled on a Mac. `tools/shaders` compiles all of them on Windows, each one in a file whose name is a hash of its text, and they go in
+  the application. **A new shader, or a new function of one, has to be added to the list in `tools/shaders/main.cpp`.** Without it, the game says *shader
+  that did not come ready*.
+- **The launcher** (`launcher.mm`) asks for the key and shows the download, which is a command of the extractor (`tools/extractor/Download.cs`): only
+  the packages of VALORANT, from the servers the Riot Client uses. After a new version, only what changed.
+- **New versions** (`updater.mm`): the last release of GitHub is downloaded while one plays, checked, and takes the place of the application when it closes.
+- **The folder of the player** (`mac::home`) is `~/Library/Application Support/Val-Macos`, or the one written in its `folder.txt`. In it: `.env` (the
+  key), `valorant`, `data`, `play/settings.ini`, `drills` and `beatmaps`.
+- **Songs** are decoded by `mac/media.swift`, which sends the whole sound and then the images, one by one, through a local connection
+  (`src/engine/video/mac_media.cpp`). `VideoPlayer` plays them: the sound says what time it is. It also opens the window that chooses a file.
+- **The chunks of the skins are LZ4**, opened by `src/engine/core/lz4.h`.
+
+`mac/build.sh` builds the application. GitHub does it for every change (`.github/workflows/build.yml`): first Windows, for the tests and the shaders, and then a Mac.
+A tag publishes both.
+
+Before 2.00 the game ran under Wine. That version is still built (`Val-Macos.zip`) for the installations of then, and `launch.sh`, `bridge.cpp`, `bridge.sh`,
+`media.sh`, `env.sh` and `manifest.py`, in `mac/`, are only for it.
+
+- **Ready drills** are in `assets/drills`, and the application copies them to `drills/`. Their places were searched on the collision of the map: out of sight
   until the player gets there, beside a cover, with a clear way to come out, and each one tried by walking the route of the drill. The ones of Ascent
   have short names, and the others start with the file name of their map.
-- **VALORANT is not installed.** `mac/manifest.py` downloads only its packages, from the servers the Riot Client uses, and after a
-  game update only what changed.
-- The programs are built by GitHub (`.github/workflows/build.yml`), with the runtime of Visual C++ inside. `mac/install.sh` takes the latest release.
 
 ## Adding things
 

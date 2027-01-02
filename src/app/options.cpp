@@ -6,6 +6,9 @@
 #include <fstream>
 #include <sstream>
 #include <shellapi.h>
+#ifdef __APPLE__
+#include "platform/mac/self.h"
+#endif
 
 namespace {
     std::string env(const char* name) {
@@ -100,8 +103,16 @@ namespace {
 
 Options readOptions() {
     Options o;
+#ifdef __APPLE__
+    std::vector<std::wstring> argv;
+    for (const std::string& a : mac::arguments()) argv.push_back(std::filesystem::path(a).wstring());
+    const size_t argc = argv.size();
+    const auto _wtof = [](const std::wstring& w) { return std::wcstod(w.c_str(), nullptr); };
+    const auto _wtoi = [](const std::wstring& w) { return std::wcstol(w.c_str(), nullptr, 10); };
+#else
     int argc = 0;
     wchar_t** argv = CommandLineToArgvW(GetCommandLineW(), &argc);
+#endif
     TestOptions& t = o.test;
     t.on = argc >= 5 && std::wstring(argv[1]) == L"--test";
     if (t.on) {
@@ -117,12 +128,20 @@ Options readOptions() {
         readEnvironment(t);
     } else if (argc >= 3 && std::wstring(argv[1]) == L"--map")
         o.map = argv[2];
+#ifdef __APPLE__
+    o.exe = mac::home() / "play/Val-Macos";  // the application is somewhere else: this says where the settings and the data are
+#else
     LocalFree(argv);
     wchar_t exe[MAX_PATH];
     GetModuleFileNameW(nullptr, exe, MAX_PATH);
     o.exe = exe;
+#endif
     // the data is next to the folder of the application
     if (o.map.empty() && !t.on) o.map = (o.exe.parent_path().parent_path() / L"data" / L"Menu.map").wstring();
+#ifdef __APPLE__
+    std::ifstream(mac::resources() / "version.txt") >> o.version;
+#else
     std::ifstream(o.exe.parent_path() / "version.txt") >> o.version;
+#endif
     return o;
 }

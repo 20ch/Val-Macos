@@ -2,10 +2,44 @@
 #include <cstring>
 #include <fstream>
 #include <utility>
+#ifdef __APPLE__
+#include "platform/mac/self.h"
+#endif
 #include <windows.h>
 
 namespace fs = std::filesystem;
 
+#ifdef __APPLE__
+// The reader is a program of the Mac too, and comes in the application.
+GameReader::GameReader(fs::path cache, const wchar_t* log) : cache_(std::move(cache)), log_(cache_ / log) {
+    std::error_code e;
+    if (const fs::path reader = mac::resources() / "extractor/extractor"; fs::exists(reader, e)) exe_ = reader;
+}
+
+void GameReader::stop() {
+    if (process_) mac::end(int(reinterpret_cast<intptr_t>(std::exchange(process_, nullptr))));
+}
+
+bool GameReader::init(const std::vector<std::string>& args) {
+    if (process_ || exe_.empty()) return false;
+    const int p = mac::start(exe_, args, mac::readerSettings(), log_);
+    if (p <= 0) return false;
+    process_ = reinterpret_cast<void*>(intptr_t(p));
+    lines_.clear();
+    result_ = 0;
+    return true;
+}
+
+int GameReader::check() {
+    if (!process_) return -1;
+    readLog();
+    int code = 1;
+    if (!mac::ended(int(reinterpret_cast<intptr_t>(process_)), code)) return 0;
+    process_ = nullptr;
+    readLog();
+    return result_ = code == 0 ? 1 : 2;
+}
+#else
 GameReader::GameReader(fs::path cache, const wchar_t* log) : cache_(std::move(cache)), log_(cache_ / log) {
     wchar_t p[MAX_PATH];
     GetModuleFileNameW(nullptr, p, MAX_PATH);
@@ -16,8 +50,6 @@ GameReader::GameReader(fs::path cache, const wchar_t* log) : cache_(std::move(ca
         if (d == d.parent_path()) break;
     }
 }
-
-GameReader::~GameReader() { stop(); }
 
 // only the extractor this app started
 void GameReader::stop() {
@@ -53,6 +85,9 @@ bool GameReader::init(const std::vector<std::string>& args) {
     result_ = 0;
     return true;
 }
+
+#endif
+GameReader::~GameReader() { stop(); }
 
 // The log file keeps the extractor's full messages. The screen shows the step and, from the detail, only game names and paths;
 // the notices stay in the file.
@@ -114,6 +149,7 @@ void GameReader::readLog() {
         if (!l.empty()) lines_.push_back(l);
 }
 
+#ifndef __APPLE__
 int GameReader::check() {
     if (!process_) return -1;
     readLog();
@@ -125,6 +161,8 @@ int GameReader::check() {
     readLog();
     return result_ = c == 0 ? 1 : 2;
 }
+
+#endif
 
 // The first line of an exception says what went wrong, and the others where. Without one, the last thing it said.
 std::string GameReader::failure() const {
@@ -195,7 +233,7 @@ std::pair<int, int> deleteSkins(const fs::path& cache) {
     int failed = 0;
     for (const auto& f : files) {
         failed += !fs::remove(f, e);
-        fs::remove(f.native() + L".version", e);
+        fs::remove(fs::path(f) += L".version", e);
     }
     return {int(files.size()) - failed, failed};
 }

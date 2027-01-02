@@ -1,6 +1,5 @@
 // HLSL of model.cpp, compiled when the application starts.
 #pragma once
-#include "engine/render/model.h"
 
 const char* const kFxModel = R"(
 cbuffer Q : register(b0) {

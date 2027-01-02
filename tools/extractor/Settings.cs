@@ -1,9 +1,10 @@
-// Settings of this computer: the environment variable if set, then the .env file found from the extractor's folder up.
+// Settings of this computer: the environment variable if set, then the .env file of VAL_ENV, or the one found from the extractor's folder up.
 static class Settings {
     static readonly string? file = Find();
     static readonly Dictionary<string, string> values = Read();
 
     static string? Find() {
+        if (Environment.GetEnvironmentVariable("VAL_ENV") is { Length: > 0 } said) return File.Exists(said) ? said : null;
         for (var d = new DirectoryInfo(AppContext.BaseDirectory); d != null; d = d.Parent)
             if (File.Exists(Path.Combine(d.FullName, ".env"))) return Path.Combine(d.FullName, ".env");
         return null;
@@ -33,3 +34,16 @@ static class Settings {
 }
 
 sealed class SettingsException(string message) : Exception(message);
+
+// Started by the game with VAL_PARENT: when it closes, there is nobody to read for.
+static partial class Parent {
+    [System.Runtime.InteropServices.LibraryImport("libc")] private static partial int getppid();
+    public static void Watch() {
+        if (Environment.GetEnvironmentVariable("VAL_PARENT") is not { Length: > 0 } || OperatingSystem.IsWindows()) return;
+        var first = getppid();
+        new Thread(() => {
+            while (getppid() == first) Thread.Sleep(1000);
+            Environment.Exit(4);
+        }) { IsBackground = true }.Start();
+    }
+}
