@@ -359,9 +359,14 @@ void App::clientNews() {
     art.rect({m - 420, y}, {5, 600}, hex(0xFF4655));
     b.label(HudArt::Title, 34, {m - 376, y + 58}, std::string("PATCH NOTES ") + kNews, kCream);
     static constexpr std::pair<const char*, const char*> kLines[]{
+#ifdef __APPLE__
         {"A MAC APPLICATION", "The game runs on Apple silicon by itself, without Wine or Rosetta: it opens sooner, stutters less and asks less of your Mac."},
         {"ONE WINDOW FOR EVERYTHING", "Paste your key and the files of VALORANT are downloaded, with pause and resume. Hold Option while Val-Macos opens to see it again, for a new key or a new version of VALORANT."},
         {"IT UPDATES BY ITSELF", "New versions are downloaded while you play, and open the next time."},
+#else
+        {"THIS ONE IS THE OLD WAY", "Val-Macos is now an application of the Mac, without Wine: it opens sooner, stutters less, and updates by itself. Your files, settings and rank are kept."},
+        {"HOW TO CHANGE", "Close the game, open Terminal in the folder of Val-Macos and write: git pull && mac/install.sh"},
+#endif
         {"IN 1.09", "The finishers of the skins, and the agents come with their weapons and effects."}};
     float at = y + 122;
     for (const auto& [name, text] : kLines) {
