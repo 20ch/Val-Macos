@@ -6,6 +6,7 @@ extractor 6da68e4f81c56bc1
 select/*.select 2
 *.weapon 2
 skins/*.weapon 1
+skins/Melee_Macaron*.weapon 1
 hands/*.hands 1
 agents/*.agent 1
 icons/*.icons 1
