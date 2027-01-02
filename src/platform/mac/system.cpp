@@ -1,4 +1,6 @@
 // The small calls of Windows the game makes, and the shaders.
+#include "engine/render/shader.h"
+#include "platform/mac/self.h"
 #include <d3d11.h>
 #include <d3dcompiler.h>
 #include <psapi.h>
@@ -102,26 +104,14 @@ extern "C" HRESULT WINAPI D3DCreateBlob(SIZE_T size, ID3DBlob** to) {
     return S_OK;
 }
 
-// Nothing compiles the shaders of the game on a Mac: they come ready. While it is being made, VAL_HLSL is a script that does, and keeps them in its folder.
+// Nothing compiles the shaders of the game on a Mac: they come in the application, made by tools/shaders.
 extern "C" HRESULT WINAPI D3DCompile(const void* source, SIZE_T size, const char*, const D3D_SHADER_MACRO*, ID3DInclude*, const char* entry, const char* target, UINT flags, UINT, ID3DBlob** to, ID3DBlob** why) {
-    if (const char* script = std::getenv("VAL_HLSL")) {
-        const std::string text(static_cast<const char*>(source), size);
-        const size_t name = std::hash<std::string>{}(text + entry + target + std::to_string(flags));
-        const auto folder = std::filesystem::path(script).parent_path() / "made";
-        std::error_code e;
-        std::filesystem::create_directories(folder, e);
-        const auto from = folder / (std::to_string(name) + ".hlsl"), made = folder / (std::to_string(name) + ".cso");
-        if (!std::filesystem::exists(made, e)) {
-            std::ofstream(from, std::ios::binary).write(text.data(), std::streamsize(size));
-            const std::string call = std::string("\"") + script + "\" \"" + from.string() + "\" " + entry + " " + target + " " + std::to_string(flags) + " \"" + made.string() + "\" 1>&2";
-            std::system(call.c_str());
-        }
-        if (std::ifstream f(made, std::ios::binary); f) {
-            const std::string code((std::istreambuf_iterator<char>(f)), {});
-            D3DCreateBlob(code.size(), to);
-            std::memcpy((*to)->GetBufferPointer(), code.data(), code.size());
-            return S_OK;
-        }
+    const auto made = mac::resources() / "shaders" / (shaderName(static_cast<const char*>(source), size, entry, target, flags) + ".cso");
+    if (std::ifstream f(made, std::ios::binary); f) {
+        const std::string code((std::istreambuf_iterator<char>(f)), {});
+        D3DCreateBlob(code.size(), to);
+        std::memcpy((*to)->GetBufferPointer(), code.data(), code.size());
+        return S_OK;
     }
     std::fprintf(stderr, "shader that did not come ready: %s %s\n", entry, target);
     if (why) {

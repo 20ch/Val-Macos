@@ -129,7 +129,7 @@ Options readOptions() {
     } else if (argc >= 3 && std::wstring(argv[1]) == L"--map")
         o.map = argv[2];
 #ifdef __APPLE__
-    o.exe = mac::self();
+    o.exe = mac::home() / "play/Val-Macos";  // the application is somewhere else: this says where the settings and the data are
 #else
     LocalFree(argv);
     wchar_t exe[MAX_PATH];
@@ -138,6 +138,10 @@ Options readOptions() {
 #endif
     // the data is next to the folder of the application
     if (o.map.empty() && !t.on) o.map = (o.exe.parent_path().parent_path() / L"data" / L"Menu.map").wstring();
+#ifdef __APPLE__
+    std::ifstream(mac::resources() / "version.txt") >> o.version;
+#else
     std::ifstream(o.exe.parent_path() / "version.txt") >> o.version;
+#endif
     return o;
 }

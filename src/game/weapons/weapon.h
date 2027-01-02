@@ -245,6 +245,7 @@ private:
             int mat = 0;
             float l = 0, a = 0;
             P<ID3D11VertexShader> vs;
+            unsigned fields[16]{};  // on a Mac: what goes in each register, as the numbers of trace_shader.h
         };
 
         std::vector<Trace> traces;

@@ -131,16 +131,29 @@ namespace {
 - (void)windowDidChangeBackingProperties:(NSNotification*)n { [self resized]; }
 @end
 
-void* mac::openWindow(bool full) {
+void mac::startApplication() {
+    if (NSApp.mainMenu) return;
     [NSApplication sharedApplication];
-    delegate = [GameDelegate new];
-    NSApp.delegate = delegate;
     NSMenu* bar = [NSMenu new];
-    NSMenuItem* first = [bar addItemWithTitle:@"" action:nil keyEquivalent:@""];
-    first.submenu = [NSMenu new];
-    [first.submenu addItemWithTitle:@"Quit Val-Macos" action:@selector(terminate:) keyEquivalent:@"q"];
+    NSMenu* own = [NSMenu new];
+    [own addItemWithTitle:@"Hide Val-Macos" action:@selector(hide:) keyEquivalent:@"h"];
+    [own addItemWithTitle:@"Quit Val-Macos" action:@selector(terminate:) keyEquivalent:@"q"];
+    // without it, nothing can be pasted in the field of the key
+    NSMenu* edit = [[NSMenu alloc] initWithTitle:@"Edit"];
+    [edit addItemWithTitle:@"Cut" action:@selector(cut:) keyEquivalent:@"x"];
+    [edit addItemWithTitle:@"Copy" action:@selector(copy:) keyEquivalent:@"c"];
+    [edit addItemWithTitle:@"Paste" action:@selector(paste:) keyEquivalent:@"v"];
+    [edit addItemWithTitle:@"Select All" action:@selector(selectAll:) keyEquivalent:@"a"];
+    [bar addItemWithTitle:@"" action:nil keyEquivalent:@""].submenu = own;
+    [bar addItemWithTitle:@"Edit" action:nil keyEquivalent:@""].submenu = edit;
     NSApp.mainMenu = bar;
     [NSApp finishLaunching];
+}
+
+void* mac::openWindow(bool full) {
+    mac::startApplication();
+    delegate = [GameDelegate new];
+    NSApp.delegate = delegate;
     NSScreen* screen = NSScreen.mainScreen;
     const NSRect place = full ? screen.frame : NSMakeRect(80, 120, 1280, 720);
     window = [[GameWindow alloc] initWithContentRect:place styleMask:full ? NSWindowStyleMaskBorderless : NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable

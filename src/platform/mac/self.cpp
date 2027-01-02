@@ -6,12 +6,35 @@
 #include <spawn.h>
 #include <sys/wait.h>
 #include <climits>
+#include <cstdlib>
+#include <fstream>
 
 std::filesystem::path mac::self() {
     char p[PATH_MAX];
     uint32_t n = sizeof p;
     std::error_code e;
     return _NSGetExecutablePath(p, &n) ? std::filesystem::path{} : std::filesystem::canonical(p, e);
+}
+
+std::filesystem::path mac::resources() { return self().parent_path().parent_path() / "Resources"; }
+
+std::filesystem::path mac::home() {
+    static const std::filesystem::path found = [] {
+        std::error_code e;
+        if (const char* said = std::getenv("VAL_HOME")) return std::filesystem::path(said);
+        const char* user = std::getenv("HOME");
+        const auto mine = std::filesystem::path(user ? user : "/tmp") / "Library/Application Support/Val-Macos";
+        std::string line;
+        if (std::ifstream f(mine / "folder.txt"); std::getline(f, line) && std::filesystem::is_directory(line, e)) return std::filesystem::path(line);
+        // where the README said to put it, when nobody wrote it down
+        if (const auto before = std::filesystem::path(user ? user : "") / "Games/Val-Macos"; !std::filesystem::exists(mine / "valorant", e) && std::filesystem::exists(before / "valorant/.manifest", e)) return before;
+        return mine;
+    }();
+    return found;
+}
+
+std::vector<std::string> mac::readerSettings() {
+    return {"VAL_ENV=" + (home() / ".env").string(), "VAL_PAKS=" + (home() / "valorant/ShooterGame/Content/Paks").string(), "VAL_PARENT=1"};
 }
 
 const std::vector<std::string>& mac::arguments() {

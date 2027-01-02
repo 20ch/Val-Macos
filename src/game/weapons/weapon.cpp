@@ -146,7 +146,7 @@ bool Weapon::init(Renderer& v, std::string& error) try {
     c(d->CreateBlendState(&bd, &bl_));
     bd.RenderTarget[0].SrcBlend = bd.RenderTarget[0].DestBlend = D3D11_BLEND_ONE;
     c(d->CreateBlendState(&bd, &blSum_));
-    const CD3D11_BUFFER_DESC qt(16, D3D11_BIND_CONSTANT_BUFFER);
+    const CD3D11_BUFFER_DESC qt(80, D3D11_BIND_CONSTANT_BUFFER);
     c(d->CreateBuffer(&qt, nullptr, &cbTrace_));
     return true;
 }

@@ -11,8 +11,12 @@ using Stage = update::Updater::Stage;
 // Only asks whether there is a new version. Once, when the game opens.
 void App::startUpdater() {
     const auto play = options.exe.parent_path();
-    // on the Mac, new versions come with mac/install.sh: what the button downloads is for Windows, and only the tests still use it
+#ifdef __APPLE__
+    if (program.updater || (test.on && test.updateFrom.empty())) return;
+#else
+    // under Wine, new versions come with mac/install.sh: what the button downloads is for Windows, and only the tests still use it
     if (program.updater || play.filename() != L"play" || !test.on || test.updateFrom.empty()) return;
+#endif
     program.notOpened = update::opened(play);
     program.updater = std::make_unique<update::Updater>(play, options.version, test.on ? update::Source{test.updateFrom, true} : update::Source{});
     program.updater->check();
@@ -24,6 +28,13 @@ void App::pollUpdater() {
         return;
     }
     const auto view = program.updater->view();
+#ifdef __APPLE__
+    // it comes by itself, and waits for the game to be closed
+    if (view.stage == Stage::Offered && !std::exchange(program.pressed, true)) program.updater->start();
+    if (view.stage == Stage::Ready && std::exchange(chatTold["version"], view.version) != view.version)
+        chat.say(ChatLog::Channel::System, "Version " + view.version + " is ready. It opens the next time, or now: Esc, then Update and restart", time);
+    return;
+#endif
     if (view.stage == Stage::Offered && !updateReady() && std::exchange(chatTold["version"], view.version) != view.version)
         chat.say(ChatLog::Channel::System, "Version " + view.version + " is available: Esc, then Update", time);
     if (std::string& failed = program.notOpened; !failed.empty() && std::exchange(chatTold["not opened"], failed) != failed)
@@ -33,6 +44,9 @@ void App::pollUpdater() {
 }
 
 bool App::updateReady() {
+#ifdef __APPLE__
+    return program.updater && program.updater->view().stage == Stage::Ready;
+#endif
     static double checked = -10;
     static bool ready = false;
     if (time - checked < 1) return ready;
@@ -50,7 +64,7 @@ void App::updateButton(bool isSide) {
     bool on = true;
     if (updateReady()) label = "UPDATE AND RESTART";
     else if (view.stage == Stage::Offered) label = "UPDATE", text = "Version " + view.version + " is available";
-    else if (view.stage == Stage::Downloading) label = "CANCEL", text = "Downloading " + megabytes(view.done) + " of " + megabytes(view.total) + " MB";
+    else if (view.stage == Stage::Downloading && view.total) label = "CANCEL", text = "Downloading " + megabytes(view.done) + " of " + megabytes(view.total) + " MB";
     else if (view.stage == Stage::Preparing) label = "CANCEL", text = "Preparing version " + view.version;
     else if (view.stage == Stage::Cancelling) label = "CANCEL", text = "Cancelling", on = false;
     else if (view.stage == Stage::Failed) label = "TRY AGAIN", text = view.error;
@@ -85,8 +99,11 @@ void App::updateButton(bool isSide) {
 
 void App::openUpdate(const std::wstring& map) {
     if (ui.quit || (ui.unattended && !test.update)) return;
+#ifdef __APPLE__
+    (void)map;
+    ui.quit = program.restarted = true;
+#else
     const auto launcher = options.exe.parent_path().parent_path() / L"Val-Macos.exe";
-#ifndef __APPLE__
     AllowSetForegroundWindow(ASFW_ANY);  // the new window comes to the front, as this one was
     if (INT_PTR(ShellExecuteW(nullptr, L"open", launcher.c_str(), (L"\"" + map + L"\" wait").c_str(), nullptr, SW_SHOWNORMAL)) > 32) ui.quit = true;
 #endif

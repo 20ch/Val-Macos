@@ -3,7 +3,9 @@
 #pragma once
 #include <d3dcommon.h>
 #include <filesystem>
+#include <string>
 
 void keepShaders(const std::filesystem::path& folder);  // where; without it, only for as long as the program runs
+std::string shaderName(const char* source, size_t size, const char* entry, const char* target, UINT flags);  // of its file, without .cso
 // As D3DCompile. why: the errors, which can be null.
 HRESULT compileShader(const char* source, size_t size, const char* entry, const char* target, UINT flags, ID3DBlob** code, ID3DBlob** why);

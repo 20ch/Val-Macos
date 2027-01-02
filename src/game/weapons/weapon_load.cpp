@@ -8,7 +8,26 @@
 #include <fstream>
 #include "engine/render/shader_inputs.h"
 
-static P<ID3D11VertexShader> screenProgram(ID3D11Device* d, const std::vector<char>& pixel) {
+#ifdef __APPLE__
+#include "game/weapons/trace_shader.h"
+
+// Nothing compiles there: one program for all of them, which is told what goes in each register.
+static P<ID3D11VertexShader> screenProgram(ID3D11Device* d, const std::vector<char>& pixel, unsigned (&fields)[16]) {
+    const std::vector<ShaderInput> inputs = shaderInputs(pixel);
+    bool taken[16]{};
+    for (const ShaderInput& q : inputs) {
+        if (q.system == D3D_NAME_IS_FRONT_FACE || q.system == D3D_NAME_POSITION || q.place >= 16 || taken[q.place]) continue;
+        taken[q.place] = true;
+        fields[q.place] = q.name == "COLOR" ? 1 : q.name != "TEXCOORD" ? 0 : q.index < 4 ? 2 : q.index == 7 ? 3 : q.index == 10 ? 4 : q.index == 11 ? 5 : 6;
+    }
+    P<ID3DBlob> b, er;
+    P<ID3D11VertexShader> vs;
+    if (!inputs.empty() && SUCCEEDED(compileShader(kTraceShader, sizeof kTraceShader - 1, "vs", "vs_5_0", D3DCOMPILE_OPTIMIZATION_LEVEL3, &b, &er)))
+        d->CreateVertexShader(b->GetBufferPointer(), b->GetBufferSize(), nullptr, &vs);
+    return vs;
+}
+#else
+static P<ID3D11VertexShader> screenProgram(ID3D11Device* d, const std::vector<char>& pixel, unsigned (&)[16]) {
     const std::vector<ShaderInput> inputs = shaderInputs(pixel);
     if (inputs.empty()) return {};
     std::map<UINT, std::pair<std::string, std::string>> fields;
@@ -41,6 +60,7 @@ static P<ID3D11VertexShader> screenProgram(ID3D11Device* d, const std::vector<ch
         d->CreateVertexShader(b->GetBufferPointer(), b->GetBufferSize(), nullptr, &vs);
     return vs;
 }
+#endif
 
 std::shared_ptr<Weapon::Package> Weapon::read(ID3D11Device* d, const std::wstring& file, const Package* base) {
     auto pac = std::make_shared<Package>();
@@ -101,7 +121,7 @@ std::shared_ptr<Weapon::Package> Weapon::read(ID3D11Device* d, const std::wstrin
             k.l = l.one<float>();
             k.a = l.one<float>();
             if (k.mat < 0 || size_t(k.mat) >= q0.mat.size()) throw std::runtime_error("bad reticle");
-            if (pt[size_t(k.mat)].exists) k.vs = screenProgram(d, pt[size_t(k.mat)].ps.code);
+            if (pt[size_t(k.mat)].exists) k.vs = screenProgram(d, pt[size_t(k.mat)].ps.code, k.fields);
         }
         q0.pieces.push_back(std::move(p));
     }

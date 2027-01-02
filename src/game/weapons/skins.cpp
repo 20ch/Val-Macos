@@ -10,11 +10,10 @@
 namespace fs = std::filesystem;
 
 #ifdef __APPLE__
-// The reader is a program of the Mac too. It is two folders up when this one is in an application, or beside the data while it is being made.
+// The reader is a program of the Mac too, and comes in the application.
 GameReader::GameReader(fs::path cache, const wchar_t* log) : cache_(std::move(cache)), log_(cache_ / log) {
     std::error_code e;
-    for (fs::path d = mac::self().parent_path(); exe_.empty() && d != d.parent_path(); d = d.parent_path())
-        if (fs::exists(d / "build/extractor/extractor", e)) exe_ = d / "build/extractor/extractor";
+    if (const fs::path reader = mac::resources() / "extractor/extractor"; fs::exists(reader, e)) exe_ = reader;
 }
 
 void GameReader::stop() {
@@ -23,8 +22,7 @@ void GameReader::stop() {
 
 bool GameReader::init(const std::vector<std::string>& args) {
     if (process_ || exe_.empty()) return false;
-    const fs::path root = exe_.parent_path().parent_path().parent_path();
-    const int p = mac::start(exe_, args, {"DOTNET_ROOT=" + (root / "dotnet").string(), "VAL_PAKS=" + (root / "valorant/ShooterGame/Content/Paks").string()}, log_);
+    const int p = mac::start(exe_, args, mac::readerSettings(), log_);
     if (p <= 0) return false;
     process_ = reinterpret_cast<void*>(intptr_t(p));
     lines_.clear();

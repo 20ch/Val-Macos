@@ -57,7 +57,9 @@ int App::run(HINSTANCE instance) {
         settings.renderScale = test.renderScale;
         settings.trueStretch = test.trueStretch;
     }
+#ifndef __APPLE__  // where they come ready
     keepShaders(dataFolder / L"shaders");
+#endif
     if (!openWindow(instance)) return 1;
     showScreen();
     if (isCurrent(hudFile, HudArt::kVersion)) loadHud();

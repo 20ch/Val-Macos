@@ -19,12 +19,7 @@ namespace {
     void closesocket(int s) { close(s); }
     std::string ofMac(const std::filesystem::path& file) { return file.string(); }
     std::filesystem::path ofWine(const std::string& file) { return file; }
-    bool startProgram(unsigned port) {
-        std::error_code e;
-        for (auto d = mac::self().parent_path(); d != d.parent_path(); d = d.parent_path())
-            if (std::filesystem::exists(d / "mac/media.sh", e)) return mac::start(d / "mac/media.sh", {std::to_string(port)}) > 0;
-        return false;
-    }
+    bool startProgram(unsigned port) { return mac::start(mac::resources() / "media", {std::to_string(port)}) > 0; }
 }
 #endif
 

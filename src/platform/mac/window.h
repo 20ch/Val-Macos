@@ -3,6 +3,7 @@
 #pragma once
 
 namespace mac {
+    void startApplication();  // its menus. The launcher comes before the game
     void* openWindow(bool full);  // its view, which is what Direct3D draws on
     void showWindow(bool inFront);
     void pump();  // everything that came since the last time

@@ -40,9 +40,6 @@ static Matrix turned(const Vec3& p, const Vec3& x, float s) {
     return {x.x * s, x.y * s, x.z * s, 0, y.x * s, y.y * s, y.z * s, 0, z.x * s, z.y * s, z.z * s, 0, p.x, p.y, p.z, 1};
 }
 
-static const char* const kFxMeasure =
-    "cbuffer C : register(b0) { int4 p[32]; }; Texture2D<float> prof : register(t0); RWStructuredBuffer<float> r : register(u0); [numthreads(32, 1, 1)] void cs(uint3 i : SV_DispatchThreadID) { r[i.x] = prof.Load(int3(p[i.x].xy, 0)); }";
-
 bool Impacts::init(Renderer& v, const std::wstring& file, std::string& error) try {
     data_.reset();
     auto o = std::make_shared<Data>();

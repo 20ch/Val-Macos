@@ -6,6 +6,7 @@ if (!OperatingSystem.IsWindows())
 if (args.Length < 1) {
     Console.Error.WriteLine("""
         usage: extractor <command> [arguments]
+          download <folder>                              the files of VALORANT, from the servers of Riot
           setup <data folder>                            map, bot, weapons and knife: what the game needs to open
           all <data folder> [part of the name]           every weapon and skin
           refresh <data folder> <file>...                files that are already there, again
@@ -38,6 +39,8 @@ if (args.Length < 1) {
         """);
     return 2;
 }
+Parent.Watch();
+if (args[0] == "download") return await Download.Run(args[1]);
 CUE4Parse.FileProvider.DefaultFileProvider p;
 try {
     p = Game.Open();
