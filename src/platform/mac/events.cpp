@@ -13,6 +13,7 @@ UiState ui;
 
 namespace {
     bool held[256]{};
+    bool tapped[256]{};  // quick click / trackpad tap that went down and up within one frame
     float restX = 0, restY = 0;  // less than a count
 
     ImGuiKey keyOf(int k) {
@@ -96,9 +97,12 @@ void mac::onCursor(float x, float y) {
 }
 
 void mac::onButton(int k, bool down) {
+    if (k <= 0 || k > 255) return;
     held[k] = down;
+    if (down && !isOpen()) tapped[k] = true;
     static constexpr int kPlaces[]{-1, 0, 1, -1, 2, 3, 4};
-    if (ui.ready && (isOpen() || !down)) ImGui::GetIO().AddMouseButtonEvent(kPlaces[k], down);
+    if (k < int(sizeof(kPlaces) / sizeof(kPlaces[0])) && kPlaces[k] >= 0 && ui.ready && (isOpen() || !down))
+        ImGui::GetIO().AddMouseButtonEvent(kPlaces[k], down);
 }
 
 void mac::onWheel(float turns) {
@@ -111,6 +115,7 @@ void mac::onFocus(bool yes) {
     if (ui.ready) ImGui::GetIO().AddFocusEvent(yes);
     if (yes) return;
     for (bool& k : held) k = false;
+    for (bool& k : tapped) k = false;
     ui.menuOpen = true;
     ui.shopOpen = ui.holdsEscape = false;
     capture(false);
@@ -151,7 +156,15 @@ BOOL ShowWindow(HWND, int how) {
 }
 UINT GetDpiForWindow(HWND) { return UINT(96 * mac::scale()); }
 short GetAsyncKeyState(int k) {
-    const bool any = k == VK_SHIFT ? held[VK_LSHIFT] || held[VK_RSHIFT] : k == VK_CONTROL ? held[VK_LCONTROL] || held[VK_RCONTROL] : k == VK_MENU ? held[VK_LMENU] || held[VK_RMENU] : k > 0 && k < 256 && held[k];
+    auto take = [](int q) {
+        const bool hit = held[q] || tapped[q];
+        tapped[q] = false;
+        return hit;
+    };
+    const bool any = k == VK_SHIFT ? held[VK_LSHIFT] || held[VK_RSHIFT]
+        : k == VK_CONTROL ? held[VK_LCONTROL] || held[VK_RCONTROL]
+        : k == VK_MENU ? held[VK_LMENU] || held[VK_RMENU]
+        : k > 0 && k < 256 && take(k);
     return any ? short(0x8000) : short(0);
 }
 int MessageBoxW(HWND, const wchar_t* text, const wchar_t* title, UINT) {

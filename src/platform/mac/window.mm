@@ -85,12 +85,27 @@ namespace {
                 mac::cursor(x, y);
                 return mac::onCursor(float(x), float(y));
             }
-            case NSEventTypeLeftMouseDown: return mac::onButton(1, true);
-            case NSEventTypeLeftMouseUp: return mac::onButton(1, false);
-            case NSEventTypeRightMouseDown: return mac::onButton(2, true);
-            case NSEventTypeRightMouseUp: return mac::onButton(2, false);
+            case NSEventTypeLeftMouseDown: case NSEventTypeLeftMouseUp:
+                if (!captured) {
+                    int x, y;
+                    mac::cursor(x, y);
+                    mac::onCursor(float(x), float(y));
+                }
+                return mac::onButton(1, e.type == NSEventTypeLeftMouseDown);
+            case NSEventTypeRightMouseDown: case NSEventTypeRightMouseUp:
+                if (!captured) {
+                    int x, y;
+                    mac::cursor(x, y);
+                    mac::onCursor(float(x), float(y));
+                }
+                return mac::onButton(2, e.type == NSEventTypeRightMouseDown);
             case NSEventTypeOtherMouseDown: case NSEventTypeOtherMouseUp: {
                 static constexpr int kOthers[]{4, 5, 6};
+                if (!captured) {
+                    int x, y;
+                    mac::cursor(x, y);
+                    mac::onCursor(float(x), float(y));
+                }
                 if (e.buttonNumber >= 2 && e.buttonNumber <= 4) mac::onButton(kOthers[e.buttonNumber - 2], e.type == NSEventTypeOtherMouseDown);
                 return;
             }
@@ -204,6 +219,13 @@ void mac::waitForScreen(bool yes) {
 
 void mac::capture(bool yes) {
     if (yes == captured) return;
+    if (yes && window && view) {
+        const NSRect box = [window convertRectToScreen:[view convertRect:view.bounds toView:nil]];
+        if (!NSPointInRect(NSEvent.mouseLocation, box)) {
+            const CGFloat screenH = NSScreen.screens.firstObject ? NSScreen.screens.firstObject.frame.size.height : box.size.height;
+            CGWarpMouseCursorPosition(CGPointMake(NSMidX(box), screenH - NSMidY(box)));
+        }
+    }
     captured = yes;
     CGAssociateMouseAndMouseCursorPosition(!yes);
     yes ? [NSCursor hide] : [NSCursor unhide];
