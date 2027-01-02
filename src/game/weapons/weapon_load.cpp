@@ -6,22 +6,20 @@
 #include <d3dcompiler.h>
 #include <filesystem>
 #include <fstream>
+#include "engine/render/shader_inputs.h"
 
 static P<ID3D11VertexShader> screenProgram(ID3D11Device* d, const std::vector<char>& pixel) {
-    P<ID3D11ShaderReflection> r;
-    D3D11_SHADER_DESC sd{};
-    if (FAILED(D3DReflect(pixel.data(), pixel.size(), IID_PPV_ARGS(&r))) || FAILED(r->GetDesc(&sd))) return {};
+    const std::vector<ShaderInput> inputs = shaderInputs(pixel);
+    if (inputs.empty()) return {};
     std::map<UINT, std::pair<std::string, std::string>> fields;
-    for (UINT i = 0; i < sd.InputParameters; i++) {
-        D3D11_SIGNATURE_PARAMETER_DESC q{};
-        r->GetInputParameterDesc(i, &q);
-        const std::string n = q.SemanticName;
-        if (q.SystemValueType == D3D_NAME_IS_FRONT_FACE || fields.count(q.Register)) continue;
-        const bool pos = q.SystemValueType == D3D_NAME_POSITION;
-        const std::string v = pos ? "p" : n == "COLOR" ? "1" : n != "TEXCOORD" ? "0" : q.SemanticIndex < 4 ? "float4(uv, uv)"
-            : q.SemanticIndex == 7 ? "float4(0, 0, 0, 1)" : q.SemanticIndex == 10 ? "float4(1, 0, 0, 0)" : q.SemanticIndex == 11
+    for (const ShaderInput& q : inputs) {
+        const std::string& n = q.name;
+        if (q.system == D3D_NAME_IS_FRONT_FACE || fields.count(q.place)) continue;
+        const bool pos = q.system == D3D_NAME_POSITION;
+        const std::string v = pos ? "p" : n == "COLOR" ? "1" : n != "TEXCOORD" ? "0" : q.index < 4 ? "float4(uv, uv)"
+            : q.index == 7 ? "float4(0, 0, 0, 1)" : q.index == 10 ? "float4(1, 0, 0, 0)" : q.index == 11
             ? "float4(0, 0, 1, 1)" : "p";
-        fields[q.Register] = {pos ? "SV_POSITION" : n + std::to_string(q.SemanticIndex), v};
+        fields[q.place] = {pos ? "SV_POSITION" : n + std::to_string(q.index), v};
     }
     std::string e, c;
     UINT k = 0;

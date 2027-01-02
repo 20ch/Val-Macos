@@ -1,6 +1,11 @@
 #include "app/app.h"
 
+#ifdef __APPLE__
+int main() {
+    const HINSTANCE instance = nullptr;
+#else
 int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
+#endif
     Options options = readOptions();
     Program program;
     while (true) {

@@ -1,9 +1,34 @@
 #include "engine/video/mac_media.h"
+#ifdef __APPLE__
+#include "platform/mac/self.h"
+#include <netinet/in.h>
+#include <sys/select.h>
+#include <sys/socket.h>
+#include <unistd.h>
+#else
 #include <winsock2.h>
 #include <windows.h>
+#endif
 #include <algorithm>
 #include <chrono>
 
+#ifdef __APPLE__
+namespace {
+    using SOCKET = int;
+    constexpr int INVALID_SOCKET = -1;
+    void closesocket(int s) { close(s); }
+    std::string ofMac(const std::filesystem::path& file) { return file.string(); }
+    std::filesystem::path ofWine(const std::string& file) { return file; }
+    bool startProgram(unsigned port) {
+        std::error_code e;
+        for (auto d = mac::self().parent_path(); d != d.parent_path(); d = d.parent_path())
+            if (std::filesystem::exists(d / "mac/media.sh", e)) return mac::start(d / "mac/media.sh", {std::to_string(port)}) > 0;
+        return false;
+    }
+}
+#endif
+
+#ifndef __APPLE__
 namespace {
     // Paths of Wine and paths of the Mac, translated by Wine itself: C: is inside its folder, and Z: is the whole disk.
     std::string ofMac(const std::filesystem::path& file) {
@@ -37,7 +62,10 @@ namespace {
         if (pi.hProcess) CloseHandle(pi.hProcess);
         return true;
     }
+}
+#endif
 
+namespace {
     // Something to read, or a hang-up. In short waits, to notice a cancel.
     bool waits(SOCKET s, const std::atomic<bool>& cancel, double seconds) {
         const auto until = std::chrono::steady_clock::now() + std::chrono::duration<double>(seconds);
@@ -46,7 +74,7 @@ namespace {
             FD_ZERO(&set);
             FD_SET(s, &set);
             const timeval moment{0, 50000};
-            const int r = select(0, &set, nullptr, nullptr, &moment);
+            const int r = select(int(s) + 1, &set, nullptr, nullptr, const_cast<timeval*>(&moment));
             if (r) return r > 0;
         }
         return false;
@@ -54,10 +82,14 @@ namespace {
 }
 
 std::unique_ptr<MacMedia> MacMedia::call(char what, const std::filesystem::path& file, const std::atomic<bool>& cancel) {
+#ifdef __APPLE__
+    constexpr bool ready = true;
+#else
     static const bool ready = [] {
         WSADATA d;
         return WSAStartup(MAKEWORD(2, 2), &d) == 0;
     }();
+#endif
     const std::string path = file.empty() ? "" : ofMac(file);
     if (!ready || (path.empty() && !file.empty())) return nullptr;
     const SOCKET door = socket(AF_INET, SOCK_STREAM, 0);
@@ -65,24 +97,28 @@ std::unique_ptr<MacMedia> MacMedia::call(char what, const std::filesystem::path&
     sockaddr_in at{};
     at.sin_family = AF_INET;
     at.sin_addr.s_addr = htonl(INADDR_LOOPBACK);  // nobody from outside of this computer
+#ifdef __APPLE__
+    socklen_t size = sizeof at;
+#else
     int size = sizeof at;
+#endif
     SOCKET line = INVALID_SOCKET;
     if (!bind(door, reinterpret_cast<sockaddr*>(&at), sizeof at) && !listen(door, 1) && !getsockname(door, reinterpret_cast<sockaddr*>(&at), &size)
         && startProgram(ntohs(at.sin_port)) && waits(door, cancel, 15))
         line = accept(door, nullptr, nullptr);
     closesocket(door);
     if (line == INVALID_SOCKET) return nullptr;
-    std::unique_ptr<MacMedia> r(new MacMedia(line, cancel));
+    std::unique_ptr<MacMedia> r(new MacMedia(uintptr_t(line), cancel));
     const uint32_t letters = uint32_t(path.size());
     return r->send(what) && r->send(letters) && r->send(path.data(), path.size()) ? std::move(r) : nullptr;
 }
 
-MacMedia::~MacMedia() { closesocket(line_); }
+MacMedia::~MacMedia() { closesocket(SOCKET(line_)); }
 
 bool MacMedia::send(const void* data, size_t size) {
     const char* p = static_cast<const char*>(data);
     while (size) {
-        const int n = ::send(line_, p, int(std::min<size_t>(size, 1 << 20)), 0);
+        const auto n = ::send(SOCKET(line_), p, int(std::min<size_t>(size, 1 << 20)), 0);
         if (n <= 0) return false;
         p += n;
         size -= size_t(n);
@@ -93,8 +129,8 @@ bool MacMedia::send(const void* data, size_t size) {
 bool MacMedia::receive(void* to, size_t size) {
     char* p = static_cast<char*>(to);
     while (size) {
-        if (!waits(line_, cancel_, 0)) return false;
-        const int n = recv(line_, p, int(std::min<size_t>(size, 4 << 20)), 0);
+        if (!waits(SOCKET(line_), cancel_, 0)) return false;
+        const auto n = recv(SOCKET(line_), p, int(std::min<size_t>(size, 4 << 20)), 0);
         if (n <= 0) return false;
         p += n;
         size -= size_t(n);

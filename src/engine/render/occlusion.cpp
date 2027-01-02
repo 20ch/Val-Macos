@@ -3,8 +3,21 @@
 #include <array>
 #include <cmath>
 #include <emmintrin.h>
+#ifdef __APPLE__
+#include <dispatch/dispatch.h>
+#else
 #include <execution>
+#endif
 #include <numeric>
+
+// Each part in its own thread, and back when all of them are done.
+template <class Parts, class Work> static void everyPart(const Parts& parts, const Work& work) {
+#ifdef __APPLE__
+    dispatch_apply(parts.size(), DISPATCH_APPLY_AUTO, ^(size_t k) { work(parts[k]); });
+#else
+    std::for_each(std::execution::par, parts.begin(), parts.end(), work);
+#endif
+}
 
 namespace {
     constexpr float kNear = 5;  // the one of cameraMatrix
@@ -167,7 +180,7 @@ void Occlusion::hide(const float vp[16], const Vec3& eye, float width, const std
     std::sort(near_.begin(), near_.end());
     std::array<int, kParts> parts;
     std::iota(parts.begin(), parts.end(), 0);
-    std::for_each(std::execution::par, parts.begin(), parts.end(), [&](int part) {
+    everyPart(parts, [&](int part) {
         const int top = kHigh * part / kParts, bottom = kHigh * (part + 1) / kParts;
         for (const auto& [away, i] : near_) {
             if (away > 0 && isHidden(boxes[i], width, top, bottom)) continue;
@@ -178,7 +191,7 @@ void Occlusion::hide(const float vp[16], const Vec3& eye, float width, const std
             }
         }
     });
-    std::for_each(std::execution::par, parts.begin(), parts.end(), [&](int part) {
+    everyPart(parts, [&](int part) {
         for (size_t i = shown.size() * size_t(part) / kParts; i < shown.size() * size_t(part + 1) / kParts; i++)
             if (shown[i] && isHidden(boxes[i], width)) shown[i] = 0;
     });

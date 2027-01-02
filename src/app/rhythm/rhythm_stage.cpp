@@ -8,7 +8,12 @@
 #include <cstdio>
 #include <tuple>
 #include <utility>
+#include <windows.h>
 #include <shellapi.h>
+#ifdef __APPLE__
+#include "platform/mac/window.h"
+#include <pthread.h>
+#endif
 #include <imgui_impl_dx11.h>
 
 namespace {
@@ -24,6 +29,9 @@ namespace {
 
     // To the Recycle Bin, never for good without Windows asking.
     bool recycle(const std::filesystem::path& file) {
+#ifdef __APPLE__
+        return mac::trash(file.c_str());
+#else
         std::wstring names = file.wstring();
         names.push_back(0);
         SHFILEOPSTRUCTW op{};
@@ -31,6 +39,7 @@ namespace {
         op.pFrom = names.c_str();
         op.fFlags = FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_SILENT | FOF_NOERRORUI | FOF_WANTNUKEWARNING;
         return SHFileOperationW(&op) == 0 && !op.fAnyOperationsAborted;
+#endif
     }
 }
 
@@ -117,7 +126,11 @@ void RhythmStage::hear(const std::filesystem::path& video) {
     spectrum_ = {};
     if (hearing_.valid()) dropped_.push_back(std::move(hearing_));
     hearing_ = std::async(std::launch::async, [video] {
+#ifdef __APPLE__
+        pthread_set_qos_class_self_np(QOS_CLASS_UTILITY, 0);  // the game comes first
+#else
         SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL);  // the game comes first
+#endif
         return measureSpectrum(readSoundTrack(video));
     });
 }
@@ -329,7 +342,7 @@ bool RhythmStage::drawSongs(MenuKit& kit, Settings& settings) {
     if (kit.side("OPEN THE FOLDER")) {
         std::error_code e;
         std::filesystem::create_directories(folder_, e);
-        if (!ui.unattended) ShellExecuteW(nullptr, L"open", folder_.c_str(), nullptr, nullptr, SW_SHOW);
+        if (!ui.unattended) ShellExecuteW(nullptr, L"open", folder_.wstring().c_str(), nullptr, nullptr, SW_SHOW);
     }
     kit.sideSearch(filter_, sizeof filter_);
     if (!notice_.empty()) kit.sideText(notice_);

@@ -1,4 +1,7 @@
 #include "game/ui/chat_log.h"
+#ifdef __APPLE__
+#include <windows.h>
+#endif
 #include <algorithm>
 #include <ctime>
 #include <fstream>

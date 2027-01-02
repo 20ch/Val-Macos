@@ -1,5 +1,8 @@
 // Time in seconds and the frame rate limiter.
 #pragma once
+#ifdef __APPLE__
+#include "platform/mac/frame_clock.h"
+#else
 #include <windows.h>
 
 inline double now() {
@@ -43,3 +46,4 @@ private:
     HANDLE t_;
     double next_ = 0;
 };
+#endif

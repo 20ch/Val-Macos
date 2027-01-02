@@ -2,6 +2,7 @@
 #include "engine/render/renderer_shader.h"
 #include "engine/render/shader.h"
 #include <algorithm>
+#include <filesystem>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -494,7 +495,7 @@ bool Renderer::saveBmp(const std::wstring& file) {
     fh.bfType = 0x4D42;
     fh.bfOffBits = sizeof fh + sizeof ih;
     fh.bfSize = DWORD(fh.bfOffBits + px.size());
-    std::ofstream o(file.c_str(), std::ios::binary);
+    std::ofstream o(std::filesystem::path(file), std::ios::binary);
     o.write(reinterpret_cast<char*>(&fh), sizeof fh);
     o.write(reinterpret_cast<char*>(&ih), sizeof ih);
     o.write(reinterpret_cast<char*>(px.data()), std::streamsize(px.size()));
