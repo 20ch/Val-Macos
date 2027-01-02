@@ -42,6 +42,23 @@ sealed partial class Weapon {
             ? [.. l.Properties.Select(p => Convert.ToInt32(p.GenericValue, System.Globalization.CultureInfo.InvariantCulture))]
             : null;
 
+    // What a skin puts in the place of an effect of another gun. The Araxys Sheriff inherits from the Vandal of its collection, and the smoke of that
+    // barrel stayed in the air where the Vandal would have it. Guns/<kind>/<gun>/... says whose an effect is; the ones in _Core are of all.
+    bool Borrowed(object? key) {
+        var path = key is FSoftObjectPath p ? p.AssetPathName.Text : key?.ToString() ?? "";
+        var at = path.IndexOf("/Equippables/Guns/", StringComparison.OrdinalIgnoreCase);
+        return folder != "" && at >= 0 && path[(at + 18)..] is var rest && !rest.StartsWith("_Core/", StringComparison.OrdinalIgnoreCase) && !rest.StartsWith(folder, StringComparison.OrdinalIgnoreCase)
+            && rest.Count(c => c == '/') >= 2;
+    }
+    public IEnumerable<string> BorrowedBy(string skin) {
+        var all = new List<string>();
+        foreach (var o in Stats.Inheritance(Stats.Standard(game, skin)))
+            if (o.TryGetValue<UScriptMap>(out var map, "EffectContainerOverrides", "EffectOverrides"))
+                foreach (var (k, _) in map.Properties)
+                    if (Borrowed(k.GenericValue)) all.Add(Brief(k.GenericValue is FSoftObjectPath p ? p.AssetPathName.Text : k.GenericValue?.ToString() ?? ""));
+        return all.Distinct();
+    }
+
     // Without skin: complete base weapon. With skin: only what it changes (model, magazine, materials, animations and sounds).
     public void ConvertAsset(string output, string? chroma = null, string? skin = null) {
         var arms = Open("/Game/Characters/Wushu/S0/1P/Models/FP_Wushu_S0_Skelmesh");
@@ -107,7 +124,7 @@ sealed partial class Weapon {
                     mMagazine = ofColor.Contains(o) ? Over(mMagazine, mp, true) : mp.Length > 0 && mp[0] == "" ? [] : mp;
                 if (o.TryGetValue<UScriptMap>(out var map, "EffectContainerOverrides", "EffectOverrides"))
                     foreach (var (k, v) in map.Properties)
-                        if (v?.GenericValue is FPackageIndex fx && fx.ResolvedObject?.Package?.Name is {} where)
+                        if (!Borrowed(k.GenericValue) && v?.GenericValue is FPackageIndex fx && fx.ResolvedObject?.Package?.Name is {} where)
                             effects[Brief((k.GenericValue is FSoftObjectPath fs ? fs.AssetPathName.Text
                                 : k.GenericValue?.ToString() ?? "").Split('.')[0])] = where;
             }

@@ -174,7 +174,8 @@ void GameHud::drawAmmo(const std::string& weapon, int bullets, int magazine, int
 }
 
 // WBP_WeaponWheel_PC: comes up on every change of what is in hand or in the inventory, and fades
-void GameHud::drawInventory(const std::array<Item, 3>& items, int inHand) {
+void GameHud::drawInventory(const std::array<Item, 3>& items, int inHand, const std::string& spike) {
+    constexpr float kRow = 84, kTop = 910 - 3 * kRow;
     bool changed = inHand != handShown_;
     for (size_t k = 0; k < items.size(); k++) changed |= items[k].weapon != shown_[k].weapon || items[k].skin != shown_[k].skin;
     if (changed) {
@@ -183,8 +184,20 @@ void GameHud::drawInventory(const std::array<Item, 3>& items, int inHand) {
         shown_ = items;
     }
     const float t = float(now_ - inventorySince_), alpha = along({{0, 1}, {3.135f, 1}, {4.092f, 0}}, t);
+    if (!spike.empty()) {
+        // the first of the column, over the knife; it does not fade with the others while somebody carries it
+        const float right = art.width(), line = right - 57.25f, middle = kTop - kRow / 2;
+        const HudColor white{1, 1, 1, 1}, gold{.91f, .83f, .36f, .42f};
+        art.gradient({line - 168, middle - 34}, {168, 68}, gold, false);
+        art.image("ornament", {right - 65, kTop - kRow + 2}, {28, 80}, white);
+        art.diamond({line, middle}, 4, HudColor{1, 1, 1, .85f}, true);
+        const ImVec2 key = art.measure(HudArt::Regular, 10, spike), title = art.measure(HudArt::Bold, 15.5f, "SPIKE", 1);
+        art.text(HudArt::Regular, 10, {right - 35, middle - key.y / 2}, spike, white);
+        art.image("spike_planted", {line - 84, middle - 24}, {48, 48}, white);
+        art.text(HudArt::Bold, 15.5f, {line - 100 - title.x, middle - title.y / 2}, "SPIKE", white, {0, 0, 0, 0}, 1, 1);
+    }
     if (alpha <= 0) return;
-    float y = kInventoryTop;
+    float y = kTop;
     for (int k = 2; k >= 0; k--, y += 84) {
         // from top to bottom: knife, secondary and primary
         const Item& item = items[size_t(k)];

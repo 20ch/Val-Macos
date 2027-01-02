@@ -213,6 +213,10 @@ static class StudyCommands {
                     foreach (var o in Stats.Inheritance(Stats.Standard(p, q)))
                         foreach (var z in o.Properties.Where(z => z.Name.Text.Contains("inisher")))
                             Console.WriteLine($"{x[1][(x[1].LastIndexOf('/') + 1)..]}\t{o.Name}\t{z.Name.Text}\t{Study.Text(z.Tag?.GenericValue)}");
+        if (args[0] == "borrowed")  // study: skins that bring effects of another gun. borrowed <data folder>
+            foreach (var list in Directory.GetFiles(args[1], "*.skins"))
+                foreach (var l in File.ReadAllLines(list).Select(x => x.Split('\t')).Where(x => x.Length > 2))
+                    foreach (var b in new Weapon(p, Path.GetFileNameWithoutExtension(list)).BorrowedBy(l[2])) Console.WriteLine($"BORROWED\t{l[1][(l[1].LastIndexOf('/') + 1)..]}\t{b}");
         if (args[0] == "summary")
             foreach (var a in args.Skip(1)) Types.Summarize(p, a);
         if (args[0] == "json" && Environment.GetEnvironmentVariable("EXTRACTOR_LOGIC") == "1")

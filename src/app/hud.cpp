@@ -128,7 +128,9 @@ void App::hudGame() {
         const Skin* skin = skinInUse[name].empty() ? nullptr : findSkin(name, skinInUse[name]);
         items[k] = {name, k < 2 ? capitals(name) : "MELEE", skin ? capitals(skin->name) : "", keyName(keys[0] ? keys[0] : keys[1])};
     }
-    if (alive || !spikeMatch) gameHud.drawInventory(items, hand);
+    const auto& ofSpike = settings.keys.t[ActSpike];
+    const bool carries = alive && spikeMatch && spikeMatch->carrier() == SpikeMatch::kPlayer && defuse.since < 0;
+    if (alive || !spikeMatch) gameHud.drawInventory(items, hand, carries ? keyName(ofSpike[0] ? ofSpike[0] : ofSpike[1]) : "");
     hudSquad();
     if (parts.count() || !level.map.ropes.empty()) hudUse();
     hudSpike();

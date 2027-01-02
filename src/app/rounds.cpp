@@ -177,17 +177,6 @@ void App::hudSquad() {
         if (spikeMatch->carrier() == who) art.image("spike_planted", {at.x - 15, at.y - 54}, {30, 30}, HudColor{1, 1, 1, seen});
     }
     if (!alive) return hudWatched();
-    if (spikeMatch->carrier() != SpikeMatch::kPlayer || defuse.since >= 0) return;
-    // the spike among what it carries
-    const auto& keys = settings.keys.t[ActSpike];
-    const int key = keys[0] ? keys[0] : keys[1];
-    const ImVec2 box{art.width() - 106, GameHud::kInventoryTop - 76 - 14};
-    art.blur(box, {86, 76}, 6);
-    art.rect(box, {86, 76}, HudColor{1, 1, 1, .1f});
-    art.rect({box.x + 83, box.y}, {3, 76}, kFriend);
-    art.image("spike_planted", {box.x + 18, box.y + 1}, {50, 50});
-    const float wide = keyIcon::width(art, key) * .7f;
-    keyIcon::draw(art, key, {box.x + 43 - wide / 2 / .7f, box.y + 44}, .9f);
 }
 
 // Who is being watched.
