@@ -5,6 +5,7 @@
 #include <d3dcompiler.h>
 #include <psapi.h>
 #include <shellapi.h>
+#include <IOKit/ps/IOPowerSources.h>
 #include <crt_externs.h>
 #include <mach-o/dyld.h>
 #include <mach/mach.h>
@@ -68,6 +69,15 @@ int getenv_s(size_t* needed, char* to, size_t room, const char* name) {
 }
 
 HRESULT CoInitializeEx(void*, DWORD) { return S_OK; }
+
+BOOL GetSystemPowerStatus(SYSTEM_POWER_STATUS* to) {
+    to->ACLineStatus = 1;
+    if (const CFTypeRef all = IOPSCopyPowerSourcesInfo()) {
+        if (const CFStringRef kind = IOPSGetProvidingPowerSourceType(all); kind && CFStringCompare(kind, CFSTR("Battery Power"), 0) == kCFCompareEqualTo) to->ACLineStatus = 0;
+        CFRelease(all);
+    }
+    return 1;
+}
 
 BOOL GetProcessMemoryInfo(HANDLE, PROCESS_MEMORY_COUNTERS* to, DWORD) {
     task_vm_info_data_t info;

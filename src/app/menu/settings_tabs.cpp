@@ -25,7 +25,11 @@ void App::generalPage() {
     kit.onOff("Show Minimap", settings.minimap, "Off: no map in the corner of the screen.");
     kit.inside(true);
     kit.enabled(settings.minimap > 0);
+    kit.pair("Rotate", settings.minimapFixed, "Based on Side", "Always the Same", "Based on side: where you start is always at the bottom.");
+    kit.onOff("Keep Player Centered", settings.minimapCentered);
     kit.slider("Minimap Size", settings.minimapSize, .5f, 1.5f, 2);
+    kit.slider("Minimap Zoom", settings.minimapZoom, .8f, 2.f, 2);
+    kit.onOff("Minimap Vision Cones", settings.minimapSight);
     kit.enabled(true);
     kit.inside(false);
 
@@ -129,12 +133,30 @@ void App::resolutionRow() {
     if (!kit.dropdown("Resolution", current, names, "Always stretched to the whole monitor.")) return;
     settings.resolutionWidth = float(all[size_t(current)].w);
     settings.resolutionHeight = float(all[size_t(current)].h);
+    // whoever takes 4:3 on a wide monitor wants the bots wide
+    if (current && std::abs(float(all[size_t(current)].w * h - w * all[size_t(current)].h)) > .01f * float(w) * float(all[size_t(current)].h)) settings.trueStretch = 1;
+}
+
+// Any size at all, such as 1280 x 880 or 1080 x 1080.
+void App::customResolution() {
+    const int w = int(renderer.windowWidth()), h = int(renderer.windowHeight());
+    int wide = int(renderer.screenWidth()), tall = int(renderer.screenHeight());
+    const bool a = kit.slider("Custom Width", wide, std::min(640, w), w, "Drag it, or click the box and write it: 1280 x 880, 1568 x 1080, 1080 x 1080...");
+    const bool b = kit.slider("Custom Height", tall, std::min(480, h), h);
+    if (!a && !b) return;
+    const bool whole = wide == w && tall == h;
+    settings.resolutionWidth = whole ? 0 : float(wide);
+    settings.resolutionHeight = whole ? 0 : float(tall);
 }
 
 void App::videoPage() {
-    const auto fps = [&](const char* name, float& v) {
+    const auto fps = [&](const char* name, float& v, const char* hint = nullptr, const char* none = "Unlimited") {
         int n = int(v);
-        if (kit.slider(name, n, 0, 500, nullptr, "Unlimited")) v = n > 0 && n < 30 ? 30.f : float(n);
+        if (kit.slider(name, n, 0, 500, hint, none)) v = n > 0 && n < 30 ? 30.f : float(n);
+    };
+    const auto chosen = [&](const char* name, float& v, const std::vector<std::string>& options, const char* hint = nullptr) {
+        int k = std::clamp(int(v), 0, int(options.size()) - 1);
+        if (kit.dropdown(name, k, options, hint)) v = float(k);
     };
     kit.narrow(true);
     kit.subtabs({"GENERAL", "GRAPHICS QUALITY", "STATS"}, subpage[VideoPage]);
@@ -143,26 +165,54 @@ void App::videoPage() {
         int scale = int(settings.renderScale);
         if (kit.slider("Render Scale", scale, 50, 200, "Of the world only. Below 100: more FPS and less detail. Above it: smoother edges and fewer FPS.", nullptr, "%"))
             settings.renderScale = float(scale);
+        chosen("Texture Quality", settings.textures, {"Low", "Medium", "High"}, "Of the map. Low: walls are plainer, and the bots stand out more.");
+        chosen("Detail Quality", settings.detail, {"Low", "Medium", "High"}, "Below high, small things are not drawn from far.");
+        kit.onOff("Vignette", settings.vignette, "The corners of the screen a little darker.");
+        kit.onOff("VSync", settings.vsync, "No tearing, and more delay between the mouse and the screen. Off to play.");
+        chosen("Anti-Aliasing", settings.antialias, {"None", "FXAA"}, "The jagged edges. For more than that, raise the Render Scale.");
+        static constexpr int kTimes[]{1, 2, 4, 8, 16};
+        int filter = int(std::find(std::begin(kTimes), std::end(kTimes), int(settings.anisotropic)) - std::begin(kTimes));
+        if (filter >= 5) filter = 4;
+        if (kit.dropdown("Anisotropic Filtering", filter, {"1x", "2x", "4x", "8x", "16x"}, "How clear the floor is far away.")) settings.anisotropic = float(kTimes[filter]);
+        kit.onOff("Improve Clarity", settings.clarity, "More contrast in what is small.");
+        kit.onOff("Experimental Sharpening", settings.sharpening);
+        kit.onOff("Bloom", settings.bloom, "A halo around what shines.");
+        kit.section("IN THE MATCH");
         kit.onOff("Show Blood", settings.blood, "Off: sparks.");
+        kit.onOff("Show Corpses", settings.corpses, "Off: whoever dies goes away at once.");
         kit.onOff("Show Bullet Tracers", settings.tracers);
         return kit.endList();
     }
     if (subpage[VideoPage] == 2) {
-        kit.onOff("Show FPS and Speed", settings.showInfo);
+        kit.onOff("Show Stats", settings.showInfo);
+        kit.enabled(settings.showInfo > 0);
+        const std::vector<std::string> how{"Hidden", "Text Only", "Graph Only", "Both"};
+        chosen("Client FPS", settings.statFps, how);
+        chosen("1% Low", settings.statLow, how, "How fast the slowest frames go: what one feels as stutter.");
+        chosen("CPU (Game) Time", settings.statGame, how);
+        chosen("CPU (Render) Time", settings.statRender, how);
+        chosen("GPU Render Time", settings.statGpu, how);
+        chosen("Used Physical Memory", settings.statMemory, how);
+        chosen("Speed", settings.statSpeed, how);
+        kit.enabled(true);
         return kit.endList();
     }
     resolutionRow();
     const bool changesShape = std::abs(renderer.screenWidth() * renderer.windowHeight() - renderer.windowWidth() * renderer.screenHeight())
         > .01f * renderer.windowWidth() * renderer.screenHeight();
     kit.inside(true);
+    customResolution();
     kit.enabled(changesShape);
-    kit.onOff("True Stretched Resolution", settings.trueStretch, changesShape
-        ? "On: the world and the bots are stretched too, and less is seen at the sides. Off: only the interface and the crosshair are."
+    kit.pair("Aspect Ratio Method", settings.letterbox, "Fill", "Letterbox", changesShape ? "Fill: stretched to the whole monitor. Letterbox: as it is, between two black bands."
         : "Choose a resolution with another shape, such as 4:3, to use it.");
+    kit.enabled(changesShape && settings.letterbox <= 0);
+    kit.onOff("True Stretched Resolution", settings.trueStretch, "On: the world and the bots are stretched too, wider and easier to hit, and less is seen at the sides. Off: only the interface is.");
     kit.enabled(true);
     kit.inside(false);
-    fps("Max FPS in Game", settings.gameFps);
+    fps("Max FPS Always", settings.gameFps);
     fps("Max FPS in Menus", settings.menuFps);
+    fps("Max FPS in Background", settings.awayFps, "With another window in front.", "Same");
+    fps("Max FPS on Battery", settings.batteryFps, nullptr, "Same");
     kit.endList();
 }
 

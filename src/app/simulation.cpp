@@ -121,6 +121,7 @@ Command App::testCommand() {
 void App::simulate() {
     Command c = hands ? handsCommand() : testCommand();
     bots.rules = mode->botRules(settings, alive);
+    if (settings.corpses <= 0) bots.rules.corpse = 0;
     if (test.on) rhythm ? testRhythm() : testHunt();
     c.yaw = yaw;
     c.pitch = pitch;

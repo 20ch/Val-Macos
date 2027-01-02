@@ -193,6 +193,13 @@ void mac::pump() {
     }
 }
 
+void mac::waitForScreen(bool yes) {
+    static bool now = false;
+    if (yes == now) return;
+    now = yes;
+    if ([view.layer isKindOfClass:CAMetalLayer.class]) static_cast<CAMetalLayer*>(view.layer).displaySyncEnabled = yes;
+}
+
 void mac::capture(bool yes) {
     if (yes == captured) return;
     captured = yes;

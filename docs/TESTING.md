@@ -69,6 +69,7 @@ folder. It is `Val-Macos.exe --test <folder> <fps> <menu> [map]` underneath. The
 | `VAL_BOTS_RELOAD` | the bots stay at this second of the reload |
 | `VAL_AGENT` | every bot is this agent |
 | `VAL_EYE` | fixed study camera: `x y z yaw tilt`; or in front of the first bot: `bot <distance> <degrees to its side>` |
+| `VAL_SETTINGS` | a file as `settings.ini`, for the test to use |
 | `VAL_TAB`, `VAL_SUBTAB`, `VAL_COLLECTION` | page of the menu, from 0; tab inside it; weapon, `Knife` or `Agent` to open in the Collection (page 1), or `Vandal/<file of a skin>`; `Vandal+` opens its buddies |
 | `VAL_BUDDY` | hangs from every weapon, by the name of its file: `GunBuddy_Boba_Lv1` |
 | `VAL_RESOLUTION`, `VAL_TRUE_STRETCH`, `VAL_RENDER_SCALE` | `1440 1080`; `1` stretches the world too; in %. With a resolution, `VAL_CLICKS` is in its pixels |

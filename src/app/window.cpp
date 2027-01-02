@@ -19,7 +19,8 @@ static LRESULT CALLBACK windowProc(HWND h, UINT m, WPARAM w, LPARAM l) {
     if (ui.ready && m == WM_MOUSEMOVE && ui.renderer->isStretched()) {
         // from the window to the screen of the resolution in use
         const Renderer& r = *ui.renderer;
-        l = MAKELPARAM(int(float(GET_X_LPARAM(l)) * r.screenWidth() / r.windowWidth()), int(float(GET_Y_LPARAM(l)) * r.screenHeight() / r.windowHeight()));
+        const Renderer::Place at = r.shownAt();
+        l = MAKELPARAM(int((float(GET_X_LPARAM(l)) - at.x) * r.screenWidth() / at.w), int((float(GET_Y_LPARAM(l)) - at.y) * r.screenHeight() / at.h));
     }
     if (ui.ready && (ui.menuOpen || ui.shopOpen || released) && ImGui_ImplWin32_WndProcHandler(h, m, w, l)) return 1;
     switch (m) {

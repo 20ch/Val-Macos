@@ -158,8 +158,69 @@ float4 psF(float4 p : SV_Position) : SV_Target {
     return float4(lerp(lerp(c[0], c[1], f.x), lerp(c[2], c[3], f.x), f.y), 1);
 }
 
-// The screen on the window, whatever the shape of each one. bmin: 1 / size of the window
-float4 psStretch(float4 p : SV_Position) : SV_Target { return float4(tImg.SampleLevel(sFlash, p.xy * bmin.xy, 0).rgb, 1); }
+// The screen on the window, whatever the shape of each one. bmin: 1 / size of where it goes; bmax: its corner
+float4 psStretch(float4 p : SV_Position) : SV_Target { return float4(tImg.SampleLevel(sFlash, (p.xy - bmax.xy) * bmin.xy, 0).rgb, 1); }
+
+// What the person asks of the finished image. tImg: it, as the monitor takes it. color: smooth, clarity, sharp and vignette
+float3 shownAt(float2 u) { return tImg.SampleLevel(sFlash, u, 0).rgb; }
+float luma(float3 c) { return dot(c, float3(.299, .587, .114)); }
+
+// Edges, after the FXAA 3.11 of Timothy Lottes: along the edge until its two ends, and then across it by how near the closest one is.
+float3 smoothed(float2 u) {
+    float2 one = bmin.xy;
+    float3 middle = shownAt(u);
+    float m = luma(middle), n = luma(shownAt(u + float2(0, -one.y))), s = luma(shownAt(u + float2(0, one.y))), w = luma(shownAt(u + float2(-one.x, 0))), e = luma(shownAt(u + float2(one.x, 0)));
+    float high = max(m, max(max(n, s), max(w, e))), low = min(m, min(min(n, s), min(w, e))), range = high - low;
+    if (range < max(.0312, high * .125)) return middle;
+    float nw = luma(shownAt(u - one)), se = luma(shownAt(u + one)), ne = luma(shownAt(u + float2(one.x, -one.y))), sw = luma(shownAt(u + float2(-one.x, one.y)));
+    float flat = abs(nw + sw - 2 * w) + 2 * abs(n + s - 2 * m) + abs(ne + se - 2 * e), tall = abs(nw + ne - 2 * n) + 2 * abs(w + e - 2 * m) + abs(sw + se - 2 * s);
+    bool across = flat >= tall;  // the edge goes from side to side
+    float a = across ? n : w, b = across ? s : e, ga = abs(a - m), gb = abs(b - m), step = across ? one.y : one.x;
+    float side = ga >= gb ? a : b, steep = max(ga, gb) * .25;
+    if (ga >= gb) step = -step;
+    float mean = (side + m) * .5;
+    float2 at = u + (across ? float2(0, step * .5) : float2(step * .5, 0)), way = across ? float2(one.x, 0) : float2(0, one.y);
+    static const float kSteps[10] = {1, 1, 1, 1.5, 2, 2, 2, 4, 8, 8};
+    float2 p = at, q = at;
+    float lp = 0, lq = 0;
+    bool dp = false, dq = false;
+    [unroll] for (int k = 0; k < 10; k++) {
+        if (!dp) { p -= way * kSteps[k]; lp = luma(shownAt(p)) - mean; dp = abs(lp) >= steep; }
+        if (!dq) { q += way * kSteps[k]; lq = luma(shownAt(q)) - mean; dq = abs(lq) >= steep; }
+    }
+    float away = across ? u.x - p.x : u.y - p.y, far = across ? q.x - u.x : q.y - u.y, least = min(away, far);
+    bool below = m - mean < 0, good = ((away < far ? lp : lq) < 0) != below;
+    float moved = good ? .5 - least / (away + far) : 0;
+    float whole = (2 * (n + s + w + e) + nw + ne + sw + se) / 12, soft = saturate(abs(whole - m) / range);
+    soft = smoothstep(0, 1, soft);
+    moved = max(moved, soft * soft * .75);
+    return shownAt(u + (across ? float2(0, step * moved) : float2(step * moved, 0)));
+}
+
+float4 psLook(float4 p : SV_Position) : SV_Target {
+    float2 u = p.xy * bmin.xy, one = bmin.xy;
+    float3 c = color.x > 0 ? smoothed(u) : shownAt(u);
+    if (color.z > 0) {
+        // sharper where there is room for it, as the contrast adaptive sharpening of AMD
+        float3 n = shownAt(u - float2(0, one.y)), s = shownAt(u + float2(0, one.y)), w = shownAt(u - float2(one.x, 0)), e = shownAt(u + float2(one.x, 0));
+        float3 low = min(c, min(min(n, s), min(w, e))), high = max(c, max(max(n, s), max(w, e)));
+        float3 room = sqrt(saturate(min(low, 1 - high) / max(high, 1e-4))) * -lerp(.09, .145, color.z);
+        c = saturate((c + (n + s + w + e) * room) / (1 + 4 * room));
+    }
+    if (color.y > 0) {
+        // clarity: the contrast of what is a few pixels wide
+        float wide = 0;
+        static const float2 kAround[8] = { {1,0}, {-1,0}, {0,1}, {0,-1}, {.7,.7}, {-.7,.7}, {.7,-.7}, {-.7,-.7} };
+        [unroll] for (int k = 0; k < 8; k++) wide += luma(shownAt(u + kAround[k] * one * 7)) + luma(shownAt(u + kAround[k] * one * 3));
+        float here = luma(c), detail = clamp(here - wide / 16, -.12, .12);
+        c = saturate(c * (1 + detail * color.y * .6 / max(here, .08)));
+    }
+    if (color.w > 0) {
+        float2 q = u * 2 - 1;
+        c *= 1 - color.w * .45 * smoothstep(.45, 1.9, dot(q, q));
+    }
+    return float4(c, 1);
+}
 
 // Halo around bright things (bloom), with Unreal's gaussian math. bmin: 1 / target size; bmax: blur step and radius; color: tint
 // of the stage; sun.x: there is a smaller stage to add.

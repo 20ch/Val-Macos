@@ -80,6 +80,7 @@ private:
     std::atomic<float> loadingDone = 0;  // from 0 to 1, as each thing gets ready
     float loadingShown = 0, loadingLeft = 0;  // the bar, and how much of the picture is still over the place
     bool frame();  // false: the video failed
+    float frameLimit();
     void showScreen();  // between two frames: the resolution chosen in the menu
     void beginInterface();  // of a frame: the mouse and the size are the ones of the screen, not of the window
     void advanceClock();
@@ -345,6 +346,9 @@ private:
     } radar;
     void readRadar();
     void hudMinimap();
+    static constexpr size_t kStats = 7;
+    std::array<std::vector<float>, kStats> statsPast;  // of their graphs
+    double statsAt = 0;
     void hudBuyPhase();
     void drawDot(const Brush& b, ImVec2 at, ImVec2 ahead, const std::string& agent, const HudColor& color, float r);
     void clientResult();
@@ -373,6 +377,7 @@ private:
     void generalPage();
     void controlsPage();
     void videoPage();
+    void customResolution();
     void resolutionRow();
     void audioPage();
     void keyRow(Action action);

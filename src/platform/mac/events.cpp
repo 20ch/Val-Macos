@@ -91,7 +91,8 @@ void mac::onMove(float dx, float dy) {
 void mac::onCursor(float x, float y) {
     if (!ui.ready) return;
     const Renderer& r = *ui.renderer;
-    ImGui::GetIO().AddMousePosEvent(x * r.screenWidth() / r.windowWidth(), y * r.screenHeight() / r.windowHeight());
+    const Renderer::Place at = r.shownAt();
+    ImGui::GetIO().AddMousePosEvent((x - at.x) * r.screenWidth() / at.w, (y - at.y) * r.screenHeight() / at.h);
 }
 
 void mac::onButton(int k, bool down) {

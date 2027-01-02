@@ -58,24 +58,28 @@ void App::hudMinimap() {
     if (!radar.picture) return;
     const Brush b{kit, kit.art, program.client->art};
     HudArt& art = kit.art;
-    const float size = std::clamp(settings.minimapSize, .5f, 1.5f), side = kSide * size, round = kRound * size;
+    const float size = std::clamp(settings.minimapSize, .5f, 1.5f), side = kSide * size * settings.minimapZoom, round = kRound * size;
     const ImVec2 middle{18 + round, 42 + round};
     // the side one plays for is always at the bottom
     const auto flat = [&](const Vec3& p) { return ImVec2{p.y * radar.xBy + radar.xPlus - .5f, p.x * radar.yBy + radar.yPlus - .5f}; };
-    const bool attacks = drill && drill->attacks();
+    const bool attacks = drill && drill->attacks() && settings.minimapFixed <= 0;
     const ImVec2 mine = flat(attacks ? radar.attack : radar.defense), theirs = flat(attacks ? radar.defense : radar.attack), down{mine.x - theirs.x, mine.y - theirs.y};
     ImVec2 turn{1, 0};  // cosine and sine, by quarters
     if (std::fabs(down.x) > std::fabs(down.y)) turn = {0, down.x > 0 ? 1.f : -1.f};
     else if (down.y < 0) turn = {-1, 0};
     const auto turned = [&](ImVec2 v) { return ImVec2{v.x * turn.x - v.y * turn.y, v.x * turn.y + v.y * turn.x}; };
+    // in the middle of the circle: the one who plays, or the map
+    const ImVec2 heart = settings.minimapCentered > 0 ? turned(flat(viewCamera().eye)) : ImVec2{0, 0};
     const auto at = [&](const Vec3& p) {
-        const ImVec2 v = turned(flat(p));
+        ImVec2 v = turned(flat(p));
+        v.x -= heart.x, v.y -= heart.y;
         return ImVec2{middle.x + v.x * side, middle.y + v.y * side};
     };
     b.ring(middle, round, hex(0xFFFFFF, .2f), 1.4f);
     std::vector<Brush::Corner> corners;
     for (const ImVec2 uv : {ImVec2{0, 0}, ImVec2{1, 0}, ImVec2{1, 1}, ImVec2{0, 1}}) {
-        const ImVec2 v = turned({uv.x - .5f, uv.y - .5f});
+        ImVec2 v = turned({uv.x - .5f, uv.y - .5f});
+        v.x -= heart.x, v.y -= heart.y;
         corners.push_back({{middle.x + v.x * side, middle.y + v.y * side}, uv, .9f});
     }
     b.cut(radar.picture, corners, .42f);
@@ -119,7 +123,7 @@ void App::hudMinimap() {
     }
     // what the eyes reach: the walls cut it
     constexpr int kRays = 56;
-    for (const float reach : {kFar * .45f, kFar * .75f, kFar}) {
+    if (settings.minimapSight > 0) for (const float reach : {kFar * .45f, kFar * .75f, kFar}) {
         std::vector<ImVec2> light{me};
         for (int k = 0; k <= kRays; k++) {
             const float angle = yaw + kSight * (2 * float(k) / kRays - 1);

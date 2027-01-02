@@ -17,7 +17,17 @@ struct Settings {
     const Crosshair& crosshair() const { return crosshairs[size_t(currentCrosshair)]; }
     float gameFps = 240, menuFps = 60;  // 0 = unlimited
     float resolutionWidth = 0, resolutionHeight = 0;  // stretched to the window; 0: the one of the monitor
-    float trueStretch = 0;  // the world is stretched too, and not only the interface
+    float trueStretch = 1;  // the world is stretched too, and not only the interface
+    float letterbox = 0;  // what has another shape than the monitor: 0 fills it, 1 keeps its shape between two black bands
+    float awayFps = 30, batteryFps = 0;  // with another window in front, and without the charger; 0 = the same as always
+    float vsync = 0, antialias = 0;  // antialias: 0 none, 1 FXAA
+    float anisotropic = 16;  // 1, 2, 4, 8 or 16
+    float textures = 2, detail = 2;  // 0 low, 1 medium, 2 high. detail: below high, small things are not drawn from far
+    float clarity = 0, sharpening = 0, vignette = 0, bloom = 0;
+    float corpses = 1;
+    // what each one shows of the stats: 0 hidden, 1 text, 2 graph, 3 both
+    float statFps = 1, statLow = 1, statGame = 1, statRender = 1, statGpu = 1, statMemory = 1, statSpeed = 1;
+    float minimapFixed = 0, minimapCentered = 0, minimapZoom = 1, minimapSight = 1;  // fixed: the same way up on both sides
     float renderScale = 100;  // of the world, in %
     float showHud = 1;  // off: only the crosshair and the kill banner stay
     float showChat = 1;  // off: no message comes up; its key still opens the chat, also without the HUD

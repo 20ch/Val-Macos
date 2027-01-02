@@ -76,3 +76,6 @@ inline void Sleep(DWORD ms) { usleep(ms * 1000); }
 HRESULT CoInitializeEx(void*, DWORD);
 inline void CoUninitialize() {}
 #define COINIT_MULTITHREADED 0
+
+struct SYSTEM_POWER_STATUS { BYTE ACLineStatus; };  // 0: on its battery
+BOOL GetSystemPowerStatus(SYSTEM_POWER_STATUS* to);

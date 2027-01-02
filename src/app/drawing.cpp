@@ -40,8 +40,8 @@ void App::renderWorld(bool advance) {
     if (usesAbilities() && !bots.fallen) abilityView.drawOver(renderer, spikeFrame);
     renderShowcase(light.exposure);
     const bool raw = Scene::study() > 0 && Scene::study() < 10;
-    // Bloom is off, as on VALORANT's low graphics. Only the space of the rhythm mode, which is ours, has it, and not in front of the video.
-    const float bloom = rhythm && !rhythm->showsVideo() ? light.bloom : 0.f;
+    // Bloom is off, as on VALORANT's low graphics, until it is asked for. The space of the rhythm mode, which is ours, always has it, and not in front of the video.
+    const float bloom = rhythm ? (rhythm->showsVideo() ? 0.f : light.bloom) : settings.bloom > 0 && level.hasMap ? light.bloom * .6f : 0.f;
     const auto finish = raw ? Renderer::Finish::Raw : rhythm && !ui.menuOpen ? Renderer::Finish::Soft : Renderer::Finish::Game;
     renderer.close(light.exposure, finish, test.on && test.bloom >= 0 ? test.bloom : bloom);
     if (!editor && !level.isMenu && showsBanner()) banner.draw(renderer.ctx(), renderer.screenWidth(), renderer.screenHeight(), now());

@@ -5,10 +5,14 @@
 #include <algorithm>
 #include <random>
 #include <cctype>
+#include <cstdlib>
 #include <imgui_impl_dx11.h>
 #include <imgui_impl_win32.h>
 #include <psapi.h>
 #include <timeapi.h>
+#ifdef __APPLE__
+#include "platform/mac/window.h"
+#endif
 
 static GameReader& extractorOf(Program& p, const std::filesystem::path& data) {
     if (!p.extractor) p.extractor = std::make_unique<GameReader>(data, L"extraction.log");
@@ -53,6 +57,7 @@ int App::run(HINSTANCE instance) {
     settingsFile = (options.exe.parent_path() / "settings.ini").string();
     if (!test.on) loadSettings(settings, settingsFile);
     else {
+        if (const char* own = std::getenv("VAL_SETTINGS")) loadSettings(settings, own);
         settings.gameFps = settings.menuFps = test.fps;
         settings.resolutionWidth = test.resolution[0];
         settings.resolutionHeight = test.resolution[1];
@@ -273,11 +278,37 @@ void App::advanceClock() {
     infoAt = time;
 }
 
+// How fast it goes now: the least of what the person asks for this moment.
+float App::frameLimit() {
+    float fps = ui.menuOpen ? settings.menuFps : settings.gameFps;
+    const auto least = [&](float v) { if (v > 0 && (fps <= 0 || v < fps)) fps = v; };
+    if (!ui.focused && !test.on) least(settings.awayFps);
+    if (settings.batteryFps > 0 && !test.on) {
+        static double asked = -99;
+        static bool battery = false;
+        if (const double t = now(); t - asked > 5) {
+            asked = t;
+            SYSTEM_POWER_STATUS s{};
+            battery = GetSystemPowerStatus(&s) && s.ACLineStatus == 0;
+        }
+        if (battery) least(settings.batteryFps);
+    }
+    return fps;
+}
+
 void App::showScreen() {
     UINT w = UINT(settings.resolutionWidth), h = UINT(settings.resolutionHeight);
     // chosen on a larger monitor
     if (float(w) > renderer.windowWidth() || float(h) > renderer.windowHeight()) w = h = 0;
-    renderer.show(w, h, settings.renderScale / 100, settings.trueStretch > 0);
+    const bool stretches = settings.trueStretch > 0 && settings.letterbox <= 0;
+    renderer.show(w, h, settings.renderScale / 100, stretches, settings.letterbox > 0);
+    renderer.look = {settings.antialias > 0, settings.clarity, settings.sharpening, settings.vignette};
+    renderer.waitsForScreen = settings.vsync > 0 && !ui.unattended;
+#ifdef __APPLE__
+    mac::waitForScreen(renderer.waitsForScreen);
+#endif
+    constexpr float kBlurs[]{2, 1, 0}, kLeast[]{.012f, .005f, 0};
+    if (level.hasMap) scene.quality(renderer, int(settings.anisotropic), kBlurs[size_t(settings.textures)], kLeast[size_t(settings.detail)]);
 }
 
 void App::beginInterface() {
@@ -290,11 +321,11 @@ void App::beginInterface() {
     // Windows only says where the mouse is when it moves; ImGui asks by itself the rest of the time, and thinks of the window
     POINT p;
     if (renderer.isStretched() && !ui.unattended && GetForegroundWindow() == window && GetCursorPos(&p) && ScreenToClient(window, &p))
-        io.AddMousePosEvent(float(p.x) * renderer.screenWidth() / renderer.windowWidth(), float(p.y) * renderer.screenHeight() / renderer.windowHeight());
+        io.AddMousePosEvent((float(p.x) - renderer.shownAt().x) * renderer.screenWidth() / renderer.shownAt().w, (float(p.y) - renderer.shownAt().y) * renderer.screenHeight() / renderer.shownAt().h);
 }
 
 bool App::frame() {
-    limiter.waitFor(ui.menuOpen ? settings.menuFps : settings.gameFps);
+    limiter.waitFor(frameLimit());
     frameStart = now();
     MSG m;
     while (PeekMessageW(&m, nullptr, 0, 0, PM_REMOVE)) {

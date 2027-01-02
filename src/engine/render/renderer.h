@@ -36,7 +36,17 @@ public:
     // The image has three sizes. The interface is drawn on the screen, which is what the person chose, and then stretched to the window;
     // the world has as many pixels as the screen times scale. stretchesWorld: the world is stretched with the interface; without it, only
     // the interface is, and the world keeps its shape and all that is seen of it. 0 x 0: the size of the window.
-    void show(UINT w, UINT h, float scale, bool stretchesWorld);
+    void show(UINT w, UINT h, float scale, bool stretchesWorld, bool letterbox = false);  // letterbox: nothing is stretched, and what is left of the window is black
+    // What the last pass does to the image of the world, before the interface.
+    struct Look {
+        bool smooth = false;    // the jagged edges (FXAA)
+        float clarity = 0, sharp = 0, vignette = 0;  // from 0 to 1
+        bool any() const { return smooth || clarity > 0 || sharp > 0 || vignette > 0; }
+    } look;
+    bool waitsForScreen = false;  // VSync
+    // Where the screen is in the window, in its pixels: all of it, or what the letterbox leaves.
+    struct Place { float x = 0, y = 0, w = 1, h = 1; };
+    Place shownAt() const;
     float screenWidth() const { return float(screenW_); }
     float screenHeight() const { return float(screenH_); }
     float windowWidth() const { return float(windowW_); }
@@ -69,7 +79,7 @@ public:
     void copyDepth(ID3D11ShaderResourceView*& z, ID3D11ShaderResourceView*& mark);
     ID3D11ShaderResourceView* readDepth(bool read);  // on: the depth becomes read-only and can be queried in the shader
     // The shape of what is seen of the world, which is not always the one of its pixels.
-    float aspect() const { return stretchesWorld_ ? screenWidth() / std::max(screenHeight(), 1.f) : windowWidth() / std::max(windowHeight(), 1.f); }
+    float aspect() const { return stretchesWorld_ || letterbox_ ? screenWidth() / std::max(screenHeight(), 1.f) : windowWidth() / std::max(windowHeight(), 1.f); }
     bool present();  // no vsync
     bool saveBmp(const std::wstring& file);
     ID3D11Device* dev() const { return dev_.Get(); }
@@ -114,7 +124,10 @@ private:
     P<ID3D11PixelShader> psStretch_;
     UINT w_ = 0, h_ = 0, screenW_ = 0, screenH_ = 0, windowW_ = 0, windowH_ = 0, askedW_ = 0, askedH_ = 0;
     float scale_ = 1;
-    bool stretchesWorld_ = false;
+    bool stretchesWorld_ = false, letterbox_ = false;
+    P<ID3D11RenderTargetView> rtvPlain_;  // the finished world, for the look
+    P<ID3D11ShaderResourceView> srvPlain_;
+    P<ID3D11PixelShader> psLook_;
     bool tearing_ = false, noHalo_ = false;  // noHalo_: this frame has something without halo
     std::string error_;
 };

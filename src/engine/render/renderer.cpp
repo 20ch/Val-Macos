@@ -87,7 +87,7 @@ bool Renderer::init(HWND window) {
         || failed(dev_->CreatePixelShader(pf->GetBufferPointer(), pf->GetBufferSize(), nullptr, &psF_), "Final pass"))
         return false;
     const std::pair<const char*, P<ID3D11PixelShader>*> others[] = {{"psDownscale", &psDownscale_}, {"psBlur", &psBlur_},
-        {"psToScreen", &psToScreen_}, {"psFromScreen", &psFromScreen_}, {"psRoom", &psRoom_}, {"psStretch", &psStretch_}};
+        {"psToScreen", &psToScreen_}, {"psFromScreen", &psFromScreen_}, {"psRoom", &psRoom_}, {"psStretch", &psStretch_}, {"psLook", &psLook_}};
     for (const auto& [fn, ps] : others) {
         P<ID3DBlob> b;
         if (!compiles(fn, "ps_5_0", b) || failed(dev_->CreatePixelShader(b->GetBufferPointer(), b->GetBufferSize(), nullptr,
@@ -118,6 +118,13 @@ bool Renderer::createTargets() {
         P<ID3D11Texture2D> t;
         if (failed(dev_->CreateTexture2D(&shown, nullptr, &t), "Screen") || failed(dev_->CreateRenderTargetView(t.Get(), nullptr, &rtvJ_), "Screen")
             || failed(dev_->CreateShaderResourceView(t.Get(), nullptr, &srvShown_), "Screen"))
+            return false;
+    }
+    {
+        const CD3D11_TEXTURE2D_DESC plain(DXGI_FORMAT_R8G8B8A8_UNORM, screenW_, screenH_, 1, 1, D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE);
+        P<ID3D11Texture2D> t;
+        if (failed(dev_->CreateTexture2D(&plain, nullptr, &t), "Look") || failed(dev_->CreateRenderTargetView(t.Get(), nullptr, rtvPlain_.ReleaseAndGetAddressOf()), "Look")
+            || failed(dev_->CreateShaderResourceView(t.Get(), nullptr, srvPlain_.ReleaseAndGetAddressOf()), "Look"))
             return false;
     }
     const CD3D11_TEXTURE2D_DESC di(DXGI_FORMAT_R11G11B10_FLOAT, w_, h_, 1, 1,
@@ -198,8 +205,15 @@ void Renderer::resize(UINT w, UINT h) {
     renew(true);
 }
 
-void Renderer::show(UINT w, UINT h, float scale, bool stretchesWorld) {
+Renderer::Place Renderer::shownAt() const {
+    if (!letterbox_) return {0, 0, windowWidth(), windowHeight()};
+    const float k = std::min(windowWidth() / std::max(screenWidth(), 1.f), windowHeight() / std::max(screenHeight(), 1.f)), w = screenWidth() * k, h = screenHeight() * k;
+    return {std::floor((windowWidth() - w) / 2), std::floor((windowHeight() - h) / 2), w, h};
+}
+
+void Renderer::show(UINT w, UINT h, float scale, bool stretchesWorld, bool letterbox) {
     stretchesWorld_ = stretchesWorld;
+    letterbox_ = letterbox;
     if (!sc_ || (w == askedW_ && h == askedH_ && scale == scale_)) return;
     askedW_ = w;
     askedH_ = h;
@@ -329,7 +343,8 @@ void Renderer::close(float exposure, Finish finish, float glow) {
     if (FAILED(ctx_->Map(cb_.Get(), 0, D3D11_MAP_WRITE_DISCARD, 0, &map))) return;
     std::memcpy(map.pData, &c, sizeof c);
     ctx_->Unmap(cb_.Get(), 0);
-    ctx_->OMSetRenderTargets(1, rtvJ_.GetAddressOf(), nullptr);
+    const bool looks = look.any() && finish != Finish::Raw;
+    ctx_->OMSetRenderTargets(1, looks ? rtvPlain_.GetAddressOf() : rtvJ_.GetAddressOf(), nullptr);
     const CD3D11_VIEWPORT vp(0.f, 0.f, screenWidth(), screenHeight());
     ctx_->RSSetViewports(1, &vp);
     ctx_->RSSetState(rs_.Get());
@@ -346,6 +361,19 @@ void Renderer::close(float exposure, Finish finish, float glow) {
     ctx_->Draw(3, 0);
     l[0] = l[1] = nullptr;
     ctx_->PSSetShaderResources(0, 2, l);
+    if (!looks) return;
+    c.color[0] = look.smooth;
+    c.color[1] = look.clarity;
+    c.color[2] = look.sharp;
+    c.color[3] = look.vignette;
+    if (FAILED(ctx_->Map(cb_.Get(), 0, D3D11_MAP_WRITE_DISCARD, 0, &map))) return;
+    std::memcpy(map.pData, &c, sizeof c);
+    ctx_->Unmap(cb_.Get(), 0);
+    ctx_->OMSetRenderTargets(1, rtvJ_.GetAddressOf(), nullptr);
+    ctx_->PSSetShader(psLook_.Get(), nullptr, 0);
+    ctx_->PSSetShaderResources(0, 1, srvPlain_.GetAddressOf());
+    ctx_->Draw(3, 0);
+    ctx_->PSSetShaderResources(0, 1, l);
 }
 
 void Renderer::wholeScreen(ID3D11PixelShader* ps, ID3D11RenderTargetView* target, ID3D11ShaderResourceView* a,
@@ -435,7 +463,12 @@ void Renderer::toWindow() {
     if (!srvShown_ || !rtvWindow_) return;
     ID3D11ShaderResourceView* nothing = nullptr;
     ctx_->OMSetRenderTargets(1, rtvWindow_.GetAddressOf(), nullptr);
-    const CD3D11_VIEWPORT vp(0.f, 0.f, windowWidth(), windowHeight());
+    const Place at = shownAt();
+    if (letterbox_) {
+        constexpr float kBlack[4]{0, 0, 0, 1};
+        ctx_->ClearRenderTargetView(rtvWindow_.Get(), kBlack);
+    }
+    const CD3D11_VIEWPORT vp(at.x, at.y, at.w, at.h);
     ctx_->RSSetViewports(1, &vp);
     ctx_->RSSetState(rs_.Get());
     ctx_->OMSetDepthStencilState(dsF_.Get(), 0);
@@ -445,8 +478,10 @@ void Renderer::toWindow() {
     ctx_->VSSetShader(vsF_.Get(), nullptr, 0);
     ctx_->PSSetShader(psStretch_.Get(), nullptr, 0);
     Constants c{};
-    c.bmin[0] = 1 / windowWidth();
-    c.bmin[1] = 1 / windowHeight();
+    c.bmin[0] = 1 / at.w;
+    c.bmin[1] = 1 / at.h;
+    c.bmax[0] = at.x;
+    c.bmax[1] = at.y;
     D3D11_MAPPED_SUBRESOURCE map;
     if (FAILED(ctx_->Map(cb_.Get(), 0, D3D11_MAP_WRITE_DISCARD, 0, &map))) return;
     std::memcpy(map.pData, &c, sizeof c);
@@ -460,7 +495,7 @@ void Renderer::toWindow() {
 
 bool Renderer::present() {
     toWindow();
-    return !failed(sc_->Present(0, tearing_ ? DXGI_PRESENT_ALLOW_TEARING : 0), "Present");
+    return !failed(waitsForScreen ? sc_->Present(1, 0) : sc_->Present(0, tearing_ ? DXGI_PRESENT_ALLOW_TEARING : 0), "Present");
 }
 
 bool Renderer::saveBmp(const std::wstring& file) {

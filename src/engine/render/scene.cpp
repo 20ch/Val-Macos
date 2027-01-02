@@ -329,6 +329,21 @@ void Scene::changePiece(Renderer& v, int piece, const Change& now) {
     shadowReady_ = false;
 }
 
+void Scene::quality(Renderer& v, int anisotropy, float blurs, float least) {
+    if (least != least_) visible_.clear();
+    least_ = least;
+    if (!sa_ || (anisotropy == anisotropy_ && blurs == blurs_)) return;
+    anisotropy_ = anisotropy;
+    blurs_ = blurs;
+    CD3D11_SAMPLER_DESC sd(D3D11_DEFAULT);
+    filterAsGame(sd);
+    sd.MaxAnisotropy = UINT(std::max(anisotropy, 1));
+    if (anisotropy <= 1) sd.Filter = D3D11_FILTER_MIN_MAG_MIP_LINEAR;
+    sd.MipLODBias = blurs;
+    sd.AddressU = sd.AddressV = sd.AddressW = D3D11_TEXTURE_ADDRESS_WRAP;
+    v.dev()->CreateSamplerState(&sd, sa_.ReleaseAndGetAddressOf());
+}
+
 void Scene::findVisible(const float vp[16], const Camera& cam, float width) {
     if (visible_.size() == pieces_.size() && !std::memcmp(seenFrom_, vp, sizeof seenFrom_)) return;
     std::memcpy(seenFrom_, vp, sizeof seenFrom_);
@@ -343,6 +358,8 @@ void Scene::findVisible(const float vp[16], const Camera& cam, float width) {
     for (size_t i = 0; i < pieces_.size(); i++) {
         const Piece& p = pieces_[i];
         if (p.gone) visible_[i] = 0;
+        if (least_ > 0)
+            if (const Vec3 d = p.center - cam.eye; p.radius * p.radius < least_ * least_ * dot(d, d)) visible_[i] = 0;
         for (int k = 0; k < 5; k++)
             if (pl[k * 4] * p.center.x + pl[k * 4 + 1] * p.center.y + pl[k * 4 + 2] * p.center.z + pl[k * 4 + 3] < -p.radius) {
                 visible_[i] = 0;

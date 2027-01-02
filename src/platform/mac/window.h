@@ -7,6 +7,7 @@ namespace mac {
     void* openWindow(bool full);  // its view, which is what Direct3D draws on
     void showWindow(bool inFront);
     void pump();  // everything that came since the last time
+    void waitForScreen(bool yes);  // VSync
     void capture(bool yes);  // one plays: the cursor is not seen and stays where it is, and only how much the mouse moves matters
     bool isInFront();
     void size(int& wide, int& tall);       // pixels

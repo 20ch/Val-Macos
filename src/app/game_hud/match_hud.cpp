@@ -179,3 +179,18 @@ void GameHud::drawStats(const std::vector<std::pair<std::string, std::string>>& 
         x += width + 10.5f;
     }
 }
+
+void GameHud::drawGraph(float y, const char* name, const std::string& now, const std::vector<float>& past, size_t most) {
+    constexpr float kWide = 220, kTall = 34, kOff = 16;
+    const float x = art.width() - kWide - kOff;
+    art.rect({x, y}, {kWide, kTall + 18}, {.02f, .03f, .04f, .45f});
+    art.text(HudArt::Regular, 10, {x + 5, y + 2}, name, {.8125f, .8125f, .8125f});
+    const ImVec2 b = art.measure(HudArt::Bold, 10, now);
+    art.text(HudArt::Bold, 10, {x + kWide - b.x - 5, y + 2}, now, {.2396f, .8567f, 1});
+    if (past.empty()) return;
+    const float high = std::max(*std::max_element(past.begin(), past.end()) * 1.15f, 1e-3f), each = kWide / float(most);
+    for (size_t k = 0; k < past.size(); k++) {
+        const float tall = std::max(1.f, past[k] / high * kTall);
+        art.rect({x + float(k + most - past.size()) * each, y + 17 + kTall - tall}, {std::max(each - .6f, .8f), tall}, {.2396f, .8567f, 1, .75f});
+    }
+}

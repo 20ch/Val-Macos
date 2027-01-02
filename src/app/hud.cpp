@@ -249,9 +249,31 @@ void App::hudInfo() {
         std::snprintf(b, sizeof b, "%.1fms", v);
         return std::string(b);
     };
-    std::vector<std::pair<std::string, std::string>> stats{{"Client FPS", whole(averageFps)}, {"1% Low", whole(worstFps)},
-        {"CPU (Game) Time", ms(cost.game)}, {"CPU (Render) Time", ms(cost.render)}, {"GPU Render Time", ms(cost.gpu)},
-        {"Used Physical Memory", whole(memoryMb) + "MB"}, {"Speed", whole(horizontalSpeed(player))}};
+    // each one as text, as a graph, or both
+    const struct { const char* name; float mode, now; std::string text; } all[kStats]{{"Client FPS", settings.statFps, averageFps, whole(averageFps)}, {"1% Low", settings.statLow, worstFps, whole(worstFps)},
+        {"CPU (Game) Time", settings.statGame, float(cost.game), ms(cost.game)}, {"CPU (Render) Time", settings.statRender, float(cost.render), ms(cost.render)},
+        {"GPU Render Time", settings.statGpu, float(cost.gpu), ms(cost.gpu)}, {"Used Physical Memory", settings.statMemory, memoryMb, whole(memoryMb) + "MB"},
+        {"Speed", settings.statSpeed, horizontalSpeed(player), whole(horizontalSpeed(player))}};
+    constexpr size_t kKept = 90;
+    constexpr double kEach = .1;
+    const bool keeps = time - statsAt > kEach;
+    if (keeps) statsAt = time;
+    std::vector<std::pair<std::string, std::string>> stats;
+    float y = 250;
+    for (size_t k = 0; k < kStats; k++) {
+        const int mode = int(all[k].mode);
+        if (mode == 1 || mode == 3) stats.push_back({all[k].name, all[k].text});
+        std::vector<float>& past = statsPast[k];
+        // what changes with each frame is measured here, and not only twice per second
+        if (mode < 2) {
+            past.clear();
+            continue;
+        }
+        if (keeps && averageFps > 0) past.push_back(k == 0 ? std::min(float(1 / std::max(frameGap, 1e-4)), averageFps * 1.4f) : all[k].now);
+        if (past.size() > kKept) past.erase(past.begin());
+        gameHud.drawGraph(y, all[k].name, all[k].text, past, kKept);
+        y += 62;
+    }
     if (updateReady()) stats.push_back({"New version", "Esc"});
     gameHud.drawStats(stats);
 }

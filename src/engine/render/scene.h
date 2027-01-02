@@ -12,6 +12,9 @@ public:
     void drawClear(Renderer& v);  // glass, light shafts and water: once everything solid is drawn
     ID3D11ShaderResourceView* reflection() const { return srvR_.Get(); }
     static float study();  // VAL_VIEW; 1 to 9 show raw data, without the tone curve
+    // anisotropy: 1 to 16; blurs: levels of the textures that are left out; least: pieces that look smaller than this are not drawn (their radius by
+    // how far they are)
+    void quality(Renderer& v, int anisotropy, float blurs, float least);
     int visiblePieces = 0, calls = 0;
     // How a piece of the parts of the map that move or break is now, from where it was loaded: higher, turned around a line, gone, or
     // glowing with another color.
@@ -78,6 +81,8 @@ private:
     std::vector<P<ID3D11Buffer>> matCb_;
     std::vector<char> visible_;
     P<ID3D11SamplerState> sa_, sc_, sl_;
+    int anisotropy_ = 16;
+    float blurs_ = 0, least_ = 0;
     P<ID3D11BlendState> blend_, added_;
     P<ID3D11DepthStencilState> writes_, reads_, shadowDs_;
     P<ID3D11RasterizerState> rs_, rsS_;

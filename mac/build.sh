@@ -59,7 +59,7 @@ O
     chmod +x $out/one.sh
     print -l $files | nice -n ${NICE:-0} xargs -P ${JOBS:-$(sysctl -n hw.ncpu)} -n 1 $out/one.sh || die "The game could not be compiled."
     clang++ -arch arm64 -o $out/Val-Macos $out/obj/${^files//\//_}.o third_party/dxmt/{d3d11,dxgi,winemetal}.dylib -Wl,-rpath,@executable_path/../Frameworks -Wl,-export_dynamic -Wl,-dead_strip \
-        -framework Cocoa -framework Carbon -framework Metal -framework QuartzCore -framework GameController -framework AudioToolbox -framework CoreAudio -framework CoreText
+        -framework Cocoa -framework Carbon -framework Metal -framework QuartzCore -framework GameController -framework AudioToolbox -framework CoreAudio -framework CoreText -framework IOKit
 }
 
 step_app() {
