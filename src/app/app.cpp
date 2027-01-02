@@ -398,7 +398,7 @@ bool App::frame() {
     if (isPlaying && (drill || !ui.shopOpen)) narrate();
     if (test.on) testSequence();
     updateChat();
-    sound.update(test.on ? test.volume : settings.volume);
+    sound.update({test.on ? test.volume : settings.volume, settings.effectsVolume, settings.voicesVolume, settings.mono > 0, settings.surround > 0});
     menuSounds();
     menuMusic();
     if (test.on) testSound();

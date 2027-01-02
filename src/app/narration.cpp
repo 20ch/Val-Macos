@@ -61,5 +61,5 @@ void App::narrateKill(const Hit& hit, bool knifed, int later) {
     const int left = drill ? drill->remaining() : -1;
     // with their spike on the ground the round is won by defusing it, dead or alive
     const Spike* s = spikeHere();
-    narrator.say(sound, narration.kill({victim, hit.region == Head, knifed, (knifed ? knife : weapon).speaks(), life, left < 0 ? -1 : left + later, !s || s->ours()}));
+    narrator.say(sound, narration.kill({victim, hit.region == Head, knifed, (knifed ? knife : weapon).speaks(), life, left < 0 ? -1 : left + later, deathmatch ? std::max(1, drill->number() - later) : 0, !s || s->ours()}));
 }

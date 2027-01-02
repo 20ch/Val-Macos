@@ -30,6 +30,7 @@ struct KillFacts {
     bool skinSpeaks = false;  // the weapon has a voice of its own, which replaces the one of the agent
     float life = 100;  // of the player
     int left = -1;  // enemies of the round; negative: no rounds
+    int row = 0;  // the ones in a row, where the mode gives a time for each; 0: the ones of this life
     bool wins = true;  // with nobody left the round is won; not with a spike still to defuse
 };
 

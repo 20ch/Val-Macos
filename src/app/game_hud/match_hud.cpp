@@ -70,15 +70,47 @@ void GameHud::drawTop(const Top& top) {
         art.image("spike_planted", {center - kSpike / 2, 49 - kSpike / 2}, {kSpike, kSpike});
         return;
     }
+    drawClock(top.clock);
+}
+
+void GameHud::drawClock(double left) {
+    const float center = art.width() / 2;
     const HudColor glass = kWhite.faded(.35f);
     art.piece("top_clock", {center - 62, 17}, {32, 64}, glass, false);
     art.rect({center - 30, 26.75f}, {60, 44.5f}, glass);
     art.piece("top_clock", {center + 30, 17}, {32, 64}, glass, true);
     char clock[16];
-    const int seconds = int(std::max(top.clock, 0.));
+    const int seconds = int(std::max(left, 0.));
     std::snprintf(clock, sizeof clock, "%d:%02d", seconds / 60, seconds % 60);
     art.centered(HudArt::Regular, 28, {center + 2, 51}, clock, HudColor{0, 0, 0, .2f}, kNone, kClockSpacing);
     art.centered(HudArt::Regular, 28, {center, 49}, clock, kWhite, kNone, kClockSpacing);
+}
+
+// FFA_DM with its FFA_PlayerCard: everybody, the best ones first, half at each side of the clock
+void GameHud::drawEverybody(const std::vector<Seat>& all, int most, double left) {
+    constexpr float kScale = .424f, kCard = 148 * kScale, kStep = 168 * kScale, kGap = 219.8f * kScale, kFace = 97 * kScale, kTall = 32, kBar = 10 * kScale, kTop = 49 - kTall / 2;
+    const HudColor mine{.133333f, .541176f, .396078f, 1}, theirs{.87451f, .105882f, .094117f, 1}, edge{.8235f, .8549f, .4431f, 1}, dark{0, 0, 0, 1};
+    const size_t half = (all.size() + 1) / 2;
+    for (size_t k = 0; k < all.size(); k++) {
+        const Seat& s = all[k];
+        const float x = art.width() / 2 + (k < half ? -kGap - kStep * float(half - k) + (kStep - kCard) : kGap + kStep * float(k - half));
+        const HudColor color = s.me ? mine : theirs;
+        art.blur({x, kTop}, {kCard, kTall}, 10);
+        art.rect({x, kTop}, {kCard, kTall}, dark.faded(.3f));
+        art.gradient({x, kTop}, {kCard - 25 * kScale, kTall - kBar}, color, true);
+        ImDrawList* l = art.list();
+        const float u = art.unit();
+        l->PushClipRect({x * u, kTop * u}, {(x + kCard) * u, (kTop + kTall - kBar) * u}, true);
+        art.image(art.find("face:" + s.face), {x + (kFace - 32) / 2, kTop - 1}, {32, 32});
+        l->PopClipRect();
+        art.centered(HudArt::Medium, 30 * kScale, {x + kFace + 24 * kScale, kTop + (kTall - kBar) / 2 + 1}, std::to_string(s.kills), kWhite);
+        art.rect({x, kTop + kTall - kBar}, {kCard, kBar}, dark.faded(.55f));
+        art.rect({x, kTop + kTall - kBar}, {kCard * std::min(1.f, float(s.kills) / float(std::max(1, most))), kBar}, color);
+        if (!s.me) continue;
+        art.rect({x - 1, kTop + kTall}, {kCard + 2, 1.5f}, edge);
+        art.gradient({x + kCard, kTop}, {1.2f, kTall}, edge, false);
+    }
+    drawClock(left);
 }
 
 // scoreboardHeader, scoreboardPlayerCardAllyExtended3 and the line that closes the panel, with the player alone in it

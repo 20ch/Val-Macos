@@ -20,7 +20,7 @@ sealed partial class Weapon {
     // skeleton (names, parents); two bodies (base pose of each bone); boxes (bone, region 0 body 1 head 2 leg, a, b, radius); clips (0 whole
     // 1 added in model space 2 added in bone space, duration, frames, bones it moves, and their poses for each body); names of the clips
     // (name, which one: weapons share many); sounds. The clips of a weapon have its name before theirs, and "Zoomed" when it is raised to
-    // the eye.
+    // the eye. At the end, what protects who comes back: two materials and a sound (a file from before does not have it).
     const string Tp = "/Game/Characters/_Core/3P/Anims/TP_Core_", Death = "/Game/Characters/_Core/Death/3P/Anims/TP_Core_Death_",
         CoreModels = "/Game/Characters/_Core/3P/Models/";
 
@@ -88,6 +88,13 @@ sealed partial class Weapon {
         WriteSounds(w, ["Play_Hit_Confirm_Body", "Play_Hit_Confirm_Head", "Play_UI_KillBanner_Base_1"]);
         // how each weapon sounds when an enemy shoots, with the volume by distance
         foreach (var g in guns) WriteSounds(w, [g.Sound], true);
+        // FXC_Spawn_Invulnerability: what those who have just come back in a deathmatch wear, over the body and over the arms of the player, and its sound
+        const string shield = "/Game/GameModes/Deathmatch/mi_invulnerability";
+        foreach (var name in new[] { shield + "_01", shield + "1P_01" }) {
+            w.Write(allReady.Count);
+            Material(name);
+        }
+        WriteSounds(w, ["Play_Respawn_Invul_Loop"]);
         var tmp = output + ".parcial";
         using (var f = new BinaryWriter(File.Create(tmp))) {
             f.Write("TRB8"u8);

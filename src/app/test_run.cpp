@@ -81,8 +81,10 @@ void App::testHunt() {
             const Matrix ca = bots.bones(b, drawAlpha)[size_t(headBone)];
             const Vec3 d = Vec3{ca[12], ca[13], ca[14]} + Vec3{0, 0, 6} - eye;
             const float n = std::sqrt(dot(d, d));
-            if (n < best) {
-                best = n;
+            // one behind a wall only when there is nobody else
+            const float worth = n + (level.world().sees(eye, eye + d) ? 0.f : 1e5f);
+            if (worth < best) {
+                best = worth;
                 yaw = std::atan2(d.y, d.x);
                 pitch = std::asin(d.z / n);
             }

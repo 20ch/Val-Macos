@@ -34,6 +34,13 @@ public:
     std::vector<SoundEvent> sounds;  // body hit, head hit, kill
     std::vector<SoundEvent> shot;  // of an enemy, in the order of BotGun
     std::vector<std::vector<float>> curves[kBotGuns];  // the volume of each layer of the shot by distance
+    // What protects those who have just come back in a deathmatch; an old file does not have it.
+    struct Shield {
+        int body = -1, arms = -1;  // materials
+        std::vector<SoundEvent> sound;
+    } shield;
+    // over the arms of the player, already in the map
+    Coat coat() const { return {&mat_, &tex_, &pin_, shield.arms}; }
     bool isReady() const { return ok_; }
     bool isSilenced(BotGun g) const { return guns_[size_t(g)].silenced; }
 private:

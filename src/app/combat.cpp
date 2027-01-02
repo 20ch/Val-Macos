@@ -250,9 +250,10 @@ void App::knifeSwing(const KnifeSwing& g, int which) {
     }
 }
 
-float App::sideOf(const Vec3& from, const Vec3& ear) const {
+Whence App::sideOf(const Vec3& from, const Vec3& ear) const {
     const Vec3 d = from - ear;
-    return (-d.x * std::sin(yaw) + d.y * std::cos(yaw)) / std::max(1.f, std::sqrt(dot(d, d)));
+    const float n = std::max(1.f, std::sqrt(dot(d, d))), s = std::sin(yaw), c = std::cos(yaw), flat = d.x * c + d.y * s, ahead = std::cos(pitch), up = std::sin(pitch);
+    return {(-d.x * s + d.y * c) / n, (flat * ahead + d.z * up) / n, (d.z * ahead - flat * up) / n};
 }
 
 // Nothing muffles while the ways of the map are still being found.
@@ -269,6 +270,29 @@ void App::hearSteps(const Vec3& ear) {
                 surfaceSounds.stepOf(sound, a->file, s.foot, surfaceUnder(s.at, groundSurface), std::sqrt(dot(d, d)), sideOf(s.at, ear), detourTo(s.at + Vec3{0, 0, 60}, ear));
             }
     bots.steps.clear();
+}
+
+// Around each one who has just come back in a deathmatch, and around the player too.
+void App::hearShields(const Vec3& ear) {
+    if (!hasSound || !deathmatch || botRenderer.shield.sound.empty()) return;
+    SoundEvent& e = botRenderer.shield.sound[0];
+    shieldsHeard.resize(bots.list.size() + 1);
+    for (size_t k = 0; k < shieldsHeard.size(); k++) {
+        const bool mine = k == bots.list.size(), is = mine ? alive && deathmatch->isShielded(Deathmatch::kPlayer) : bots.list[k].alive && deathmatch->guards(k);
+        constexpr float kFar = 1500;  // ours: the sound of the game is measured for who is near
+        const Vec3 at = mine ? ear : bots.list[k].j.pos, d = at - ear;
+        const float away = std::sqrt(dot(d, d));
+        static const std::vector<std::vector<float>> curves(8, [] {
+            std::vector<float> c(41);
+            for (size_t i = 0; i < c.size(); i++) c[i] = std::max(0.f, 1 - float(i) / 12);
+            return c;
+        }());
+        const bool heard = is && away < kFar;
+        if (heard && !shieldsHeard[k]) sound.playFollowed(e, curves, away, mine ? Whence{} : sideOf(at, ear), 0, int(k));
+        else if (heard) sound.follow(e, curves, away, mine ? Whence{} : sideOf(at, ear), int(k));
+        else if (shieldsHeard[k]) sound.stop(e, int(k));
+        shieldsHeard[k] = heard;
+    }
 }
 
 // What the body of the player falls with: the knife leaves its place to the weapon on the back.
@@ -331,7 +355,7 @@ void App::suffer(const Vec3& eye) {
                 const Vec3 at = b.from + b.dir * touch.dist, off = at - eye;
                 if (hasSound) surfaceSounds.impact(sound, touch.kind, touch.surface, std::sqrt(dot(off, off)), sideOf(at, eye));
             }
-        if (b.damage <= 0 || life <= 0) continue;
+        if (b.damage <= 0 || life <= 0 || (brawl && brawl->isShielded(Deathmatch::kPlayer))) continue;
         if (brawl) brawl->playerHurt(b.who, std::min(b.damage, life));
         life -= b.damage;
         player.tag(b.wall ? Tag::ThroughWall : Tag::Bullet);

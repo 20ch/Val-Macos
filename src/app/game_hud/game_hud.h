@@ -48,6 +48,13 @@ public:
         double now = 0;  // seconds, of what moves
     };
 
+    // One of those who play a deathmatch, at the top of the screen.
+    struct Seat {
+        std::string face;
+        int kills = 0;
+        bool me = false, alive = true;
+    };
+
     // A column of the scoreboard: its values side by side, or the weapon in hand.
     struct Column {
         const char* title;
@@ -85,6 +92,8 @@ public:
 
     void drawLife(float health, float armor, float fullArmor);
     void drawAmmo(const std::string& weapon, int bullets, int magazine, int reserve, bool reloading);  // reserve below 0: there is none
+    // FFAKillstreak_Burndown: the kills in a row of a deathmatch, and how much is left of the time for the next one (from 1 to 0)
+    void drawStreak(int kills, float left);
     // primary, secondary and knife; spike: the key that uses it, while it is carried, or nothing
     void drawInventory(const std::array<Item, 3>& items, int inHand, const std::string& spike = "");
     // One of the abilities at the bottom of the screen.
@@ -108,6 +117,7 @@ public:
     void drawDefuse(int key, float progress, bool plants = false);  // progress: from 0 to 1, or below 0 while it can be done and is not
     void drawUse(int key, const std::string& what, bool ready, const std::function<ImVec2(ImVec2)>& place);
     void drawTop(const Top& top);
+    void drawEverybody(const std::vector<Seat>& all, int most, double left);  // most: the kills that win; left: seconds
     void drawBoard(const Board& board);
     void drawStandings(const std::vector<Standing>& rows, const std::string& place);  // the first one wins
     // The scoreboard of two teams.
@@ -131,6 +141,7 @@ public:
     void drawDanger(const Vec3& eye, float yaw, float fov);  // fov: how much of the world the screen shows sideways, in degrees
 
 private:
+    void drawClock(double left);
     struct Mark {
         int who = 0;
         Vec3 from;
@@ -152,6 +163,8 @@ private:
     std::array<AbilityFlash, 4> abilityFlash_;
     int lifeState_ = 0, handShown_ = -1, lastBullets_ = -1;
     float weak_ = 0;
+    int streakShown_ = 0;
+    double streakSince_ = -9;
     double weakAt_ = 0, lifeSince_ = 0, ammoLowSince_ = -1, inventorySince_ = -9, refilledAt_ = -9;
     std::string lastWeapon_;
     std::array<Item, 3> shown_;

@@ -30,6 +30,14 @@ std::vector<SoundEvent> readEvents(FileReader& l);
 std::vector<P<ID3D11ShaderResourceView>> createTextures(ID3D11Device* d, const std::vector<TextureCpu>& ts);
 P<ID3DBlob> compileModel(const char* function, const char* target);
 
+// A material of another file that covers a whole model.
+struct Coat {
+    const std::vector<MaterialCpu>* mat = nullptr;
+    const std::vector<P<ID3D11ShaderResourceView>>* tex = nullptr;
+    const std::vector<Paint>* pin = nullptr;
+    int which = -1;
+};
+
 struct Painter {
     void init(ID3D11Device* d);
     void climb(ID3D11DeviceContext* x, ID3D11Buffer* b, const void* p, size_t n) const;

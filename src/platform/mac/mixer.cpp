@@ -17,14 +17,16 @@ namespace {
 
     struct Mixed {
         std::vector<float> samples = std::vector<float>(kBlock * 2);
+        float cross = 0;  // how much of each side goes to the other one: .5, both are the same
         float volume = 1, heard = 1;  // heard: where the last block left it, so that a change makes no click
         // Adds what is here to another one. matrix: of each side
         void into(Mixed& to, UINT32 frames) {
             const float step = (volume - heard) / float(frames);
             for (UINT32 i = 0; i < frames; i++) {
                 heard += step;
-                to.samples[i * 2] += samples[i * 2] * heard;
-                to.samples[i * 2 + 1] += samples[i * 2 + 1] * heard;
+                const float l = samples[i * 2], r = samples[i * 2 + 1];
+                to.samples[i * 2] += (l + (r - l) * cross) * heard;
+                to.samples[i * 2 + 1] += (r + (l - r) * cross) * heard;
             }
             heard = volume;
         }
@@ -56,6 +58,7 @@ namespace {
         std::atomic<float> peaks[2]{};
         void DestroyVoice() override;
         HRESULT SetEffectChain(const XAUDIO2_EFFECT_CHAIN*) override { limits = true; return S_OK; }
+        HRESULT SetOutputMatrix(IXAudio2Voice*, UINT32, UINT32, const float* m) override { out.cross = m[1]; return S_OK; }
         HRESULT GetEffectParameters(UINT32, void* to_, UINT32) override {
             auto* l = static_cast<XAUDIO2FX_VOLUMEMETER_LEVELS*>(to_);
             for (UINT32 k = 0; k < std::min(l->ChannelCount, 2u); k++) l->pPeakLevels[k] = l->pRMSLevels[k] = peaks[k];

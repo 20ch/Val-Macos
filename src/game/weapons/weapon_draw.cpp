@@ -703,6 +703,13 @@ void Weapon::draw(Renderer& v, const Camera& cam, const Light& light, const Vec3
             priority != nullptr, swapOf(p), priority);
     };
     for (const Part& p : parts) drawPart(p, nullptr);
+    if (coat.which >= 0)  // over the arms, once they are there
+        for (const Part& p : parts)
+            if ((hands && p.look == hands.get()) || (!hands && p.m == &model(0))) {
+                const std::vector<int> all(p.mat->size(), coat.which);
+                pi_.originals.mark = Paints::kHands;
+                for (const bool clear : {false, true}) pi_.draw(x, *p.m, p.os, *coat.mat, *coat.tex, *coat.pin, p.root, clear, &all);
+            }
     // Effects of the skin or of the weapon. Each one is attached to a named bone or socket.
     const Particles::WhereIs where = [&](const std::string& request, Matrix& m) {
         std::string n = request;

@@ -133,7 +133,7 @@ std::unique_ptr<SurfaceSounds::Event> SurfaceSounds::read(const std::filesystem:
     return std::make_unique<Event>();
 }
 
-void SurfaceSounds::play(Sound& sound, const Line& line, int surface, float dist, float side,
+void SurfaceSounds::play(Sound& sound, const Line& line, int surface, float dist, const Whence& side,
     const Muffle& muffle) {
     const auto e = events_.find(line.event);
     if (e == events_.end() || surface < 0 || size_t(surface) >= e->second->which.size()) return;
@@ -160,7 +160,7 @@ void SurfaceSounds::step(Sound& sound, Foot foot, int surface, const std::string
             play(sound, q, surface);
 }
 
-void SurfaceSounds::stepOf(Sound& sound, const std::string& agent, Foot foot, int surface, float dist, float side,
+void SurfaceSounds::stepOf(Sound& sound, const std::string& agent, Foot foot, int surface, float dist, const Whence& side,
     float detour) {
     if (foot == Foot::None) return;
     for (Line q : lines_)
@@ -177,7 +177,7 @@ void SurfaceSounds::knife(Sound& sound, const std::string& event, int surface, f
     impact(sound, Touch::First, surface, dist, 0);
 }
 
-void SurfaceSounds::impact(Sound& sound, Touch::Kind kind, int surface, float dist, float side) {
+void SurfaceSounds::impact(Sound& sound, Touch::Kind kind, int surface, float dist, const Whence& side) {
     if (dist > kHeard) return;
     const std::string category = std::to_string(categoryOf(kind));
     for (const Line& q : lines_)

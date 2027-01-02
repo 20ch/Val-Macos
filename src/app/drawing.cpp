@@ -32,6 +32,8 @@ void App::renderWorld(bool advance) {
     spikeView.draw(renderer, spikeFrame);
     drawFinisher(spikeFrame);
     if (usesAbilities()) abilityView.draw(renderer, spikeFrame, *abilities, shown.pos);
+    const bool isShielded = alive && brawl && brawl->isShielded(Deathmatch::kPlayer);
+    weapon.coat = knife.coat = isShielded ? botRenderer.coat() : Coat{};
     const bool plants = defuse.since >= 0 && defuse.plants;
     if (plants && weapon.hands && spikeView.isReady() && !bots.fallen) spikeView.drawPlanting(renderer, inHands, *weapon.hands, defuse.since);
     else if (defuse.since >= 0 && !plants && weapon.hands && spikeView.isReady() && !editor && !bots.fallen)

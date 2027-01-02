@@ -131,6 +131,7 @@ void App::hudGame() {
     const auto& ofSpike = settings.keys.t[ActSpike];
     const bool carries = alive && spikeMatch && spikeMatch->carrier() == SpikeMatch::kPlayer && defuse.since < 0;
     if (alive || !spikeMatch) gameHud.drawInventory(items, hand, carries ? keyName(ofSpike[0] ? ofSpike[0] : ofSpike[1]) : "");
+    if (deathmatch) gameHud.drawStreak(alive ? deathmatch->streakOf(Deathmatch::kPlayer) : 0, deathmatch->window().left / deathmatch->window().whole);
     hudSquad();
     if (parts.count() || !level.map.ropes.empty()) hudUse();
     hudSpike();
@@ -192,11 +193,7 @@ void App::hudTop() {
         top.mine.score = drill ? drill->number() : scoreboard.kills;
         if (drill && drill->wait() > 0) top.clock = std::ceil(drill->wait());
         top.theirs.score = deaths;
-        if (deathmatch) {
-            // the best of the others
-            for (const Deathmatch::Standing& s : deathmatch->table())
-                if (const AgentBody* a = s.who >= 0 ? botRenderer.agents.at(s.agent) : nullptr; a && top.theirs.alive.empty()) top.theirs.alive.push_back(a->file);
-        } else if (botsActive())
+        if (botsActive() && !deathmatch)
             for (size_t k = 0; k < bots.list.size(); k++) {
                 const Bot& b = bots.list[k];
                 const AgentBody* a = b.alive ? botRenderer.agents.at(b.agent) : nullptr;
@@ -215,7 +212,14 @@ void App::hudTop() {
     if (deathmatch || skirmish) top.role = GameHud::Role::None;
     else if (drill ? !drill->attacks() : level.hasMap && !level.isBackdrop) top.role = GameHud::Role::Defender;
     else if (drill) top.role = GameHud::Role::Attacker;
-    gameHud.drawTop(top);
+    if (deathmatch) {
+        std::vector<GameHud::Seat> seats;
+        for (const Deathmatch::Standing& s : deathmatch->table()) {
+            const AgentBody* a = s.who >= 0 ? botRenderer.agents.at(s.agent) : nullptr;
+            if (s.who < 0 || a) seats.push_back({a ? a->file : agentInUse, s.kills, s.who < 0, s.alive});
+        }
+        gameHud.drawEverybody(seats, Deathmatch::kKills, top.clock);
+    } else gameHud.drawTop(top);
     if (!drill) return;
     if (const Drill::News news = drill->news(); !news.text.empty())
         gameHud.drawOutcome({news.text, news.with, news.good, news.since, news.left});

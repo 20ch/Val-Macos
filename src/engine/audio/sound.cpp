@@ -3,6 +3,7 @@
 #include <chrono>
 #include <cmath>
 #include <random>
+#include <utility>
 #include <windows.h>
 #include <wrl/client.h>
 #include <xapofx.h>
@@ -12,6 +13,7 @@
 struct Sound::Data {
     struct Voice {
         IXAudio2SourceVoice* v;
+        IXAudio2SubmixVoice* to = nullptr;
         const SoundEvent* owner = nullptr;
         float vanishes = 1;
         double enters = 0, exits = 0;
@@ -51,7 +53,16 @@ struct Sound::Data {
     Microsoft::WRL::ComPtr<IXAudio2> x;
     IXAudio2MasteringVoice* output = nullptr;
     IXAudio2SubmixVoice* blend = nullptr;
+    IXAudio2SubmixVoice *effects = nullptr, *spoken = nullptr;  // before the limiter, each one with its volume
     IXAudio2SubmixVoice* level = nullptr;  // the volume, between the limiter and the output
+    IXAudio2SubmixVoice* beside = nullptr;  // what has a volume of its own
+    Mix mix;
+    void close() {
+        for (IXAudio2SubmixVoice** s : {&effects, &spoken, &blend, &level, &beside})
+            if (*s) std::exchange(*s, nullptr)->DestroyVoice();
+        if (output) std::exchange(output, nullptr)->DestroyVoice();
+        x.Reset();
+    }
     std::vector<Voice> voices;
     std::mt19937 rnd{std::random_device{}()};
     bool with = false;
@@ -61,33 +72,28 @@ Sound::Sound() : d_(std::make_unique<Data>()) {}
 
 Sound::~Sound() {
     for (auto& v : d_->voices) v.v->DestroyVoice();
-    if (d_->blend) d_->blend->DestroyVoice();
-    if (d_->level) d_->level->DestroyVoice();
-    if (d_->output) d_->output->DestroyVoice();
-    d_->x.Reset();
+    d_->close();
     if (d_->with) CoUninitialize();
 }
 
 bool Sound::init(std::string& error) {
     d_->with = SUCCEEDED(CoInitializeEx(nullptr, COINIT_MULTITHREADED));
     if (FAILED(XAudio2Create(&d_->x)) || FAILED(d_->x->CreateMasteringVoice(&d_->output, 2, 48000))
-        || FAILED(d_->x->CreateSubmixVoice(&d_->level, 2, 48000, 0, 1))) {
+        || FAILED(d_->x->CreateSubmixVoice(&d_->level, 2, 48000, 0, 2)) || FAILED(d_->x->CreateSubmixVoice(&d_->beside, 2, 48000, 0, 2))) {
         error = "no sound output available";
-        if (d_->output) d_->output->DestroyVoice();
-        d_->output = nullptr;
-        d_->x.Reset();
+        d_->close();
         return false;
     }
     d_->level->SetVolume(0);
     XAUDIO2_SEND_DESCRIPTOR toLevel{0, d_->level};
     const XAUDIO2_VOICE_SENDS sends{1, &toLevel};
-    if (FAILED(d_->x->CreateSubmixVoice(&d_->blend, 2, 48000, 0, 0, &sends))) {
+    bool made = SUCCEEDED(d_->x->CreateSubmixVoice(&d_->blend, 2, 48000, 0, 1, &sends));
+    XAUDIO2_SEND_DESCRIPTOR toBlend{0, d_->blend};
+    const XAUDIO2_VOICE_SENDS both{1, &toBlend};
+    for (IXAudio2SubmixVoice** s : {&d_->effects, &d_->spoken}) made = made && SUCCEEDED(d_->x->CreateSubmixVoice(s, 2, 48000, 0, 0, &both));
+    if (!made) {
         error = "no sound output available";
-        d_->level->DestroyVoice();
-        d_->output->DestroyVoice();
-        d_->level = nullptr;
-        d_->output = nullptr;
-        d_->x.Reset();
+        d_->close();
         return false;
     }
     // Limiter: the sum of the shot's layers goes past the maximum, and without it the sound crackles. The volume comes after it,
@@ -219,7 +225,7 @@ static void place(IXAudio2SourceVoice* v, IXAudio2Voice* to, int channels, float
     v->SetOutputMatrix(to, UINT32(channels), 2, channels == 1 ? one : two);
 }
 
-void Sound::playFollowed(SoundEvent& e, const std::vector<std::vector<float>>& cs, float dist, float side, float from,
+void Sound::playFollowed(SoundEvent& e, const std::vector<std::vector<float>>& cs, float dist, const Whence& side, float from,
     int which) {
     for (size_t i = 0; i < e.voices.size() && i < cs.size(); i++) {
         const size_t before = d_->voices.size();
@@ -231,16 +237,16 @@ void Sound::playFollowed(SoundEvent& e, const std::vector<std::vector<float>>& c
     follow(e, cs, dist, side, which);
 }
 
-void Sound::follow(const SoundEvent& e, const std::vector<std::vector<float>>& cs, float dist, float side, int which) {
+void Sound::follow(const SoundEvent& e, const std::vector<std::vector<float>>& cs, float dist, const Whence& side, int which) {
     for (auto& v : d_->voices)
         if (v.owner == &e && v.which == which && v.layer >= 0 && size_t(v.layer) < cs.size() && v.vanishes == 1) {
             v.distance = volumeAt(cs[size_t(v.layer)], dist);
             v.v->SetVolume(v.volume(now()));
-            place(v.v, d_->blend, v.channels, side);
+            if (v.channels > 0) place(v.v, v.to, v.channels, side.right);
         }
 }
 
-void Sound::playDistant(SoundEvent& e, const std::vector<std::vector<float>>& cs, float dist, float side,
+void Sound::playDistant(SoundEvent& e, const std::vector<std::vector<float>>& cs, float dist, const Whence& side,
     const Muffle& muffle) {
     for (size_t i = 0; i < e.voices.size() && i < cs.size(); i++) {
         const float g = volumeAt(cs[i], dist);
@@ -248,7 +254,50 @@ void Sound::playDistant(SoundEvent& e, const std::vector<std::vector<float>>& cs
     }
 }
 
-void Sound::voice(SoundVoice& v, float gain, float side, const SoundEvent* owner, float lag, bool repeats, bool apart,
+std::vector<short> heardByEars(const Variation& s, const Whence& from) {
+    const size_t channels = size_t(std::max(1, s.channels)), n = s.pcm.size() / channels;
+    const float rate = float(s.rate), size = std::sqrt(from.right * from.right + from.ahead * from.ahead + from.up * from.up), k = size > 1e-4f ? 1 / size : 0;
+    constexpr float kHead = .0875f / 343, kHalfPi = 1.57079633f;  // seconds that the sound takes for the radius of a head
+    const size_t tail = size_t(rate * .002f);
+    std::vector<float> one(n + tail);
+    for (size_t i = 0; i < n; i++) {
+        float sum = 0;
+        for (size_t c = 0; c < channels; c++) sum += s.pcm[i * channels + c];
+        one[i] = sum / float(channels);
+    }
+    // the outer ear: weaker copies some instants later, which change with the height; and what comes from behind loses its brightness
+    const float up = std::asin(std::clamp(from.up * k, -1.f, 1.f)), azimuth = std::atan2(from.right, from.ahead), behind = std::clamp(-from.ahead * k, 0.f, 1.f);
+    static constexpr float kCopies[5][4]{{.25f, 1, 2, 1}, {-.5f, 5, 4, .5f}, {.25f, 5, 7, .5f}, {-.12f, 5, 11, .5f}, {.12f, 5, 13, .5f}};
+    std::vector<float> ear(one);
+    for (const auto& [strong, wide, least, slope] : kCopies) {
+        const float late = (wide * std::cos(azimuth / 2) * std::sin(slope * (kHalfPi - up)) + least) * rate / 44100;
+        const size_t whole = size_t(std::max(0.f, late));
+        const float part = late - float(whole);
+        for (size_t i = whole + 1; i < ear.size(); i++) ear[i] += strong * (one[i - whole] * (1 - part) + one[i - whole - 1] * part);
+    }
+    if (behind > 0) Filter::highShelf(4000, -7 * behind, rate).run(ear, 1);
+    std::vector<short> r(ear.size() * 2);
+    for (int side = 0; side < 2; side++) {
+        const float facing = std::clamp((side ? from.right : -from.right) * k, -1.f, 1.f), angle = std::acos(facing);
+        // the shade of a sphere: one zero that moves with the angle, and one pole
+        constexpr float kLeast = .1f, kDarkest = 2.61799388f;
+        const float shade = (1 + kLeast / 2) + (1 - kLeast / 2) * std::cos(angle / kDarkest * 3.14159265f), w = 2 * (1 / kHead), t = 2 * rate;
+        const float b0 = (w + shade * t) / (w + t), b1 = (w - shade * t) / (w + t), a1 = (w - t) / (w + t);
+        const float late = (kHead + (angle < kHalfPi ? -kHead * std::cos(angle) : kHead * (angle - kHalfPi))) * rate;
+        const size_t whole = size_t(late);
+        const float part = late - float(whole);
+        float before = 0, last = 0;
+        for (size_t i = 0; i < ear.size(); i++) {
+            const float a = i >= whole ? ear[i - whole] : 0, b = i > whole ? ear[i - whole - 1] : 0, x = a * (1 - part) + b * part;
+            last = b0 * x + b1 * before - a1 * last;
+            before = x;
+            r[i * 2 + size_t(side)] = short(std::clamp(last * 1.3f / kOfEars, -32768.f, 32767.f));
+        }
+    }
+    return r;
+}
+
+void Sound::voice(SoundVoice& v, float gain, const Whence& side, const SoundEvent* owner, float lag, bool repeats, bool apart,
     const Muffle& muffle) {
     if (!d_->output) return;
     if (d_->voices.size() >= 160) {
@@ -256,7 +305,8 @@ void Sound::voice(SoundVoice& v, float gain, float side, const SoundEvent* owner
         d_->voices.front().v->DestroyVoice();
         d_->voices.erase(d_->voices.begin());
     }
-    XAUDIO2_SEND_DESCRIPTOR sd{0, apart ? static_cast<IXAudio2Voice*>(d_->output) : d_->blend};
+    IXAudio2SubmixVoice* to = apart ? d_->beside : owner && owner->spoken ? d_->spoken : d_->effects;
+    XAUDIO2_SEND_DESCRIPTOR sd{0, to};
     const XAUDIO2_VOICE_SENDS destination{1, &sd};
     if (v.variations.empty()) return;
     const int n = int(v.variations.size());
@@ -266,7 +316,11 @@ void Sound::voice(SoundVoice& v, float gain, float side, const SoundEvent* owner
     v.last = i;
     const Variation& s = v.variations[size_t(i)];
     if (s.pcm.empty()) return;
-    WAVEFORMATEX f{WAVE_FORMAT_PCM, WORD(s.channels), DWORD(s.rate), DWORD(s.rate * s.channels * 2), WORD(s.channels * 2), 16, 0};
+    // a sound that somebody else makes, and that ends by itself: from its place around the head
+    const bool around3 = d_->mix.surround && !repeats && (side.right != 0 || side.ahead < .999f);
+    const int channels = around3 ? 2 : s.channels;
+    if (around3) gain *= kOfEars;
+    WAVEFORMATEX f{WAVE_FORMAT_PCM, WORD(channels), DWORD(s.rate), DWORD(s.rate * channels * 2), WORD(channels * 2), 16, 0};
     // what is already gone of it
     const UINT32 gone = UINT32(std::max(0.f, -(v.lag + lag)) * float(s.rate));
     if (size_t(gone) * size_t(s.channels) >= s.pcm.size()) return;
@@ -274,7 +328,7 @@ void Sound::voice(SoundVoice& v, float gain, float side, const SoundEvent* owner
     if (FAILED(d_->x->CreateSourceVoice(&o, &f, 0, 2, nullptr, &destination))) return;
     // The game's delay enters as silence before the sound, exact to the sample.
     static const std::vector<short> silence(48000 * 2, short(0));
-    const UINT32 block = UINT32(s.channels * 2);
+    const UINT32 block = UINT32(channels * 2);
     UINT32 lacking = UINT32(std::clamp(v.lag + lag, 0.f, 60.f) * float(s.rate)) * block;
     const UINT32 fits = UINT32(silence.size() * 2) / block * block;
     while (lacking) {
@@ -287,9 +341,10 @@ void Sound::voice(SoundVoice& v, float gain, float side, const SoundEvent* owner
     }
     std::unique_ptr<std::vector<short>> own;
     if (!muffle.clear()) own = std::make_unique<std::vector<short>>(muffled(s, muffle));
+    if (around3) own = std::make_unique<std::vector<short>>(heardByEars(own ? Variation{s.channels, s.rate, std::move(*own)} : s, side));
     XAUDIO2_BUFFER b{};
     b.Flags = XAUDIO2_END_OF_STREAM;
-    b.AudioBytes = UINT32(s.pcm.size() * 2);
+    b.AudioBytes = UINT32((own ? *own : s.pcm).size() * 2);
     b.pAudioData = reinterpret_cast<const BYTE*>((own ? *own : s.pcm).data());
     b.PlayBegin = gone;
     const bool around = repeats && circles(v);
@@ -300,7 +355,7 @@ void Sound::voice(SoundVoice& v, float gain, float side, const SoundEvent* owner
     }
     o->SubmitSourceBuffer(&b);
     o->SetVolume(v.enters > 0 ? 0 : v.gain * gain);
-    if (side != 0) place(o, d_->blend, s.channels, side);
+    if (side.right != 0 && !around3) place(o, to, s.channels, side.right);
     float ratio = 1;
     if (v.centMax != v.centMin || v.centMin != 0) {
         ratio = std::pow(2.f, std::uniform_real_distribution<float>(std::min(v.centMin, v.centMax),
@@ -308,14 +363,14 @@ void Sound::voice(SoundVoice& v, float gain, float side, const SoundEvent* owner
         o->SetFrequencyRatio(ratio);
     }
     o->Start();
-    Data::Voice fresh{o, owner};
+    Data::Voice fresh{o, to, owner};
     fresh.ratio = ratio;
     fresh.born = now() + std::max(0.f, v.lag + lag);
     fresh.comes = v.enters;
     fresh.goes = owner ? owner->goes : 0;
     fresh.recovery = repeats;
     fresh.circles = around;
-    fresh.channels = s.channels;
+    fresh.channels = around3 ? 0 : s.channels;  // 0: already in its place
     fresh.vol = v.gain * gain;
     if (repeats && v.crosses > 0) {
         fresh.crosses = v.crosses;
@@ -325,9 +380,16 @@ void Sound::voice(SoundVoice& v, float gain, float side, const SoundEvent* owner
     d_->voices.push_back(std::move(fresh));
 }
 
-void Sound::update(float volume) {
+void Sound::update(const Mix& mix) {
     if (!d_->output) return;
-    d_->level->SetVolume(std::clamp(volume, 0.f, 1.f));
+    d_->level->SetVolume(std::clamp(mix.all, 0.f, 1.f));
+    d_->effects->SetVolume(std::clamp(mix.effects, 0.f, 1.f));
+    d_->spoken->SetVolume(std::clamp(mix.voices, 0.f, 1.f));
+    if (mix.mono != d_->mix.mono) {
+        const float own = mix.mono ? .5f : 1.f, other = mix.mono ? .5f : 0.f, sides[4]{own, other, other, own};
+        for (IXAudio2SubmixVoice* s : {d_->level, d_->beside}) s->SetOutputMatrix(d_->output, 2, 2, sides);
+    }
+    d_->mix = mix;
     const double t = now();
     for (size_t i = 0; i < d_->laps.size();) {
         // the next lap: another roll, without the initial delay

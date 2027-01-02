@@ -139,6 +139,7 @@ public:
     virtual void heard(const Vec3&) {}  // a shot of the player, from there
     virtual void fired(size_t, BotGun, const Vec3&) {}  // a shot of a bot, from there
     virtual void struck(size_t, int, float, bool) {}  // which one was hit, by whom (-1: the player), how much life it took, and whether it died; before died()
+    virtual bool guards(size_t) const { return false; }  // nothing hurts it now
     virtual int agentOf(size_t) const { return -1; }  // who keeps the same agent the whole match; -1: any
 };
 

@@ -237,7 +237,8 @@ void SpikeView::update(const Spike* s, bool runs, Sound* sound, const Ear& ear) 
     if (runs) defused_ = std::max(s->progress() / Spike::kDefuse, defused_ - ear.dt * kLetsGo);
     red_ = s->holder() != Spike::kNobody;
     every_ = Spike::kEvery[s->pace()];
-    const float dist = distance(ear), side = ear.side(pos_);
+    const float dist = distance(ear);
+    const Whence side = ear.side(pos_);
     const auto once = [&](int which) {
         if (sound) sound->playDistant(data_->sounds[size_t(which)], data_->curves[which], dist, side);
     };

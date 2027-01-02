@@ -127,6 +127,22 @@ int main() {
     verifies("   and away from everybody", close, 500, 1e6f);
     d.playerBack();
     verifies("   alive", d.over(), 0, 0);
+    verifies("   and nothing hurts it while it stands still", d.isShielded(Deathmatch::kPlayer), 1, 1);
+    Player still;
+    still.pos = spot->pos;
+    d.confine(still);
+    for (t = 0; t < 4.5f; t += kStep) d.tick(kStep);
+    verifies("   for five seconds", d.isShielded(Deathmatch::kPlayer), 1, 1);
+    still.vel = {300, 0, 0};
+    d.confine(still);
+    for (t = 0; t < .3f; t += kStep) d.tick(kStep);
+    const bool stays = d.isShielded(Deathmatch::kPlayer);
+    for (t = 0; t < .2f; t += kStep) d.tick(kStep);
+    verifies("   or until a moment after it moves", float(stays) - float(d.isShielded(Deathmatch::kPlayer)), 1, 1);
+    d.playerDied();
+    d.playerBack();
+    d.heard(still.pos);
+    verifies("   or shoots", d.isShielded(Deathmatch::kPlayer), 0, 0);
 
     // the kills of the player
     const auto line = [&](int who) { for (const auto& s : d.table()) if (s.who == who) return s; return Deathmatch::Standing{}; };
@@ -142,6 +158,11 @@ int main() {
     verifies("   and give points, with the damage", float(line(Deathmatch::kPlayer).score - points), 3 * (150 + 130), 3 * (150 + 140));
     verifies("who had hurt one of them gets an assist", float(helps), 1, 1);
     verifies("the kills of the player are a streak", float(d.number()), 3, 3);
+    verifies("   with eight seconds for the fourth", d.window().whole, 8, 8);
+    for (t = 0; t < 7.8f; t += kStep) d.tick(kStep);
+    verifies("   which are enough", float(d.number()), 3, 3);
+    for (t = 0; t < .4f; t += kStep) d.tick(kStep);
+    verifies("   and not one more", float(d.number()), 0, 0);
     for (int i = 0; i < Deathmatch::kKills; i++) d.struck(0, Deathmatch::kPlayer, 150, true);
     verifies("the player wins with enough of them", d.ended() && d.rank() == 1 && d.news().good, 1, 1);
     for (t = 0; t < Deathmatch::kShown + .2f; t += kStep) d.tick(kStep);

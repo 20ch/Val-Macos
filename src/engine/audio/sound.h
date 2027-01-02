@@ -1,5 +1,7 @@
 // Plays sounds with XAudio2: each event adds several voices, and each voice rolls a variation without repeating the last.
 #pragma once
+#include <algorithm>
+#include <cmath>
 #include <memory>
 #include <string>
 #include <vector>
@@ -23,6 +25,7 @@ struct SoundVoice {
 struct SoundEvent {
     std::string name;
     std::vector<SoundVoice> voices;
+    bool spoken = false;  // a voice, which has its own volume
     float goes = 0;  // seconds it takes to go when it is stopped; 0: an instant
 };
 
@@ -34,8 +37,21 @@ struct Muffle {
 };
 std::vector<short> muffled(const Variation& s, const Muffle& m);
 
+// Where a sound comes from, for who hears it: how much to the right, ahead and above, from -1 to 1.
+struct Whence {
+    float right = 0, ahead = 1, up = 0;
+    Whence() = default;
+    Whence(float r) : right(r), ahead(std::sqrt(std::max(0.f, 1 - r * r))) {}
+    Whence(float r, float a, float u) : right(r), ahead(a), up(u) {}
+};
+// The same sound as both ears get it: the head delays it and shades the far one, and the outer ear colors it by where it comes from.
+// Always of two channels. From published models, without anybody's measures: Brown and Duda, A Structural Model for Binaural Sound Synthesis (1998).
+inline constexpr float kOfEars = 3.2f;  // it comes this many times quieter, so the near ear does not go past the maximum
+std::vector<short> heardByEars(const Variation& s, const Whence& from);
+
 class Sound {
 public:
+    struct Mix { float all = 1, effects = 1, voices = 1; bool mono = false, surround = false; };
     Sound();
     ~Sound();
     bool init(std::string& error);
@@ -46,20 +62,21 @@ public:
     void playApart(SoundEvent& e, float volume);  // with a volume of its own: update() does not change it
     void stopLoops(const SoundEvent& e);  // only stops what loops; a sound that plays once finishes by itself
     // Sound at a point of the map: gain of each voice by distance and side from -1 (left) to 1 (right).
-    void playDistant(SoundEvent& e, const std::vector<std::vector<float>>& curves, float dist, float side, const Muffle& muffle = {});
+    void playDistant(SoundEvent& e, const std::vector<std::vector<float>>& curves, float dist, const Whence& side, const Muffle& muffle = {});
     // One long enough for who hears it to walk meanwhile: call follow on every frame. from: seconds of it that are already gone.
     // which: of several of the same sound, each one in its place.
-    void playFollowed(SoundEvent& e, const std::vector<std::vector<float>>& curves, float dist, float side, float from = 0, int which = 0);
-    void follow(const SoundEvent& e, const std::vector<std::vector<float>>& curves, float dist, float side, int which = 0);
+    void playFollowed(SoundEvent& e, const std::vector<std::vector<float>>& curves, float dist, const Whence& side, float from = 0, int which = 0);
+    void follow(const SoundEvent& e, const std::vector<std::vector<float>>& curves, float dist, const Whence& side, int which = 0);
     void stop(const SoundEvent& e);  // the sound tied to an action that ended
     void stop(const SoundEvent& e, int which);
     void release(const SoundEvent& e);  // at once: what it plays from is about to go. The output reads that memory while it sounds
-    void update(float volume);  // of everything but playApart; call once per frame
+    void update(const Mix& mix);  // playApart only takes the mono of it; call once per frame
+    void update(float volume) { update(Mix{volume}); }
     void muteAll();  // stops everything; call before releasing the sounds of a weapon or bot
     int sounding() const;
     float peak() const;  // highest level of the last mixed block, after the limiter
 private:
-    void voice(SoundVoice& v, float gain, float side, const SoundEvent* owner = nullptr, float lag = 0, bool repeats = false,
+    void voice(SoundVoice& v, float gain, const Whence& side, const SoundEvent* owner = nullptr, float lag = 0, bool repeats = false,
         bool apart = false, const Muffle& muffle = {});
     struct Data;
     std::unique_ptr<Data> d_;

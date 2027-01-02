@@ -144,8 +144,9 @@ private:
     void leaveBody();
     float darkness() const;  // of the end of the player, from 0 to 1
     void hearSteps(const Vec3& ear);
+    void hearShields(const Vec3& ear);
     float detourTo(const Vec3& at, const Vec3& ear) const;
-    float sideOf(const Vec3& from, const Vec3& ear) const;  // from -1 (left) to 1 (right) of who looks ahead
+    Whence sideOf(const Vec3& from, const Vec3& ear) const;  // for who looks ahead
     int surfaceUnder(const Vec3& feet, int otherwise) const;
     void playerShot(std::vector<Bullet>& bullets, const Damage& damage, bool isNew);
     void rhythmShot(std::vector<Bullet>& bullets);
@@ -733,6 +734,7 @@ private:
     float portalWait = 0;  // seconds until a door of light takes the player again
 
     // Keys: the current state, with the wheel valid for one frame.
+    std::vector<char> shieldsHeard;  // of each bot and, at the end, of the player
     std::array<bool, kKeyCount> pressed{}, alreadyDown{};  // alreadyDown: see captureKey
     // held: without the wheel, which the game presses and releases at once. It jumps, but it does not hold the jump.
     std::array<bool, kActionCount> valid{}, held{}, clicked{}, wasValid{};

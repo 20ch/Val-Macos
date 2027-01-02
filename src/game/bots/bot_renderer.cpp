@@ -108,6 +108,13 @@ bool BotRenderer::init(Renderer& v, const std::wstring& file, BotSkeleton& skele
                 if (placeOf(g.model, p.bone, m) && g.model.names[size_t(p.bone)] == "Barrel")
                     g.barrel = transformPoint({p.model.largest.x * p.scale, 0, 0}, m);
     }
+    if (l.p < l.b.size()) {
+        shield.body = l.one<int>();
+        shield.arms = l.one<int>();
+        shield.sound = readEvents(l);
+        for (int k : {shield.body, shield.arms})
+            if (k < 0 || size_t(k) >= mat_.size()) throw std::runtime_error("bad material of who comes back");
+    }
     tex_ = createTextures(v.dev(), ts);
     pin_ = Paints::create(v.dev(), pt, tex_);
     pi_.init(v.dev());
@@ -232,7 +239,10 @@ void BotRenderer::draw(Renderer& v, const Bots& bots, float k, const Camera& cam
         const auto& bodyMaterials = agent ? agent->mat : mat_;
         const auto bodyBones = copyPose(body, agent ? agent->from : from_, g);
         for (bool t : {false, true})
-            pi_.draw(x, body, bodyBones, bodyMaterials, agent ? agent->tex : tex_, agent ? agent->pin : pin_, pe, t);
+            if (b.alive && shield.body >= 0 && bots.pilot && which && bots.pilot->guards(which - 1)) {
+                const std::vector<int> all(bodyMaterials.size(), shield.body);
+                pi_.draw(x, body, bodyBones, mat_, tex_, pin_, pe, t, &all);
+            } else pi_.draw(x, body, bodyBones, bodyMaterials, agent ? agent->tex : tex_, agent ? agent->pin : pin_, pe, t);
         const Gun& gun = guns_[size_t(b.gun)];
         const Matrix hand = gun.model.inverse[size_t(gun.root)] * g[size_t(hand_)];
         if (b.defuses && b.plants && spike.model && left_ >= 0) {

@@ -4,6 +4,7 @@
 #include <queue>
 
 namespace {
+    constexpr float kShield = 5;
     constexpr float kEyes = 165, kHead = 150, kChest = 100, kView = .98f;  // cm; half of what one sees ahead, in radians
     float flat(const Vec3& a, const Vec3& b) { return std::hypot(a.x - b.x, a.y - b.y); }
     float away(const Vec3& v) { return std::sqrt(dot(v, v)); }
@@ -150,6 +151,7 @@ void Deathmatch::kill(int by, int who) {
     victim.from.clear();
     victim.deaths++;
     victim.streak = 0;
+    victim.time = 0;
     victim.out = true;
     victim.since = 0;
     for (Mind& m : minds_) {
@@ -159,6 +161,10 @@ void Deathmatch::kill(int by, int who) {
     if (by == who) return;
     killer.kills++;
     killer.best = std::max(killer.best, ++killer.streak);
+    if (!hasRounds()) {
+        static constexpr float kSeconds[]{4, 6, 8, 12, 8, 6, 4};  // after the first kill, the second... MakeTimeToAdd
+        killer.time = killer.whole = kSeconds[size_t(std::min(killer.streak, 7)) - 1];
+    }
     scored(by);
 }
 
@@ -192,6 +198,7 @@ void Deathmatch::playerDied() { me_.out = true, me_.since = 0; }
 void Deathmatch::playerBack() {
     me_.out = false;
     me_.since = 0;
+    me_.shield = kShield;
 }
 
 void Deathmatch::confine(Player& p) {
@@ -203,9 +210,13 @@ void Deathmatch::confine(Player& p) {
     if (runs && me_.steps <= 0) me_.steps = .35f, noise(kPlayer, p.pos, 2200);
 }
 
-void Deathmatch::heard(const Vec3& from) { noise(kPlayer, from - up(kEyes), 4500); }
+void Deathmatch::heard(const Vec3& from) {
+    me_.shield = 0;
+    noise(kPlayer, from - up(kEyes), 4500);
+}
 
 void Deathmatch::fired(size_t which, BotGun gun, const Vec3& from) {
+    bodies_[which].shield = 0;
     const bool silenced = gun == BotGun::Phantom || gun == BotGun::Ghost || gun == BotGun::Spectre;
     noise(int(which), from - up(kEyes), silenced ? 3000.f : 4500.f);
 }
@@ -241,8 +252,19 @@ void Deathmatch::tick(float dt) {
     if (me_.out) me_.since += dt;
     for (Body& b : bodies_)
         if (b.out) b.since += dt;
+    runs(me_, dt);
+    for (Body& b : bodies_) runs(b, dt);
     for (Mind& m : minds_)
         for (Memory& o : m.of) o.seen = std::min(o.seen + dt, kNever), o.heard = std::min(o.heard + dt, kNever);
+}
+
+void Deathmatch::runs(Body& b, float dt) {
+    if (b.out || hasRounds()) return;
+    // it goes on for a moment after the first step
+    constexpr float kGoes = .4f;
+    b.shield = std::max(0.f, b.shield - dt);
+    if (std::hypot(b.vel.x, b.vel.y) > 1) b.shield = std::min(b.shield, kGoes);
+    if (b.time > 0 && (b.time -= dt) <= 0) b.time = 0, b.streak = 0;
 }
 
 // The place farthest from everybody, and out of their sight; not where somebody has just come back.
@@ -311,6 +333,7 @@ void Deathmatch::arrives(size_t which, const Vec3& at, BotGun gun) {
     b.since = 0;
     b.feet = at;
     b.vel = {};
+    b.shield = b.deaths ? kShield : 0;
 }
 
 Vec3 Deathmatch::open(const Vec3& eyes) const {

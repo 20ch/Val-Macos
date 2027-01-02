@@ -161,6 +161,7 @@ public:
 
     bool hasVariants() const { return item_ && item_->skinPack && item_->skinPack->fx.varies(); }
     void clearKills();
+    Coat coat;  // over the arms, for the moment; which < 0: none
     std::shared_ptr<const Hands> hands;  // the agent's; without it, the arms of the weapon file
     std::shared_ptr<const Buddy> buddy;  // what hangs from it; null: nothing
     bool leftHanded = false;

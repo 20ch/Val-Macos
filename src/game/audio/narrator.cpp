@@ -44,6 +44,7 @@ std::unique_ptr<Narrator::Voice> Narrator::read(const std::filesystem::path& fil
     auto r = std::make_unique<Voice>();
     r->lines = readEvents(l);
     for (SoundEvent& s : r->lines) {
+        s.spoken = true;
         auto& curves = r->curves.emplace_back();
         for (SoundVoice& v : s.voices) {
             v.quieter = l.one<float>();
@@ -110,7 +111,7 @@ void Narrator::say(Sound& sound, const Narration::Lines& lines) {
     }
 }
 
-void Narrator::deathOf(Sound& sound, const std::string& agent, float dist, float side) {
+void Narrator::deathOf(Sound& sound, const std::string& agent, float dist, const Whence& side) {
     Voice* v = find(agent + kEnemy);
     if (!v) return;
     for (size_t i = 0; i < v->lines.size(); i++)

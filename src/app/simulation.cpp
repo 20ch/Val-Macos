@@ -316,6 +316,7 @@ void App::updateWeapons() {
     const bool fire = !(drill && drill->holds()) && (test.on ? testFires() : !ui.shopOpen && valid[ActFire]);
     if (botsActive()) {
         hearSteps(camera.eye);
+        hearShields(camera.eye);
         const bool stood = !bots.fallen;
         suffer(camera.eye);
         seeWounds(camera.eye);

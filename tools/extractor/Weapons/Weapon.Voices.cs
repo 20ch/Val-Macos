@@ -14,7 +14,7 @@ sealed partial class Weapon {
 
     static readonly (string Moment, string Event)[] AnnouncerLines = [("last-enemy", "OneEnemyRemaining"), ("last-standing", "LastStanding"),
         ("30-seconds", "ThirtySecLeft"), ("10-seconds", "TenSecLeft"), ("ace", "Ace"), ("clutch", "Clutch"), ("flawless", "Flawless"),
-        ("spike-planted", "ObjectivePlanted")];
+        ("spike-planted", "ObjectivePlanted"), ("six-in-a-row", "KillingSpree"), ("ten-in-a-row", "QuickMultiKills")];
 
     // Table of the component, number of its key in the editor, and the moment.
     static readonly (string Table, int Key, string Moment)[] AgentLines = [("KillsVO", 0, "kill"), ("KillsVO", 2, "triple"),

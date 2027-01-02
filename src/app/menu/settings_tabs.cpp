@@ -222,6 +222,10 @@ void App::audioPage() {
     kit.beginList("audio", MenuKit::kUnderSubtabs + 40);
     if (subpage[AudioPage] == 0) {
         kit.volume("Main Volume", settings.volume);
+        kit.volume("Sound Effects Volume", settings.effectsVolume);
+        kit.volume("Voice-Over Volume", settings.voicesVolume);
+        kit.pair("Speaker Configuration", settings.mono, "Stereo", "Mono");
+        kit.onOff("Simulate Surround Sound", settings.surround, "For headphones: steps, shots and the rest come from around you, also from behind and above.");
         kit.volume("Menu And Lobby Music", settings.menuMusic);
         kit.onOff("Mute Music When Game Window Out Of Focus", settings.muteAway);
         if (!hasSound) kit.note(soundError);

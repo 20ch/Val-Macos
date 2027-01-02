@@ -28,6 +28,11 @@ public:
     std::vector<Standing> table() const;  // the one who wins first
     int rank() const;  // of the player, from 1
     int streakOf(int who) const { return body(who).streak; }
+    // Comp_TimedKillStreak: each kill gives some seconds for the next one. What is left of them, and how many they were.
+    struct Window { float left = 0, whole = 1; };
+    Window window() const { return {me_.time, me_.whole}; }
+    // Comp_RespawnAfterDeath: nothing hurts who has just come back, until it moves or shoots.
+    bool isShielded(int who) const { return !hasRounds() && body(who).shield > 0; }
     void playerHurt(int by, float taken) { wound(by, kPlayer, taken); }
     void playerKilled(int by);  // before playerDied
     void playerLooks(float yaw) { me_.yaw = yaw; }
@@ -50,6 +55,7 @@ public:
     void confine(Player& p) override;
     void heard(const Vec3& from) override;
     void fired(size_t which, BotGun gun, const Vec3& from) override;
+    bool guards(size_t which) const override { return which < bodies_.size() && isShielded(int(which)); }
     void struck(size_t which, int by, float taken, bool killed) override;
     int agentOf(size_t which) const override { return which < minds_.size() ? minds_[which].agent : -1; }
     int number() const override { return me_.streak; }
@@ -83,6 +89,7 @@ protected:
         Vec3 feet, vel;
         float eye = 155, yaw = 0, steps = 0, since = 0;  // steps: until the next one is heard; since: dead for
         bool out = true;
+        float shield = 0, time = 0, whole = 1;  // seconds left of both; see isShielded and window
         std::vector<float> from;  // what each one took from it in this life, by placeOf
     };
     // What one of them knows of another.
@@ -131,6 +138,7 @@ protected:
     std::optional<Vec3> quiet(const std::vector<Vec3>& away);  // a place to come back, far from those
     void wound(int by, int who, float taken);
     void kill(int by, int who);
+    void runs(Body& b, float dt);  // the clocks of who is alive
     float between(float a, float b) { return std::uniform_real_distribution<float>(a, b)(rng_); }
 
     const World* world_;

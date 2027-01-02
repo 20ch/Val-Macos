@@ -816,6 +816,10 @@ void Bots::hurt(Bot& target, Hit& a, const Vec3& dir, int by) {
     target.dissolves = false;
     a.agent = target.agent;
     a.who = int(&target - list.data());
+    if (pilot && pilot->guards(size_t(a.who))) {
+        a.damage = 0;
+        return;
+    }
     if (target.tFirst < 0) target.tFirst = time_;
     const float taken = std::min(a.damage, target.life);
     target.life -= a.damage;
