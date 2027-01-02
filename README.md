@@ -77,7 +77,7 @@ Delete Val-Macos from Applications, and the folder `~/Library/Application Suppor
 <td width="50%"><img src="assets/readme/collection.jpg" alt="The Elderflame Vandal in the Collection, with its variants and levels"></td>
 </tr>
 <tr>
-<td><b>Fights</b><br>Up to 13 bots that peek, listen, remember and trade. Deathmatch on any map, where they also fight each other.</td>
+<td><b>Fights</b><br>Up to 13 bots that peek, listen, remember and trade. Deathmatch on any map, Spike 5v5 with four bots at your side, and one against one in the Skirmish.</td>
 <td><b>Every weapon and skin</b><br>With all their variants and levels: animations, sounds, effects, kill banners, finishers and gun buddies.</td>
 </tr>
 <tr>
@@ -85,7 +85,7 @@ Delete Val-Macos from Applications, and the folder `~/Library/Application Suppor
 <td><img src="assets/readme/lobby.jpg" alt="The lobby"></td>
 </tr>
 <tr>
-<td><b>All the agents</b><br>Chosen in 3D, with their animations and what they carry. Jett can be played with her four abilities.</td>
+<td><b>All the agents</b><br>Chosen in 3D, with their animations and what they carry. Jett and Neon can be played with their four abilities.</td>
 <td><b>The whole client</b><br>Lobby, queue, missions, career, store and ranks from Iron to Radiant. All of it stays on your Mac.</td>
 </tr>
 </table>
@@ -93,6 +93,8 @@ Delete Val-Macos from Applications, and the folder `~/Library/Application Suppor
 | | |
 | --- | --- |
 | **13 maps** | With their light, doors, glass, ropes, ziplines and the teleporters of Bind |
+| **Spike 5v5** | Four bots with you against five: plant, defuse, sides that change after 12 rounds, first to 13. Once you are out, watch your squad or take control of one of them |
+| **Skirmish** | One against one in five arenas that are never quite the same, first to 10, against bots of the rank you choose |
 | **200+ drills** | Takes, executes, retakes, post plants, operators, pistol rounds and sites to hold |
 | **Drill editor** | Make your own, attack or defense, with or without the spike, and share them with a code |
 | **Rhythm mode** | Orbs to shoot, placed by themselves on the music of any video |
@@ -102,24 +104,31 @@ Delete Val-Macos from Applications, and the folder `~/Library/Application Suppor
 ## Play
 
 <table>
-<tr><th>Match</th><th>Abilities of Jett</th><th>Screens</th></tr>
+<tr><th>Match</th><th>Abilities</th><th>Screens</th></tr>
 <tr>
 <td valign="top">
 
 `F` door, rope or zipline<br>
 `Y` inspect the weapon<br>
 `T` spray, hold for the wheel<br>
-`4` hold to defuse<br>
+`4` hold to plant or defuse; elsewhere, drop the spike<br>
 `F5` start the drill again
 
 </td>
 <td valign="top">
 
+**Jett**<br>
 `C` smoke, hold to bend it<br>
 `Q` updraft<br>
 `E` tailwind, and again to dash<br>
 `X` blade storm<br>
 `Space` jump, hold to glide
+
+**Neon**<br>
+`C` fast lane<br>
+`Q` relay bolt<br>
+`E` high gear, and alt fire to slide<br>
+`X` overdrive
 
 </td>
 <td valign="top">

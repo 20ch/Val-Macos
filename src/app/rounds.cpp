@@ -132,9 +132,9 @@ void App::watchSquad() {
     const Vec3 feet = b->ant.pos + (b->j.pos - b->ant.pos) * drawAlpha, head = feet + Vec3{0, 0, bots.head(*b)};
     const Vec3 ahead{std::cos(camera.yaw) * std::cos(camera.tilt), std::sin(camera.yaw) * std::cos(camera.tilt), std::sin(camera.tilt)}, aside{-std::sin(camera.yaw), std::cos(camera.yaw), 0};
     const Vec3 to = head + aside * kSide + Vec3{0, 0, kUp} - ahead * kBack, way = to - head;
-    const float far = std::sqrt(dot(way, way));
-    const RayHit wall = level.world().raycast(head, head + way * ((far + kProbe) / far));
-    camera.eye = wall.found ? head + way * (std::max(0.f, (far + kProbe) * wall.t - kProbe) / far) : to;
+    const float reach = std::sqrt(dot(way, way));
+    const RayHit wall = level.world().raycast(head, head + way * ((reach + kProbe) / reach));
+    camera.eye = wall.found ? head + way * (std::max(0.f, (reach + kProbe) * wall.t - kProbe) / reach) : to;
     squad.camera = camera;
     squad.seen = true;
 }

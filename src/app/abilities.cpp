@@ -149,6 +149,7 @@ void App::stepLanes(float dt) {
             if (!touches) continue;
             const Hit h = bots.zap(i, kLaneHurts * dt);
             damageDealt += long(h.damage);
+            scoreboard.kill(h);
             if (h.killed) abilityKills({{h, false}}, "Neon:C");
         }
     }

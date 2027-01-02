@@ -99,6 +99,11 @@ Before 2.00 the game ran under Wine. That version is still built (`Val-Macos.zip
 - **Ways of a map:** `Ways` (`src/game/maps/ways.h`) is its whole floor, walked once behind the loading (`App::findWays`). The bots find
   their way with it, and `Ways::detour` says how much longer than straight a sound comes, which is how much the walls muffle it
   (`SurfaceSounds::muffle`, with the curves and the equalizer read from the game).
+- **Matches in rounds:** `src/game/spike_match` (five against five) and `src/game/skirmish` (one against one) derive from `Deathmatch`, which gives each
+  bot its eyes, ears and memory, and change what it says is virtual: who is a foe (`areFoes`), where one goes with nobody around (`roam`) and the rounds
+  (`hasRounds`, `start`, `nextRound`). `src/app/rounds.cpp` is the player in them: planting, watching the squad and going on as an ally. In the application
+  `brawl` is any of the three, and `deathmatch`, `spikeMatch` and `skirmish` only its own. The arenas are blocks made by `src/game/skirmish/arenas.cpp`
+  (`Arena1` to `Arena5`), drawn by `psArena` over the sky of the skins map.
 - **Deathmatch:** `src/game/deathmatch`, a `Drill` that is not made in the editor (`App::playDeathmatch`). With `BotRules::everyone` each bot has somebody
   in front (`Bot::foe`), which may be another bot, and its pellets stop at the first one in their way (`Bots::hitOthers`). `Deathmatch::Mind` is what one of
   them knows by itself: who it saw, what it heard and how long ago. `think` decides, one bot per step at most: fights, hides to reload, hunts from a place

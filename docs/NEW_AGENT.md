@@ -1,6 +1,6 @@
 # Adding an agent
 
-Jett is the example to follow. An agent is one class of rules, one list of what is seen and heard, and its icons. The keys, the bar of
+Jett is the example to follow, and Neon shows how a second one fits. An agent is one class of rules, one list of what is seen and heard, and its icons. The keys, the bar of
 abilities, the movement, the smokes, the bots and the narration already serve any agent.
 
 **The goal is training, so every number comes from the game.** Nothing is adjusted by feel, and what is
@@ -60,8 +60,8 @@ These are in shared files but only know her. Make each one general when the next
 | Where | What |
 | --- | --- |
 | `ability_kit.cpp` | `SmokeCloud` has the size, the times and the curve of her smoke |
-| `ability_view.cpp` | `kInSmoke` is the fog inside hers (other smokes are hollow); `holding` knows the clips `held` and `smoke` |
-| `src/app/abilities.cpp` | `daggerDamage`, `kDaggerRange`, `kDagger` and the ring of the burst; the events that bots hear; E as the ability that kills give back |
+| `ability_view.cpp` | `kInSmoke` is the fog inside hers (other smokes are hollow); what the hands hold is the first word of their clips (`AbilityKit::holding`) |
+| `src/app/abilities.cpp` | `daggerDamage` and `kDaggerRange` of Jett, `lightningDamage` and the walls of Neon; the events that bots hear (`isHeard`); E as the ability that kills give back |
 | `Weapon.Abilities.cs` | the arms used to read the clips; the sound that depends on how many knives are left |
 | `AbilityInput` | there is no second press with a target, such as a place on a map |
 
