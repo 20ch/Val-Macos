@@ -14,6 +14,7 @@ void App::renderWorld(bool advance) {
         renderer.draw(level.blocks, view, light);
         sign.draw(renderer, view, light.exposure, float(time));
     }
+    if (level.isSelect && stage) stage->draw(renderer, view, light, level.map.sun, level.air.at({0, 0, 120}), scene.reflection(), time);
     botRenderer.highlight.on = settings.outline > 0;
     botRenderer.highlight.color = int(settings.outlineColor);
     const Vec3& sun = level.map.sun;

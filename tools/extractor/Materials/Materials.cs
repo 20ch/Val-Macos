@@ -250,6 +250,11 @@ sealed class Materials(DefaultFileProvider game) {
                 if (tx.TryGetValue(n, out var t) && t != null) return Tex(t);
             return -1;
         }
+        // the oldest of the blends, in the place where one chooses the agent: its first layer covers almost everything
+        if (!OfWeapon && u?.Name == "EnvBlendUBER_MAT" && P("Albedo A") is >= 0 and var ground) {
+            var tone = colors.GetValueOrDefault("Texture Tint A", new(1, 1, 1, 1));
+            return new Material(name, Mode.Opaque, ground, -1, -1, tone.R * .6f, tone.G * .6f, tone.B * .6f);
+        }
         int color = P("Diffuse", "Diffuse A", "Albedo", "Texture");
         if (color < 0 && !OfWeapon) color = P("RGBA", "None");
         // The scenery on Low has no relief and no roughness.

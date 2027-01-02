@@ -66,6 +66,10 @@ static class Client {
         foreach (var place in Places)
             if (game.Files.Keys.FirstOrDefault(k => Regex.IsMatch(k, $@"/UI/InGame/Minimap/Maps/{place}/.*TX_Map_{place}_Revealed\w*\.uasset$", RegexOptions.IgnoreCase)) is { } seen)
                 images.Add(($"minimap:{place}", Named(seen)));
+        foreach (var place in Places)
+            try { Radar.Read(game, place, texts); } catch (Exception e) { Log.Step("Notice", $"{place}: its map for the corner was not read: {e.Message}"); }
+        // what is seen while the game itself opens changes with each act, and so does its name
+        if (game.Files.Keys.Where(k => Regex.IsMatch(k, @"/UI/OutOfGame/Init/\w*In-Client_Loading_Screen_ROW\.uasset$")).Order().LastOrDefault() is { } opens) images.Add(("boot", Named(opens)));
         ReadTiers(game, texts);
         ReadAgents(game, images, texts);
         ReadCards(game, images, texts);
@@ -102,7 +106,7 @@ static class Client {
     }
 
     // of the side of a picture: some of them are made for a screen of 4K
-    static int Largest(string name) => name.EndsWith(":tall") ? 904 : name.StartsWith("role:") || name.StartsWith("minimap:") || name.StartsWith("medal:") || name.StartsWith("rank:") ? 512 : 2048;
+    static int Largest(string name) => name.EndsWith(":tall") ? 904 : name.StartsWith("minimap:") ? 1024 : name.StartsWith("role:") || name.StartsWith("medal:") || name.StartsWith("rank:") ? 512 : 2048;
 
     static string Named(string key) => "/Game" + key["ShooterGame/Content".Length..^".uasset".Length];
     static bool Has(DefaultFileProvider game, string file) => game.Files.ContainsKey("ShooterGame/Content" + file["/Game".Length..] + ".uasset");
@@ -133,9 +137,10 @@ static class Client {
                 if (Placed(shown) is { } placed) texts[$"agent:{file}:place"] = placed;
                 if (Stats.Package(Stats.Value(shown, "BloomlineFlourishBackground")) is { } flourish) images.Add(($"scroll:{file}", flourish));
                 // the data of each ability is an object inside the one of the agent
-                foreach (var a in game.LoadPackage(ui).GetExports().Where(e => e.Name.StartsWith("UIData_", StringComparison.OrdinalIgnoreCase))) {
+                foreach (var a in game.LoadPackage(ui).GetExports().Where(e => Regex.IsMatch(e.ExportType, "^(Ability)?UIData_") && !e.Name.StartsWith("Default__"))) {
                     var own = Stats.Inheritance(a);
-                    var slot = Regex.Match(a.Name, @"_(4|Q|E|X|Passive)(_|$)").Groups[1].Value;
+                    var slot = Regex.Match(a.ExportType, @"_(4|Q|E|X|Passive)(_|$)").Groups[1].Value;  // the name of the object is not always the right one
+                    if (slot == "") slot = Regex.Match(a.Class?.GetPathName() ?? "", @"/Ability_(4|Q|E|X)/").Groups[1].Value;
                     if (slot == "" || Words(own, "DisplayName") is not { Length: > 0 } name) continue;
                     if (slot == "Passive") {
                         texts[$"agent:{file}:passive"] = name;

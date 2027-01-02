@@ -163,6 +163,30 @@ std::vector<Skin> loadSkins(const fs::path& file) {
     return r;
 }
 
+SkinLevels loadLevels(const fs::path& file) {
+    SkinLevels r;
+    std::ifstream f(file.c_str());
+    for (std::string l; std::getline(f, l);) {
+        if (!l.empty() && l.back() == '\r') l.pop_back();
+        const size_t a = l.find('\t'), b = a == l.npos ? a : l.find('\t', a + 1);
+        if (b == l.npos) continue;
+        auto& levels = r[l.substr(a + 1, b - a - 1)];
+        for (size_t at = b + 1; at < l.size();) {
+            const size_t end = std::min(l.find(';', at), l.size()), bar = l.find('|', at);
+            if (bar < end) levels.push_back({l.substr(at, bar - at), l.substr(bar + 1, end - bar - 1)});
+            at = end + 1;
+        }
+    }
+    return r;
+}
+
+std::string plainColor(const std::string& color) { return color.substr(0, color.find('#')); }
+
+int levelOf(const std::string& color) {
+    const size_t at = color.find('#');
+    return at == color.npos ? 0 : std::atoi(color.c_str() + at + 1);
+}
+
 std::pair<int, int> deleteSkins(const fs::path& cache) {
     std::vector<fs::path> files;
     std::error_code e;

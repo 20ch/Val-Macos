@@ -237,6 +237,10 @@ void App::placeCamera() {
         camera = {editor->eye, yaw, pitch};
         return;
     }
+    if (level.isSelect) {
+        camera = selectCamera();
+        return;
+    }
     if (level.isMenu) {
         // drifts over the sky
         camera = {{0, 0, 160}, .12f * std::sin(float(time - startTime) * .05f), .04f, 80};

@@ -3,7 +3,7 @@
 #include "app/menu/client/client_art.h"
 #include <string>
 
-inline constexpr const char* kNews = "1.07";  // the version the patch notes are of
+inline constexpr const char* kNews = "1.08";  // the version the patch notes are of
 
 std::string upper(std::string t);
 std::string dotted(long n);          // 4,652
@@ -19,6 +19,8 @@ struct CardSeen {
     int rank = 0;  // 0: it is not shown
 };
 void drawCard(const Brush& b, const CardSeen& s, ImVec2 top, float k, float seen);  // top: the middle of its upper side
+void drawLevel(const Brush& b, ImVec2 middle, int level, float k, float seen);  // the frame of a level and its number
+void drawBurst(const Brush& b, ImVec2 middle, float wide, float age);           // the light a picture of a map comes in with
 void drawCredits(const Brush& b, ImVec2 middle, float r, const HudColor& color);    // the sign of KC
 void drawPoints(const Brush& b, ImVec2 middle, float r, const HudColor& color);     // and the one of VP
 // Text that wraps, with its words in bold as the game marks them. at: the top; line: how far apart they are. Returns how tall it is

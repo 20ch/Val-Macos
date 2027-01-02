@@ -219,7 +219,7 @@ void App::knifeSwing(const KnifeSwing& g, int which) {
             knife.struck();
             if (i.part >= 0) parts.damage(i.part, g.damage);
             impacts.swing(knifeEye + knifeDir * (g.range * i.t), dot(i.n, knifeDir) > 0 ? i.n * -1 : i.n, knifeDir, which,
-                knife.skinColor());
+                brings(knife, {"VFX"}) ? plainColor(knife.skinColor()) : "");
             if (hasSound) surfaceSounds.knife(sound, knife.hitSound(), i.surface, g.range * i.t);
         }
         return;

@@ -18,6 +18,8 @@ namespace {
 void App::loadingPicture(float done, float alpha) {
     HudArt& art = gameHud.art;
     if (hasClient() && program.client->intro && !level.isMenu) return clientVersus(done, alpha);
+    if (hasClient() && level.isSelect && program.client->going) return clientPlace(done, alpha);
+    if (hasClient() && level.isMenu && !program.client->opened && program.client->art.find("boot")) return clientBoot(done, alpha);
     const std::string map = textOf(level.name);
     const HudImage* image = art.find("loading:" + map);
     if (!image) image = art.find("mode:" + map);
@@ -58,9 +60,10 @@ void App::loadingPicture(float done, float alpha) {
 // Does the jobs, each one in its thread, while the window goes on being drawn.
 void App::whileLoading(const std::vector<std::function<void()>>& jobs) {
     std::vector<std::future<void>> going;
-    const bool presents = hasClient() && program.client->intro && !level.isMenu;
+    const bool place = level.isSelect && hasClient(), presents = place || (hasClient() && program.client->intro && !level.isMenu);
+    if (place) program.client->leavesPlace = -1;
     if (presents) program.client->openedAt = now() - (test.on ? 9 : 0);
-    constexpr double kPresents = 4.5;  // seconds: both teams have to be seen, however fast the map opens
+    const double kPresents = place ? 3.8 : 5.5;  // seconds: both teams have to be seen, however fast the map opens
     for (const auto& job : jobs) going.push_back(std::async(std::launch::async, job));
     const auto working = [&] {
         return std::any_of(going.begin(), going.end(), [](const auto& f) { return f.wait_for(std::chrono::seconds(0)) != std::future_status::ready; });
@@ -78,6 +81,13 @@ void App::whileLoading(const std::vector<std::function<void()>>& jobs) {
         limiter.waitFor(settings.menuFps > 0 ? settings.menuFps : 240);
     } while (working() || (presents && !test.on && now() - program.client->openedAt < kPresents));
     for (auto& f : going) f.get();
+    if (place && !test.on) {
+        program.client->leavesPlace = now();
+        for (double t = now(); t - program.client->leavesPlace < .32; t = now()) {
+            drawLoading(.016f);
+            limiter.waitFor(settings.menuFps > 0 ? settings.menuFps : 240);
+        }
+    }
     if (test.on && gameHud.art.ready()) renderer.saveBmp((test.folder / L"loading.bmp").wstring());
 }
 
@@ -101,12 +111,16 @@ void App::drawLoading(float gap) {
 // The bar fills up and the picture goes away over the place, already open.
 void App::leaveLoading() {
     if (loadingLeft <= 0 || !gameHud.art.ready()) return;
+    if (level.isSelect) {  // it already went to black
+        loadingLeft = 0;
+        return;
+    }
     constexpr float kFills = .3f, kLeaves = .35f;  // seconds, from nothing to full
     const float step = std::min(dt, .034f);  // the first frames are slow
     if (loadingShown < 1) loadingShown = std::min(1.f, loadingShown + step / kFills);
     else loadingLeft -= step / kLeaves;
     const float left = std::max(loadingLeft, 0.f);
-    if (left <= 0 && program.client) program.client->intro = false;
+    if (left <= 0 && program.client) program.client->intro = false, program.client->opened = true;
     gameHud.art.begin(ImGui::GetIO().DisplaySize);
     gameHud.art.onto(ImGui::GetForegroundDrawList());
     loadingPicture(loadingShown, left * left * (3 - 2 * left));

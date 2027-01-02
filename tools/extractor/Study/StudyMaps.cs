@@ -5,6 +5,10 @@ using CUE4Parse.UE4.Objects.UObject;
 
 // Study: the logic each map has: actors that are not plain models, and how many of them.
 static class StudyMaps {
+    public static void Callouts(DefaultFileProvider game, string code) {
+        foreach (var (name, m) in Radar.Callouts(game, code)) Console.WriteLine(string.Join('\t', new object[] { name }.Concat(Enumerable.Range(0, 4).SelectMany(r => Enumerable.Range(0, 3).Select(k => (object)m[r, k])))));
+    }
+
     public static void Actors(DefaultFileProvider game, string code) {
         var world = game.LoadPackageObject<UWorld>($"/Game/Maps/{code}/{code}.{code}");
         var levels = new List<string> { $"/Game/Maps/{code}/{code}" };

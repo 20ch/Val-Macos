@@ -124,16 +124,17 @@ sealed partial class Weapon {
 
     // The bones that hold some vertex, and those above them. Some agents have more bones than fit in one drawing, most of them for
     // their abilities.
-    static int[] Used(Model m) {
+    static int[] Used(Model m, HashSet<int>? some = null, bool above = true) {
         var lod = m.Mesh.LODModels!.First(l => !l.SkipLod);
         var vb = lod.VertexBufferGPUSkin;
         CUE4Parse.UE4.Assets.Exports.SkeletalMesh.FSkelMeshVertexBase[] v = vb.VertsFloat.Length > 0 ? vb.VertsFloat : vb.VertsHalf;
         var uses = new bool[m.Bones.Length];
-        foreach (var s in lod.Sections)
+        foreach (var (at, s) in lod.Sections.Index())
+            if (some == null || some.Contains(at))
             for (var i = s.BaseVertexIndex; i < s.BaseVertexIndex + s.NumVertices; i++)
                 for (var k = 0; k < v[i].Infs!.BoneIndex.Length; k++)
                     if (v[i].Infs!.BoneWeight[k] > 0)
-                        for (int b = s.BoneMap[v[i].Infs!.BoneIndex[k]]; b >= 0 && !uses[b]; b = m.Parents[b]) uses[b] = true;
+                        for (int b = s.BoneMap[v[i].Infs!.BoneIndex[k]]; b >= 0 && !uses[b]; b = above ? m.Parents[b] : -1) uses[b] = true;
         return [.. Enumerable.Range(0, uses.Length).Where(i => uses[i])];
     }
 }

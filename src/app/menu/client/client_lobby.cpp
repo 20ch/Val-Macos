@@ -44,12 +44,40 @@ static void drawCorners(const Brush& b) {
     b.fill({{sum - tall + 46, tall - 78}, {sum - tall + 76, tall - 78}, {sum - tall - 2, tall}, {sum - tall - 32, tall}}, gold);
 }
 
+// The video of the act, which starts again each time it ends. Without it, the night blue of the other pages stays.
+void App::lobbyBackdrop() {
+    if (settings.lobbyVideo <= 0) return lobbyVideo.reset();
+    if (!lobbyVideo) {
+        lobbyVideo = std::make_unique<VideoPlayer>();
+        std::error_code e;
+        std::filesystem::path newest;  // the ones of the acts before may still be there
+        std::filesystem::file_time_type when{};
+        for (const auto& f : std::filesystem::directory_iterator(dataFolder.parent_path() / L"valorant" / L"ShooterGame" / L"Content" / L"Movies" / L"Menu", e))
+            if (f.path().filename().wstring().find(L"Homescreen") != std::wstring::npos && (newest.empty() || f.last_write_time(e) > when)) newest = f.path(), when = f.last_write_time(e);
+        std::string why;
+        if (!newest.empty() && lobbyVideo->init(renderer.dev(), why)) lobbyVideo->open(newest);
+        lobbySeen = 0;
+    }
+    VideoPlayer& v = *lobbyVideo;
+    v.setVolume(0);
+    v.update();
+    if (v.isReady() && !v.isPlaying()) v.play();
+    if (!v.image()) return;
+    HudImage g;
+    g.view = v.image();
+    g.w = 1920;
+    g.h = 1920 / v.aspect();
+    lobbySeen = std::min(lobbySeen + dt / .6f, 1.f);
+    kit.art.cover(&g, {0, 0}, {kit.width(), kit.height()}, {1, 1, 1, lobbySeen});
+}
+
 void App::clientLobby() {
     Client& c = *program.client;
     const Brush b{kit, kit.art, c.art};
     HudArt& art = kit.art;
     const float right = kit.width() - 1920, m = (kit.width() - 60) / 2, age = float(time - c.screenAt), low = kit.height() - 1080;
     b.shade({0, 0}, {kit.width(), kit.height()}, hex(0x151B27, .25f), hex(0x1B3A58, .25f));
+    lobbyBackdrop();
     drawCorners(b);
 
     // the day and the week

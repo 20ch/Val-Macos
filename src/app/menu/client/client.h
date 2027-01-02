@@ -113,8 +113,11 @@ struct Client {
         bool defends = false;
         int rounds = kRounds, against = 5;  // against: the most bots of a round
     };
-    static constexpr double kFoundLasts = 3.4;  // seconds of its screen: the voice is heard whole, and the music goes on with both teams
+    static constexpr double kFoundLasts = 5.6;  // seconds of its screen: the voice is heard whole, and the music goes on with both teams
+    double leavesPlace = -1;  // when the picture of the map found started to go
+    std::wstring lastMap;        // of the last match that was found
     std::optional<Going> going;  // until the player comes back to the menu
+    bool opened = false;         // the picture the program opens with was already seen
     bool intro = false;          // the screen with both teams has to be seen
 
     std::optional<Profile::Match> result;  // just ended

@@ -88,6 +88,7 @@ add_library(val_game STATIC
   src/game/audio/surface_sounds.cpp
   src/game/abilities/ability_view.cpp
   src/game/bots/agent_pool.cpp
+  src/game/select/agent_stage.cpp
   src/game/bots/bot_renderer.cpp
   src/game/spike/spike_view.cpp
   src/game/maps/level.cpp
@@ -121,7 +122,7 @@ target_link_libraries(val_update PUBLIC winhttp bcrypt)
 add_executable(Val-Macos WIN32
   src/app/abilities.cpp
   src/app/app.cpp
-  src/app/loading.cpp
+  src/app/loading.cpp src/app/minimap.cpp
   src/app/buddies.cpp
   src/app/chat.cpp
   src/app/combat.cpp
@@ -150,6 +151,7 @@ add_executable(Val-Macos WIN32
   src/app/menu/client/client_lobby.cpp
   src/app/menu/client/client_loadout.cpp
   src/app/menu/client/client_match.cpp
+  src/app/menu/client/client_select.cpp
   src/app/menu/client/client_pages.cpp
   src/app/menu/client/client_summary.cpp
   src/app/menu/client/menu_music.cpp

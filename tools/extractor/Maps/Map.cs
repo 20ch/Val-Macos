@@ -56,6 +56,9 @@ sealed partial class Map(DefaultFileProvider game, string code) {
     // Dynamic sublevels of other modes or of production stay out.
     static readonly string[] AcceptedDynamics = ["_Mode_BombMode", "_Modes_BombMode", "_BombGameMode_Only", "_LightingBlockers"];
 
+    // The place where one chooses the agent is not with the others.
+    string Root => code == "Select" ? "/Game/Maps/PregameV2/CharacterSelectPersistentLevel" : $"/Game/Maps/{code}/{code}";
+
     // As the files of the game call them: Ascent, Split, Haven, Bind, Icebox, Breeze, Fracture, Pearl, Lotus, Sunset, Abyss, Corrode and Summit.
     public static readonly string[] All = ["Ascent", "Bonsai", "Triad", "Duality", "Port", "Foxtrot", "Canyon", "Pitt", "Jam", "Juliett", "Infinity", "Rook", "Plummet"];
 
@@ -335,6 +338,10 @@ sealed partial class Map(DefaultFileProvider game, string code) {
                 sunColor = new Vector3(MathF.Pow(k.R / 255f, 2.2f), MathF.Pow(k.G / 255f, 2.2f), MathF.Pow(k.B / 255f, 2.2f));
                 Log.Step("Reading the sun", $"direction {sun}, game intensity {o.GetOrDefault("Intensity", 0f)}");
             }
+            if (code == "Select" && o.ExportType == "CameraComponent" && o is USceneComponent view) {
+                var mm = InWorld(view);
+                spawnPoints.Add((mm.Translation, MathF.Atan2(mm.M12, mm.M11), "Camera"));
+            }
             if (startsOnly) continue;
             if (!skyOnly) {
                 ReadSwitch(o);
@@ -358,7 +365,7 @@ sealed partial class Map(DefaultFileProvider game, string code) {
             }
             if (o.ExportType == "SphereReflectionCaptureComponent" && o.Outer?.Load()?.Name.EndsWith("_ENV") == true
                 && o.GetOrDefault<FPackageIndex?>("Cubemap")?.Load() is UTextureCube cube) {
-                reflection = Reflection.IsReady(game, $"/Game/Maps/{code}/{code}_BuiltData",
+                reflection = Reflection.IsReady(game, Root + "_BuiltData",
                     o.GetOrDefault("MapBuildDataId", default(CUE4Parse.UE4.Objects.Core.Misc.FGuid)))
                     ?? Reflection.Filter(cube, o.GetOrDefault("SourceCubemapAngle", 0f));
                 Log.Step("Reading the reflections", $"{cube.Name}: {(reflection == null ? "format not read" : "is ready")}");
@@ -442,8 +449,8 @@ sealed partial class Map(DefaultFileProvider game, string code) {
     List<string> Levels() {
         PropertyUtil.SearchPropertyInTemplate = true;
         game.ReadShaderMaps = true;
-        var world = game.LoadPackageObject<UWorld>($"/Game/Maps/{code}/{code}.{code}");
-        var levels = new List<string> { $"/Game/Maps/{code}/{code}" };
+        var world = game.LoadPackageObject<UWorld>($"{Root}.{Root[(Root.LastIndexOf('/') + 1)..]}");
+        var levels = new List<string> { Root };
         foreach (var s in world.StreamingLevels ?? []) {
             var o = s.Load();
             if (o == null) continue;

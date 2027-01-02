@@ -24,7 +24,7 @@ void App::menuMusic() {
     if (!program.music) program.music = std::make_unique<MenuMusic>(dataFolder);
     MenuMusic::Page wanted = MenuMusic::None;
     bool searches = false;
-    if (level.isMenu && !program.next) {
+    if (level.isMenu && !level.isSelect && !program.next) {
         wanted = page == CollectionPage ? MenuMusic::Collection : MenuMusic::Home;
         if (hasClient()) {
             const Client& c = *program.client;
@@ -56,7 +56,7 @@ void App::drawMenu() {
     for (const Entry& e : kEntries) names.push_back(e.page == MatchPage && level.isMenu ? "PLAY" : e.name);
     if (client && playing) {
         kit.body("client");
-        drawClient();
+        level.isSelect ? clientSelect() : drawClient();
         return kit.end();
     }
     if (client && page >= GeneralPage) {
@@ -156,7 +156,7 @@ void App::restartMatch() {
 
 // The column on the left: what is being played and the ways out of it.
 void App::matchSide() {
-    std::string title = drill || editor ? drillTitle : rhythm ? "Rhythm" : level.isSkinsRange ? "Skins range" : textOf(level.name);
+    std::string title = drill || editor ? drillTitle : rhythm ? "Rhythm" : level.isSkinsRange ? "Skins range" : level.hasMap ? mapTitle(level.name) : textOf(level.name);
     for (char& c : title) c = char(std::toupper(static_cast<unsigned char>(c)));
     kit.sideTitle(editor ? "EDITING" : "PLAYING", title);
     if (!editor && kit.side("RESTART")) restartMatch();

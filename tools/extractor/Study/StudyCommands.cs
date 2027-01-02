@@ -520,6 +520,7 @@ static class StudyCommands {
             foreach (var e in args.Skip(1)) new Sounds(p) { Surface = 0 }.Effects(e);
         if (args[0] == "tree")
             foreach (var e in args.Skip(1)) new Sounds(p).Tree(e);
+        if (args[0] == "callouts") StudyMaps.Callouts(p, args[1]);
         if (args[0] == "map-actors") StudyMaps.Actors(p, args[1]);
         if (args[0] == "music-tree")
             foreach (var e in args.Skip(1)) new Sounds(p).MusicTree(e);

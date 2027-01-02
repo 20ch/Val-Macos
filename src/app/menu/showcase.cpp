@@ -104,7 +104,7 @@ void App::showSkin(const std::string& name, const std::string& color, ImVec2 at,
 // Over the world and under the menu: the skin has to be in front of the room.
 void App::renderShowcase(float exposure) {
     Showcase& s = showcase;
-    if (!ui.menuOpen) {
+    if (!ui.menuOpen || level.isSelect) {
         s.room.cover = s.panels = s.platform = 0;
         // out of sight for a while, it gives its memory back
         if (!s.key.empty() && time - s.checked > 5) {

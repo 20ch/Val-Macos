@@ -2,6 +2,8 @@
 #include "app/app.h"
 #include <algorithm>
 #include <cctype>
+#include <fstream>
+#include <set>
 
 namespace {
     struct Place {
@@ -30,7 +32,7 @@ namespace {
         std::error_code e;
         for (const auto& f : std::filesystem::directory_iterator(data, e)) {
             const std::wstring name = f.path().stem().wstring();
-            if (f.path().extension() != L".map" || name == L"Sky" || !App::isCurrent(f.path(), kMapVersion)) continue;  // the sky is only a backdrop
+            if (f.path().extension() != L".map" || name == L"Sky" || name == L"Select" || !App::isCurrent(f.path(), kMapVersion)) continue;  // the sky is only a backdrop, and the other is where the agent is chosen
             r.push_back({name, mapTitle(name), ""});
         }
         std::sort(r.begin(), r.end(), [](const Place& a, const Place& b) { return a.title < b.title; });
@@ -113,6 +115,17 @@ namespace {
 
 bool App::mapsMissing() const {
     return std::any_of(std::begin(kNames), std::end(kNames), [&](const auto& m) { return !isCurrent(dataFolder / (std::wstring(m.first) + L".map"), kMapVersion); });
+}
+
+// The place where one chooses the agent and how each of them arrives. The list has the ones that were already tried.
+bool App::selectMissing() const {
+    if (!isCurrent(dataFolder / L"Select.map", kMapVersion)) return true;
+    std::ifstream f(dataFolder / L"select" / L"list.txt");
+    std::set<std::string> tried;
+    for (std::string line; std::getline(f, line); tried.insert(line))
+        if (!line.empty() && line.back() == '\r') line.pop_back();
+    const auto all = loadAgents(handsFolder);
+    return std::any_of(all.begin(), all.end(), [&](const Agent& a) { return !tried.contains(a.file); });
 }
 
 void App::readMaps() {

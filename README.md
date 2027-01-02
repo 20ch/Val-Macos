@@ -23,12 +23,13 @@ No Windows, no Vanguard, and VALORANT does not have to be installed.
 ## What is in it
 
 - **The 13 maps**, with their light, their doors, their glass, their ropes and ziplines and the teleporters of Bind, to walk, to train or to fight in
-- **Every weapon and skin**, with its animations, sounds, effects and kill banners
-- **23 attack drills** on Ascent, ready to play, and an editor to make your own: attack or defense, with or without the spike, and a code to share them
+- **Every weapon and skin**, at any of its levels, with its animations, sounds, effects and kill banners
+- **More than 200 drills** on the 13 maps, ready to play: takes, executes, retakes, post plants, operators, pistol rounds and sites to hold. And an editor to make your own: attack or defense, with or without the spike, and a code to share them
 - **Deathmatch** on any of the maps, to 40 kills or for 9 minutes: up to 13 bots that fight each other as much as you, with their own sight, hearing and memory
 - **Bots** that peek, sidestep, listen and trade
+- **Minimap**, with the names of the places, what you see and the enemies in sight. It can be turned off
 - **Jett**, with her four abilities
-- **A main menu** as the one of the game, with its music: lobby, missions, agents, career, collection and store. It stays on your Mac
+- **A main menu** as the one of the game, with its music: lobby, queue, the choice of the agent in 3D, both teams, missions, career, collection and store. It stays on your Mac
 - **Ranks**, from Iron to Radiant: five placement matches, and then every match you find from the lobby moves your rating. Better bots give more
 - **Every gun buddy**, which swings from your weapons
 - **Rhythm mode**: orbs to shoot, to the music of a video.
@@ -75,7 +76,7 @@ They can be changed in the Controls page.
 
 - **Skins:** Collection, in the main menu or with `Esc`. A new skin takes a few seconds the first time. All of them at once take about
   20 GB: what the variants of a skin have in common is kept only once, compressed.
-- **Maps:** Ascent opens first, and the other twelve are read from your VALORANT while the menu is open, in a minute or two: 5 GB. `F` takes a rope
+- **Maps:** Ascent opens first, and the other twelve are read from your VALORANT while the menu is open, in a minute or two: 5 GB. After them comes how each agent is chosen, another gigabyte. `F` takes a rope
   or a zipline, looking up or down chooses the way, and `F` or a jump lets go.
 - **Sprays:** `T` paints the last one, and holding it opens the wheel. They are chosen in the Collection.
 - **Ready drills:** `PLAY`, `CHANGE DRILL`, by site, and then `START`. `CHANGE MODE` has the deathmatch. In a match, `Esc`. Rhythm and the skins range are in the same page. *Main take*, *Site execute*, *Through Tree*, *Post plant*, *Operators*, *Pistol round*... The bots hold real

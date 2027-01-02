@@ -18,6 +18,7 @@
 #include "engine/render/renderer.h"
 #include "engine/render/scene.h"
 #include "engine/render/sign.h"
+#include "engine/video/video_player.h"
 #include "game/audio/narrator.h"
 #include "game/audio/surface_sounds.h"
 #include "game/bots/bot_renderer.h"
@@ -25,6 +26,7 @@
 #include "game/drills/drill.h"
 #include "game/modes/scoreboard.h"
 #include "game/player/rope.h"
+#include "game/select/agent_stage.h"
 #include "game/maps/level.h"
 #include "game/maps/map_parts.h"
 #include "game/maps/ways.h"
@@ -110,6 +112,13 @@ private:
     void readStatsFile();
     std::vector<Skin>& skinsOf(const std::string& name);
     const Skin* findSkin(const std::string& name, const std::string& color);
+    const std::vector<SkinLevel>& levelsOf(const std::string& color);  // from the first to the last; empty: it has only one
+    bool isReadLevels() const;
+    bool brings(const Weapon& w, std::initializer_list<const char*> what);
+    SkinLevels skinLevels;
+    std::map<std::string, Skin> lowerSkins;  // the ones that are not at their last level
+    GameReader levelsReader;
+    bool readingLevels = false;
     std::filesystem::path weaponFile(const std::string& name) const { return dataFolder / (name + ".weapon"); }
     friend class Setup;
     bool setup();  // setup.cpp
@@ -303,7 +312,43 @@ private:
     void clientSprays();
     void clientLoadout(float x, float wide);
     void clientFound();
+    bool choosesAgent() const;  // there is a place to choose it in, before the match
+    bool isReadSelect() const;
+    void clientPlace(float done, float alpha);
+    void openSelect();
+    void stepSelect();
+    void lockAgent();
+    Camera selectCamera() const;
+    void clientSelect();
+    std::unique_ptr<AgentStage> stage;
+    struct Choice {
+        std::string agent;  // the one being looked at
+        double since = 0, at = 0, lockedAt = -1;
+        int ticked = 99;
+    } chosen;
     void clientVersus(float done, float alpha);
+    void clientBoot(float done, float alpha);
+    void lobbyBackdrop();
+    std::unique_ptr<VideoPlayer> lobbyVideo;
+    float lobbySeen = 0;  // how much of it is seen, from 0 to 1
+
+    // minimap.cpp
+    struct Radar {
+        struct Place { std::string name; float box[12]{}; };
+        std::wstring map;
+        const HudImage* picture = nullptr;  // none: this map has nothing for the corner
+        float xBy = 0, xPlus = 0, yBy = 0, yPlus = 0;  // from the world to the picture
+        std::vector<Place> places;
+        std::vector<std::pair<std::string, Vec3>> sites;  // their letters
+        bool planted = false;  // they are where the spike goes
+        Vec3 attack, defense;  // where each side starts
+        std::string here;
+        std::vector<double> seen;  // when each bot was seen last
+    } radar;
+    void readRadar();
+    void hudMinimap();
+    void hudBuyPhase();
+    void drawDot(const Brush& b, ImVec2 at, ImVec2 ahead, const std::string& agent, const HudColor& color, float r);
     void clientResult();
     void clientSummary();
     void clientRating(ImVec2 at, const Profile::Match& match, float shown);  // what it did to the rank; at: the left of it and its middle
@@ -525,6 +570,7 @@ private:
     GameReader mapsReader;  // all but Ascent, which the setup reads
     bool readingMaps = false;
     bool mapsMissing() const;
+    bool selectMissing() const;
     bool readingMusic = false;
 
     // The spike of the drills that have one, and the player defusing it.

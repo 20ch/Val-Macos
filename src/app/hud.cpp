@@ -36,7 +36,9 @@ void App::drawHud() {
         gameHud.begin(screenSize(), time);
         if (const float dark = darkness(); dark > 0) gameHud.art.rect({0, 0}, {gameHud.art.width(), 1080}, {0, 0, 0, dark});
         if (!rhythm) hudGame();
+        if (!rhythm && settings.minimap > 0) hudMinimap();
         hudTop();
+        hudBuyPhase();
         gameHud.drawVersion(options.version);
         hudChat();
         if (valid[ActScoreboard] || (deathmatch && deathmatch->ended())) hudBoard();

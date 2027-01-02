@@ -4,6 +4,7 @@
 #include "app/menu/client/client_parts.h"
 #include "engine/core/safe_file.h"
 #include <algorithm>
+#include <map>
 #include <cmath>
 #include <sstream>
 
@@ -203,6 +204,7 @@ void App::endMatch() {
 }
 
 void App::watchMatch() {
+    if (level.isSelect) return stepSelect();
     if (deathmatch && deathmatch->finished()) return go(L"Menu");
     if (!hasClient() || !program.client->going || !drill || !drill->over()) return;
     const auto score = drill->score();
@@ -214,28 +216,38 @@ void App::sayClient(int sound) {
     if (Client& c = *program.client; size_t(sound) < c.art.sounds.size()) program.menuSound.play(c.art.sounds[size_t(sound)]);
 }
 
-// The drill that was chosen, or any of them; or the map, for a deathmatch.
+// The drill that was chosen, or any of them; or the map, for a deathmatch. A random one is on another map than the last, and each map comes up
+// as often as the others, however many drills it has.
 std::optional<Client::Going> App::findMatch() {
     Client& c = *program.client;
+    const auto draw = [&](const std::vector<std::wstring>& maps) {
+        std::vector<std::wstring> others = maps;
+        if (others.size() > 1) std::erase(others, c.lastMap);
+        return c.lastMap = others[c.rng() % others.size()];
+    };
+    std::vector<std::wstring> maps;
     if (c.isDeathmatch()) {
-        if (mapNames.empty()) return std::nullopt;
-        return Client::Going{mapNames[c.rng() % mapNames.size()].first, kDeathmatch, c.mode().name, "", false, 0};
+        for (const auto& [map, title] : mapNames) maps.push_back(map);
+        if (maps.empty()) return std::nullopt;
+        return Client::Going{draw(maps), kDeathmatch, c.mode().name, "", false, 0};
     }
-    std::vector<std::pair<std::wstring, const SavedDrill*>> all;
+    const SavedDrill* found = nullptr;
+    std::map<std::wstring, std::vector<const SavedDrill*>> all;
     for (const auto& [map, title] : mapNames)
         for (const SavedDrill& d : drillsOf(textOf(map))) {
             if (d.spots == 0) continue;
-            if (d.file.filename().string() == c.me.drill) {
-                all = {{map, &d}};
-                break;
-            }
-            all.emplace_back(map, &d);
+            all[map].push_back(&d);
+            if (d.file.filename().string() == c.me.drill) found = &d, maps = {map};
         }
     if (all.empty()) return std::nullopt;
-    const auto& [map, d] = all[c.rng() % all.size()];
-    Client::Going g{map, d->file, c.mode().name, d->title, d->defense};
+    if (!found) {
+        for (const auto& [map, drills] : all) maps.push_back(map);
+        const auto& drills = all[draw(maps)];
+        found = drills[c.rng() % drills.size()];
+    } else c.lastMap = maps[0];
+    Client::Going g{c.lastMap, found->file, c.mode().name, found->title, found->defense};
     DrillPlan plan;
-    if (loadPlan(plan, d->file)) g.against = std::max(plan.bots().second, 1);
+    if (loadPlan(plan, found->file)) g.against = std::max(plan.bots().second, 1);
     return g;
 }
 
@@ -265,7 +277,8 @@ void App::pollSearch() {
     if (time - c.found < Client::kFoundLasts) return;
     c.since = c.found = -1;
     const Client::Going g = *c.going;
-    go(g.map, g.drill);
+    if (choosesAgent()) go(L"Select");
+    else go(g.map, g.drill);
 }
 
 void App::startSearch() {
@@ -359,7 +372,7 @@ void App::testClient() {
     if (what == "collection" || what == "sprays") page = CollectionPage;
     if (what == "sprays") c.picksSpray = 1;
     if (what == "search") c.since = time - 325, c.lasts = 9e9;
-    if (what == "found") c.since = time, c.lasts = 0;
+    if (what == "found") c.since = time, c.lasts = 1.5;
     if (what == "victory" || what == "defeat") c.result = Profile::Match{"Ascent", "A - MAIN TAKE", "Wushu", what == "victory" ? 13 : 11, what == "victory" ? 11 : 13, 18, 6, 364, 31, 0, 900, 4, false, what == "victory" ? 23 : -18, 7};
     if (what.starts_with("summary")) {
         static const std::array<const char*, 14> kWho{"Pandemic", "Wraith", "Phoenix", "Wushu", "Killjoy", "Hunter", "Sarge", "Breach", "Vampire", "Thorne", "Clay", "Stealth", "Rift", "Gumshoe"};

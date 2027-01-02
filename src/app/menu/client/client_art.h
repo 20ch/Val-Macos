@@ -38,6 +38,9 @@ struct Brush {
     void line(const std::vector<ImVec2>& points, const HudColor& color, float thick = 1, bool closed = false) const;
     void fill(const std::vector<ImVec2>& points, const HudColor& color) const;  // any shape without holes
     void disc(ImVec2 middle, float radius, const HudColor& color) const;
+    // A light that fades towards its edge. tall: of how much of its width; hard: the part in the middle that is full
+    void glow(ImVec2 middle, float radius, const HudColor& color, float tall = 1, float hard = 0) const;
+    void ray(ImVec2 from, ImVec2 to, float thick, const HudColor& color) const;  // thin and clear at both ends
     void ring(ImVec2 middle, float radius, const HudColor& color, float thick, float from = 0, float part = 1) const;  // from the top, clockwise
     void shade(ImVec2 from, ImVec2 size, const HudColor& top, const HudColor& bottom) const;
     void across(ImVec2 from, ImVec2 size, const HudColor& left, const HudColor& right) const;

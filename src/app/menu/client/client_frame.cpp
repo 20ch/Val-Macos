@@ -116,6 +116,12 @@ bool heroButton(const Brush& b, const char* id, ImVec2 at, ImVec2 size, const Hu
 }
 
 // The card of somebody, as the lobby shows it. k: 1 is its size there; seen: how much of it there is
+void drawLevel(const Brush& b, ImVec2 middle, int level, float k, float seen) {
+    const int hundred = std::clamp((level - 1) / 100, 0, 4), tier = (level - 1) % 100 / 20 + 1;
+    b.art.image(b.client.find("level:" + std::to_string(hundred + 1) + ":" + std::to_string(tier)), {middle.x - 38 * k, middle.y - 16 * k}, {76 * k, 32 * k}, {1, 1, 1, seen});
+    b.label(HudArt::Medium, 10 * k, {middle.x, middle.y + .5f * k}, std::to_string(level), hex(0xECE8E1, seen), Brush::Middle, .3f);
+}
+
 void drawCard(const Brush& b, const CardSeen& s, ImVec2 top, float k, float seen) {
     HudArt& art = b.art;
     const auto p = [&](float x, float y) { return ImVec2{top.x + x * k, top.y + y * k}; };
@@ -131,7 +137,7 @@ void drawCard(const Brush& b, const CardSeen& s, ImVec2 top, float k, float seen
 
     // the frame, of the level
     static constexpr unsigned kMetal[]{0x8A7050, 0xB5764B, 0xA8B4BC, 0xD9B75E, 0x6FC7C1};
-    const int hundred = std::clamp((s.level - 1) / 100, 0, 4), tier = (s.level - 1) % 100 / 20 + 1;
+    const int hundred = std::clamp((s.level - 1) / 100, 0, 4);
     const HudColor thin = tint(kMetal[hundred], .5f);
     art.rect(p(-kHalf, -5), {2 * kHalf * k, 6.5f * k}, tint(kMetal[hundred]));
     for (const float m : {-1.f, 1.f}) {
@@ -140,9 +146,7 @@ void drawCard(const Brush& b, const CardSeen& s, ImVec2 top, float k, float seen
         b.fill({p(105 * m, 13), p(90 * m, 13), p(105 * m, 28)}, tint(0xC4A478, .9f));
         b.fill({p(101.5f * m, 422), p(59.5f * m, 463), p(59.5f * m, 488), p(101.5f * m, 447)}, tint(0xF0CB74));
     }
-    const HudImage* badge = b.client.find("level:" + std::to_string(hundred + 1) + ":" + std::to_string(tier));
-    art.image(badge, p(-38, -19.5f), {76 * k, 32 * k}, {1, 1, 1, seen});
-    b.label(HudArt::Medium, 10 * k, p(0, -3), std::to_string(s.level), tint(0xECE8E1), Brush::Middle, .3f);
+    drawLevel(b, p(0, -3.5f), s.level, k, seen);
 
     art.rect(p(-kHalf, 354), {2 * kHalf * k, 4 * k}, tint(s.ready ? 0x24FFC8 : 0x6B7780));
     if (s.ready) b.label(HudArt::Bold, 11.5f * k, p(0, 342.5f), "READY", tint(0x24FFC8), Brush::Middle, .2f);
@@ -355,10 +359,10 @@ void App::clientNews() {
     art.rect({m - 420, y}, {5, 600}, hex(0xFF4655));
     b.label(HudArt::Title, 34, {m - 376, y + 58}, std::string("PATCH NOTES ") + kNews, kCream);
     static constexpr std::pair<const char*, const char*> kLines[]{
-        {"EVERY MAP", "Split, Haven, Bind, Icebox, Breeze, Fracture, Pearl, Lotus, Sunset, Abyss, Corrode and Summit join Ascent. They are read from your VALORANT while this menu is open."},
-        {"ROPES AND ZIPLINES", "The use key takes one. Look up or down to choose the way; the same key or a jump lets go. The cables of Fracture carry you to the other end."},
-        {"DOORS", "The teleporters of Bind, the stone doors of Lotus, the sliding ones of Bind, Breeze and Fracture, and the ones of Summit, that fall when their target breaks."},
-        {"DEATHMATCH", "A match found from the lobby is on any of the maps, and a custom game on the one you choose."}};
+        {"AGENT SELECT", "Every match from the lobby starts as in the game: MATCH FOUND, the 30 agents arriving in 3D, and both teams before the round."},
+        {"MINIMAP", "With the names of the places, what you see and the enemies in sight. Settings, General: turn it off or change its size."},
+        {"200 DRILLS", "Takes, executes, retakes, post plants, operators and pistol rounds on all the maps. A random drill changes of map each time."},
+        {"SKIN LEVELS", "Choose the level of each weapon and knife in the Collection: with its effects and its animations, or without them."}};
     float at = y + 122;
     for (const auto& [name, text] : kLines) {
         b.label(HudArt::Medium, 13, {m - 376, at}, name, hex(0x24FFC8), Brush::Left, .5f);

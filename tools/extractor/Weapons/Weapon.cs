@@ -229,6 +229,35 @@ sealed partial class Weapon {
         return (standard == null ? null : "/Game" + standard["ShooterGame/Content".Length..^".uasset".Length], [.. Skins().Select(s => (s.Color, s.Level))]);
     }
 
+    // The levels of the skins that have some, from the first to the last, and what each one brings: weapon, color, and path|what of each level.
+    public static int Levels(DefaultFileProvider game, string output) {
+        var lines = new List<string>();
+        foreach (var name in All.Select(a => a.Name).Append("Knife")) {
+            var weapon = new Weapon(game, name);
+            foreach (var (_, color, top) in weapon.Skins().Where(s => !s.Name.Contains("(Variant")).DistinctBy(s => s.Color)) {
+                // the ones next to the last one, with its name and another number
+                var number = System.Text.RegularExpressions.Regex.Match(top, @"_Lv(\d+)_Skin$");
+                if (!number.Success || int.Parse(number.Groups[1].Value) is var last && last < 2) continue;
+                var steps = new List<string>();
+                for (var k = 1; k <= last; k++) {
+                    var path = top[..number.Index] + $"_Lv{k}_Skin";
+                    if (!game.Files.ContainsKey($"ShooterGame/Content{path["/Game".Length..]}.uasset")) continue;
+                    var what = "";
+                    var asset = path[..^"_Skin".Length] + "_UIData";
+                    if (game.Files.ContainsKey($"ShooterGame/Content{asset["/Game".Length..]}.uasset"))
+                        what = game.LoadPackage(asset).GetExports().Select(e => e.Properties.FirstOrDefault(q => q.Name.Text == "LevelItem")?.Tag?.GenericValue?.ToString())
+                            .FirstOrDefault(t => t != null) ?? "";
+                    steps.Add($"{path}|{what.Split(':')[^1]}");
+                }
+                if (steps.Count > 1) lines.Add($"{name}\t{color}\t{string.Join(';', steps)}");
+            }
+        }
+        File.WriteAllLines(output + ".parcial", lines, new UTF8Encoding(false));
+        File.Move(output + ".parcial", output, true);
+        Log.Step("Levels ready", $"{lines.Count} skins with levels");
+        return lines.Count > 0 ? 0 : 1;
+    }
+
     // Every skin and alternate color of the weapon, with its highest level.
     List<(string Name, string Color, string Level)> Skins() {
         string Game(string k) => "/Game" + k["ShooterGame/Content".Length..^".uasset".Length];

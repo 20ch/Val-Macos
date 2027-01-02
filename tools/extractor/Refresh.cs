@@ -38,6 +38,7 @@ static class Refresh {
             case "Spike.spike": new Weapon(p).Spike(file); return 0;
             case "Impacts.fx": new Weapon(p).Impacts(file); return 0;
             case "Jett.abilities": new Weapon(p).Abilities("Wushu", file); return 0;
+            case "Levels.txt": return Weapon.Levels(p, file);
             case "WeaponStats.txt": return Stats.Table(p, file);
             case "surfaces/list.txt": return Weapon.Surfaces(p, data);
             case "banners/list.txt":
@@ -48,13 +49,19 @@ static class Refresh {
             case "hands": return Weapon.Hands(p, data, stem, true);
             case "agents": return Weapon.AgentBodies(p, data, stem, true);
             case "voices": return Weapon.Voices(p, data, stem, true);
+            case "select": return Weapon.Selects(p, data, stem, true);
             case "buddies": return Weapon.Buddy(p, stem, file);
             case "music": return Sounds.Music(p, Path.GetDirectoryName(file)!);
             case "icons": return Icons.Everything(p, data, stem);
             case "skins":
+                // a lower level is the name of the color, # and its number
+                var level = stem.Split('#');
+                stem = level[0];
                 var l = Directory.GetFiles(data, "*.skins").SelectMany(File.ReadAllLines).Select(x => x.Split('\t'))
                     .FirstOrDefault(x => x.Length == 3 && x[1].EndsWith("/" + stem)) ?? throw new InvalidDataException("this skin is in no list");
                 var wasSplit = Chunks.IsSplit(file);
+                if (level.Length > 1) l[2] = File.ReadAllLines(Path.Combine(data, "Levels.txt")).Select(x => x.Split('\t')).First(x => x[1] == l[1])[2].Split(';')
+                    .Select(x => x.Split('|')[0]).First(x => x.EndsWith($"_Lv{level[1]}_Skin"));
                 foreach (var q in Weapon.ConvertSkin(p, file, l[1], l[2])) if (wasSplit) Chunks.Split(q, data);
                 return 0;
         }

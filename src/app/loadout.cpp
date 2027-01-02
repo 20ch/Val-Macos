@@ -41,9 +41,46 @@ std::vector<Skin>& App::skinsOf(const std::string& n) {
 }
 
 const Skin* App::findSkin(const std::string& n, const std::string& color) {
-    for (const Skin& k : skinsOf(n))
-        if (k.color == color) return &k;
+    const std::string plain = plainColor(color);
+    for (const Skin& k : skinsOf(n)) {
+        if (k.color != plain) continue;
+        const int level = levelOf(color);
+        if (!level) return &k;
+        const auto& levels = levelsOf(plain);
+        if (size_t(level) >= levels.size()) return &k;  // the last one, or a list that changed
+        return &(lowerSkins[color] = {k.name + " (Level " + std::to_string(level) + ")", color, levels[size_t(level - 1)].path});
+    }
     return nullptr;
+}
+
+const std::vector<SkinLevel>& App::levelsOf(const std::string& color) {
+    static const std::vector<SkinLevel> none;
+    if (skinLevels.empty() && isReadLevels()) skinLevels = loadLevels(dataFolder / L"Levels.txt");
+    const auto i = skinLevels.find(plainColor(color));
+    return i == skinLevels.end() ? none : i->second;
+}
+
+bool App::isReadLevels() const {
+    std::error_code e;
+    return std::filesystem::exists(dataFolder / L"Levels.txt", e);
+}
+
+// Whether the skin in hand has what one of its levels brings. Without levels, or with the last one, it has everything.
+bool App::brings(const Weapon& w, std::initializer_list<const char*> what) {
+    const int level = levelOf(w.skinColor());
+    if (!level) return true;
+    for (const auto& [color, levels] : (levelsOf(""), skinLevels)) {
+        if (!color.ends_with("/" + plainColor(w.skinColor()))) continue;
+        bool anywhere = false;
+        for (size_t k = 0; k < levels.size(); k++)
+            for (const char* q : what)
+                if (levels[k].brings == q) {
+                    if (int(k) < level) return true;
+                    anywhere = true;
+                }
+        return !anywhere;
+    }
+    return true;
 }
 
 void App::saveLoadout() {
@@ -86,7 +123,7 @@ void App::use(const std::string& n, const std::string& color, bool take) {
     else if (k && (!isCurrent(skinFile(dataFolder, *k), "TRAt")
         // chosen in the Collection, a skin that an update changed is read again first
         || (!take && refreshes() && !refresher.wasTried(skinName(*k)) && DataVersions::current().isOld(dataFolder, skinName(*k)))))
-        args = {"skin", textOf(skinFile(dataFolder, *k)), k->color, k->level};
+        args = {"skin", textOf(skinFile(dataFolder, *k)), plainColor(k->color), k->level};
     if (!args.empty()) {
         if (reader.init(args)) request.reading = true;
         else {
@@ -287,7 +324,7 @@ void App::connectImpacts() {
         return crossWalls(world, from, dir, range, impacts.walls(), impacts.force(gunName(gun)));
     };
     weapon.onImpact = [this](const Bullet& b, const Touch& touch) {
-        impacts.wall(b.from, b.dir, touch, weapon.name(), weapon.skinColor(), weapon.skinEffects());
+        impacts.wall(b.from, b.dir, touch, weapon.name(), brings(weapon, {"VFX"}) ? plainColor(weapon.skinColor()) : "", weapon.skinEffects());
         if (hasSound) surfaceSounds.impact(sound, touch.kind, touch.surface, touch.dist, 0);
         if (test.on) bulletLog += describe(b, touch);
     };
@@ -315,7 +352,8 @@ void App::startReaders() {
     }
     if (level.isMenu && refreshes() && !isCurrent(MenuMusic::fileOf(dataFolder, MenuMusic::Home), MenuMusic::kVersion))
         readingMusic = musicReader.init({"music", textOf(dataFolder / L"music")});
-    if (level.isMenu && refreshes() && mapsMissing()) readingMaps = mapsReader.init({"maps", textOf(dataFolder), kMapVersion});
+    if (hasWeapons && refreshes() && !isReadLevels()) readingLevels = levelsReader.init({"levels", textOf(dataFolder / L"Levels.txt")});
+    if (level.isMenu && refreshes() && (mapsMissing() || selectMissing())) readingMaps = mapsReader.init({"maps", textOf(dataFolder), kMapVersion});
     banner.skull(settings.skull > 0);
     // the banners are there but the skull is not: reads only it
     if (hasWeapons && !readingBanners && !std::filesystem::exists(bannersFolder / L"tex" / L"Base_Emblem.mature.tex", e))
@@ -358,7 +396,7 @@ void App::pollReaders() {
             banner.init(renderer.dev(), bannersFolder, bannerError);
     }
     if (banner.isReady() && weapon.ready()) {
-        const std::string color = hand == 2 || abilityInHand() ? "" : weapon.skinColor();
+        const std::string color = hand == 2 || abilityInHand() || !brings(weapon, {"Finisher", "KillBanner"}) ? "" : plainColor(weapon.skinColor());
         if (!readingBanners) {
             if (banner.knows(color)) banner.prepare(color);
             else if (!listRebuilt) {
@@ -397,6 +435,8 @@ void App::pollReaders() {
     }
     if (static double checked = 0; readingMaps && isTime(checked, time))
         if (mapsReader.check()) readingMaps = false;
+    if (static double checked = 0; readingLevels && isTime(checked, time))
+        if (levelsReader.check()) readingLevels = false;
     if (static double checked = 0; readingSurfaces && isTime(checked, time)) {
         const int r = surfacesReader.check();
         if (r) readingSurfaces = false;

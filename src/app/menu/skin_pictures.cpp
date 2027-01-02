@@ -1,4 +1,5 @@
 #include "app/menu/skin_pictures.h"
+#include "game/weapons/skins.h"
 #include "engine/core/file_reader.h"
 #include <algorithm>
 #include <array>
@@ -72,10 +73,11 @@ void SkinPictures::init(ID3D11Device* d, const std::filesystem::path& folder) {
     behind_.clear();
 }
 
-const HudImage* SkinPictures::of(const std::string& weapon, const std::string& color) { return find(weapon, color); }
-const HudImage* SkinPictures::square(const std::string& weapon, const std::string& color) { return find(weapon, "#" + color); }
+const HudImage* SkinPictures::of(const std::string& weapon, const std::string& color) { return find(weapon, plainColor(color)); }
+const HudImage* SkinPictures::square(const std::string& weapon, const std::string& color) { return find(weapon, "#" + plainColor(color)); }
 
-const HudImage* SkinPictures::wallpaper(const std::string& color) {
+const HudImage* SkinPictures::wallpaper(const std::string& its) {
+    const std::string color = plainColor(its);
     const HudImage* image = find(kWallpapers, color);
     if (!image || (!behind_.empty() && behind_.back() == color)) return image;
     std::erase(behind_, color);

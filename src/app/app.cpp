@@ -26,7 +26,7 @@ App::App(Options o, Program& p)
       abilitiesReader(dataFolder, L"abilities.log"),
       surfacesFolder(dataFolder / L"surfaces"), surfacesReader(dataFolder, L"surfaces.log"),
       narrator(dataFolder / L"voices"), voicesReader(dataFolder, L"voices.log"),
-      skyReader(dataFolder, L"sky.log"), musicReader(dataFolder, L"music.log"), mapsReader(dataFolder, L"maps.log"), buddyReader(dataFolder, L"buddies.log"),
+      skyReader(dataFolder, L"sky.log"), musicReader(dataFolder, L"music.log"), mapsReader(dataFolder, L"maps.log"), levelsReader(dataFolder, L"levels.log"), buddyReader(dataFolder, L"buddies.log"),
       statsFile(dataFolder / L"WeaponStats.txt"), statsReader(dataFolder, L"stats.log"), bannersFolder(dataFolder / L"banners"),
       bannerReader(dataFolder, L"banners.log"), hudFile(dataFolder / L"Game.hud"), hudReader(dataFolder, L"hud.log"),
       handsFolder(dataFolder / L"hands"), handsReader(dataFolder, L"hands.log"),
@@ -94,6 +94,7 @@ int App::run(HINSTANCE instance) {
     connectCombat();
     hands = !test.on || !test.keys.empty() || test.mouse || test.mouseDown;
     startClock();
+    if (level.isSelect) openSelect();
     startChat();
     measures.openingMs = (now() - asked) * 1000;
     while (!ui.quit)
@@ -169,7 +170,7 @@ bool App::loadLevel() {
         }
         if (level.hasMap) {
             startFromMap(level);
-            findWays();
+            if (!level.isSelect) findWays();
             parts.init(level.map);
             placeParts();
         }
@@ -386,6 +387,7 @@ bool App::frame() {
 }
 
 void App::close() {
+    if (stage) program.menuSound.muteAll();  // what its agents say goes with them
     if (ui.ready) chatMatch();
     if (!program.next) endMatch();  // closed in the middle of it
     sound.muteAll();

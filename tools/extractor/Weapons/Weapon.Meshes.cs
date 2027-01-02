@@ -15,8 +15,8 @@ using CUE4Parse.UE4.Objects.Meshes;
 
 // Writing of the models, points and materials.
 sealed partial class Weapon {
-    // only: the bones to keep, in order; without it, all.
-    void Write(BinaryWriter w, Model m, string[]? swap, int[]? only = null) {
+    // only: the bones to keep, in order; without it, all. some: only these sections of the model
+    void Write(BinaryWriter w, Model m, string[]? swap, int[]? only = null, HashSet<int>? some = null) {
         void V3(Vector3 v) {
             w.Write(v.X);
             w.Write(v.Y);
@@ -41,10 +41,15 @@ sealed partial class Weapon {
         var section = new int[v.Length];
         for (var s = 0; s < lod.Sections.Length; s++)
             for (var k = 0; k < lod.Sections[s].NumVertices; k++) section[lod.Sections[s].BaseVertexIndex + k] = s;
-        w.Write(v.Length);
-        w.Write(idx.Length);
-        w.Write(lod.Sections.Length);
-        for (var i = 0; i < v.Length; i++) {
+        // the vertices and the triangles that stay, with their new places
+        int[] kept = some == null ? [.. Enumerable.Range(0, v.Length)] : [.. Enumerable.Range(0, v.Length).Where(i => some.Contains(section[i]))];
+        var renamed = new uint[v.Length];
+        for (var i = 0; i < kept.Length; i++) renamed[kept[i]] = (uint)i;
+        int[] parts = [.. Enumerable.Range(0, lod.Sections.Length).Where(k => some == null || some.Contains(k))];
+        w.Write(kept.Length);
+        w.Write(some == null ? idx.Length : parts.Sum(k => lod.Sections[k].NumTriangles * 3));
+        w.Write(parts.Length);
+        foreach (var i in kept) {
             var q = v[i];
             var n = (FVector)q.Normal[2];
             V3(new((float)q.Pos.X, (float)q.Pos.Y, (float)q.Pos.Z));
@@ -60,12 +65,15 @@ sealed partial class Weapon {
             foreach (var k in weights) w.Write(k.W / sum);
         }
         var tones = lod.ColorVertexBuffer?.Data ?? [];
-        for (var i = 0; i < v.Length; i++)
+        foreach (var i in kept)
             Extra(w, v[i].Normal[0], v[i].Normal[2], v[i].UVs, i < tones.Length ? tones[i] : null);
-        foreach (var i in idx) w.Write((uint)i);
+        if (some == null) foreach (var i in idx) w.Write((uint)i);
+        else foreach (var k in parts)
+            for (var i = 0; i < lod.Sections[k].NumTriangles * 3; i++) w.Write(renamed[(int)idx[lod.Sections[k].BaseIndex + i]]);
         var order = m.Mesh.GetOrDefault<FStructFallback[]>("LODInfo",
             []).ElementAtOrDefault(Array.IndexOf(m.Mesh.LODModels!, lod))?.GetOrDefault<int[]>("LODMaterialMap", []) ?? [];
-        for (var k = 0; k < lod.Sections.Length; k++) {
+        var written = 0;
+        foreach (var k in parts) {
             var s = lod.Sections[k];
             if (k < order.Length && order[k] >= 0) s.MaterialIndex = (short)order[k];
             var name = m.Mesh.SkeletalMaterials[s.MaterialIndex].MaterialInterface?.ResolvedObject?.GetPathName() ?? "";
@@ -77,8 +85,9 @@ sealed partial class Weapon {
             var shared = shares && ofWeapon.TryGetValue(name, out var its) ? its : -1;
             w.Write(shared < 0 ? allReady.Count : shared);
             if (shared < 0) Material(name);
-            w.Write(s.BaseIndex);
+            w.Write(some == null ? s.BaseIndex : written);
             w.Write(s.NumTriangles * 3);
+            written += s.NumTriangles * 3;
             Log.Step("Weapon material",
                 $"{m.Name}: {name} (color {allReady[^1].Color}, normal {allReady[^1].Normal}, mra {allReady[^1].Mra})");
         }

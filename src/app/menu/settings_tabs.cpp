@@ -21,10 +21,19 @@ void App::generalPage() {
     kit.slider("Scoped Sensitivity Multiplier", settings.scopeSens, .1f, 3, 3);
     kit.slider("ADS Sensitivity Multiplier", settings.adsSens, .1f, 3, 3);
 
+    kit.section("MAP");
+    kit.onOff("Show Minimap", settings.minimap, "Off: no map in the corner of the screen.");
+    kit.inside(true);
+    kit.enabled(settings.minimap > 0);
+    kit.slider("Minimap Size", settings.minimapSize, .5f, 1.5f, 2);
+    kit.enabled(true);
+    kit.inside(false);
+
     kit.section("OTHER");
     kit.pair("First Person Handedness", settings.leftHanded, "Right", "Left", "The hand that holds the weapons, the knife and the abilities.");
 
     kit.section("INTERFACE");
+    kit.onOff("Animated Lobby", settings.lobbyVideo, "Off: the lobby stays night blue, and uses less of the Mac.");
     kit.onOff("Show HUD", settings.showHud, "Off: only the crosshair and the kill banner stay.");
     const auto& chatKey = settings.keys.t[ActChat];
     kit.onOff("Show Chat", settings.showChat, ("Off: no message comes up. " + keyName(chatKey[chatKey[0] ? 0 : 1]) + " still opens it.").c_str());

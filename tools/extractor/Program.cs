@@ -13,6 +13,7 @@ if (args.Length < 1) {
           skin <output.weapon> <chroma> <level>          one skin
           skins <output.skins> <weapon>                  skin list of a weapon
           table <output.txt>                             stats of the weapons
+          levels <output.txt>                            the levels of the skins
           hands <data folder> [part of the name]         first person arms of the agents
           agents <data folder> [part of the name]        whole body of the agents, for the bots
           surfaces <data folder>                         steps of the agents and bullets, by surface
@@ -72,9 +73,9 @@ if (args[0] == "map") {
     return Keep(args[2]);
 }
 if (args[0] == "maps") {
-    // the maps that are not there yet, one at a time: maps <data folder> [version of the file]
+    // the maps that are not there yet, one at a time, and then how each agent is chosen: maps <data folder> [version of the file]
     var bad = 0;
-    foreach (var map in Map.All) {
+    foreach (var map in Map.All.Append("Select")) {
         var file = Path.Combine(args[1], map + ".map");
         if (Mark(file) is {} mark && mark == (args.ElementAtOrDefault(2) ?? mark)) continue;  // an old one is of the refresh
         try {
@@ -86,8 +87,10 @@ if (args[0] == "maps") {
             bad++;
         }
     }
-    return bad > 0 ? 1 : 0;
+    return bad + Weapon.Selects(p, args[1], null) > 0 ? 1 : 0;
 }
+if (args[0] == "select") return Weapon.Selects(p, args[1], args.ElementAtOrDefault(2));
+if (args[0] == "levels") return Keep(args[1], Weapon.Levels(p, args[1]));
 if (args[0] == "banner-list") {
     // only the list of which skin uses which banner
     KillBanners.List(p, args[1]);

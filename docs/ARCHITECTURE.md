@@ -29,7 +29,8 @@ The game is a Windows program that runs under Wine, where the Game Porting Toolk
 - **The cursor** goes back to the middle of the window while one plays (`App::keepCursorInside`), because macOS says nothing of a mouse whose cursor is
   against the edge of the screen, and this Wine cannot hold it with `ClipCursor`.
 - **Ready drills** are in `assets/drills`, and `mac/install.sh` copies them to `drills/`. Their places were searched on the collision of the map: out of sight
-  until the player gets there, beside a cover, with a clear way to come out, and each one tried by walking the route of the drill.
+  until the player gets there, beside a cover, with a clear way to come out, and each one tried by walking the route of the drill. The ones of Ascent
+  have short names, and the others start with the file name of their map.
 - **VALORANT is not installed.** `mac/manifest.py` downloads only its packages, from the servers the Riot Client uses, and after a
   game update only what changed.
 - The programs are built by GitHub (`.github/workflows/build.yml`), with the runtime of Visual C++ inside. `mac/install.sh` takes the latest release.
@@ -131,6 +132,15 @@ The game is a Windows program that runs under Wine, where the Game Porting Toolk
   tabs) and the pieces they share (`client_parts.h`); then there is a file for the lobby, one for the career, one for the other pages.
   Places are the ones of the game at 1920 x 1080: on a taller screen `MenuKit::begin` gives more lines and not less width. `App::findMatch`
   says which drill is played. A deathmatch ends in `client_summary.cpp`, with the lines it keeps in `Profile::Match::rows`.
+- **From the queue to the match:** `clientFound` (MATCH FOUND), `clientPlace` (the picture of the map, while the map `Select` opens), `clientSelect`
+  and `clientVersus` (both teams, while the match opens). `Select` is the runway where the agents arrive: `Map.cs` reads it as any other map.
+  `AgentStage` (`src/game/select`) plays `select/<agent>.select`, which `Weapon.Select.cs` writes: the model made for it, its clips, the way of the
+  camera and its sounds. `App::stepSelect` goes on to the match once it is locked. Without those files the match opens at once.
+  The seconds and the places of these screens are measured on a recording of the game.
+- **Minimap:** `src/app/minimap.cpp`. `Radar.cs` puts in `Client.hud` the numbers that take a place of the world to the picture of each map, and the
+  boxes with the names of the places. The side one plays for is at the bottom.
+- **Levels of a skin:** `Levels.txt` (`Weapon.Levels`) says what each one brings. A lower level than the last is `<color>#<level>` everywhere, and a file
+  of its own.
 - **Rank:** `Ranked` (`src/game/modes/ranked.cpp`), which knows nothing of the menus: `settle` takes how a match went and says how much the
   rating moved. `Profile::remember` calls it for what was looked for from the lobby (`Client::going`); whoever leaves a match loses it. A new
   mode with a rank only has to fill in `Ranked::Played`.

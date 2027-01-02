@@ -73,6 +73,39 @@ void Brush::fill(const std::vector<ImVec2>& points, const HudColor& color) const
 
 void Brush::disc(ImVec2 middle, float radius, const HudColor& color) const { art.list()->AddCircleFilled(at(middle), radius * art.unit(), color.packed()); }
 
+void Brush::glow(ImVec2 middle, float radius, const HudColor& color, float tall, float hard) const {
+    constexpr int kRings = 10, kSides = 48;
+    ImDrawList* l = art.list();
+    const ImVec2 white = ImGui::GetFontTexUvWhitePixel(), m = at(middle);
+    l->PrimReserve(kRings * kSides * 6, (kRings + 1) * kSides);
+    const unsigned first = l->_VtxCurrentIdx;
+    for (int k = 0; k < kRings; k++)
+        for (int i = 0; i < kSides; i++) {
+            const int n = (i + 1) % kSides, a = k * kSides + i, b = k * kSides + n;
+            for (const int v : {a, b, b + kSides, a, b + kSides, a + kSides}) l->PrimWriteIdx(ImDrawIdx(first + unsigned(v)));
+        }
+    for (int k = 0; k <= kRings; k++) {
+        const float part = float(k) / kRings, r = radius * art.unit() * (k ? hard + (1 - hard) * part : 0), left = 1 - part;
+        const ImU32 tint = color.faded(left * left * (3 - 2 * left)).packed();
+        for (int i = 0; i < kSides; i++) {
+            const float turn = 6.2831853f * float(i) / kSides;
+            l->PrimWriteVtx({m.x + std::cos(turn) * r, m.y + std::sin(turn) * r * tall}, white, tint);
+        }
+    }
+}
+
+void Brush::ray(ImVec2 from, ImVec2 to, float thick, const HudColor& color) const {
+    ImDrawList* l = art.list();
+    const ImVec2 white = ImGui::GetFontTexUvWhitePixel(), a = at(from), b = at(to), m{(a.x + b.x) / 2, (a.y + b.y) / 2};
+    const float long_ = std::max(std::hypot(b.x - a.x, b.y - a.y), .01f), x = -(b.y - a.y) / long_ * thick * art.unit(), y = (b.x - a.x) / long_ * thick * art.unit();
+    l->PrimReserve(12, 5);
+    const unsigned first = l->_VtxCurrentIdx;
+    for (const int v : {4, 0, 2, 4, 2, 1, 4, 1, 3, 4, 3, 0}) l->PrimWriteIdx(ImDrawIdx(first + unsigned(v)));
+    const ImU32 none = color.faded(0).packed();
+    for (const ImVec2 p : {a, b, ImVec2{m.x + x, m.y + y}, ImVec2{m.x - x, m.y - y}}) l->PrimWriteVtx(p, white, none);
+    l->PrimWriteVtx(m, white, color.packed());
+}
+
 void Brush::ring(ImVec2 middle, float radius, const HudColor& color, float thick, float from, float part) const {
     constexpr float kTurn = 6.2831853f, kTop = -kTurn / 4;
     if (part <= 0) return;

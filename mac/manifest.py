@@ -8,7 +8,8 @@ from concurrent.futures import ThreadPoolExecutor
 CDN = 'https://valorant.dyn.riotcdn.net/channels/public'
 # the packages, without the languages that are not English: the extractor only reads that one
 ONLY_PACKAGES = r'^ShooterGame/Content/Paks/(?!(?!en_US)[a-z]{2}_[A-Z]{2}_)'
-PACKAGES = ONLY_PACKAGES
+# and the video behind the lobby
+PACKAGES = ONLY_PACKAGES + r'|^ShooterGame/Content/Movies/Menu/.*Homescreen\.mp4$'
 
 lib = next((p for p in ('/opt/homebrew/lib/libzstd.dylib', '/usr/local/lib/libzstd.dylib') if os.path.exists(p)), None)
 if not lib: sys.exit('zstd is missing: brew install zstd')

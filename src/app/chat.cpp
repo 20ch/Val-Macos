@@ -26,7 +26,7 @@ namespace {
 
 void App::startChat() {
     chat.keepIn(test.on ? test.folder / L"chat.txt" : dataFolder / L"chat.log");
-    chat.say(Channel::System, "Val-Macos " + options.version + " on " + textOf(level.name), time);
+    chat.say(Channel::System, "Val-Macos " + options.version + " on " + (level.hasMap ? mapTitle(level.name) : textOf(level.name)), time);
 }
 
 void App::chatDrill() {

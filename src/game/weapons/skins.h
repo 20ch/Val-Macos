@@ -1,10 +1,18 @@
 // Skin list and background reading of the game, with a log of what is being read.
 #pragma once
 #include <filesystem>
+#include <map>
 #include <string>
 #include <vector>
 
 struct Skin { std::string name, color, level; };  // color and level are the paths of the files in the game
+
+// A skin is known by its color, with its last level. A lower one has # and its number after the color.
+struct SkinLevel { std::string path, brings; };  // brings: as the game calls it, like VFX or Finisher
+using SkinLevels = std::map<std::string, std::vector<SkinLevel>>;  // by color, only the ones that have some
+SkinLevels loadLevels(const std::filesystem::path& file);
+std::string plainColor(const std::string& color);  // without the level
+int levelOf(const std::string& color);  // 0: the last one
 
 class GameReader {
 public:

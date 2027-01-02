@@ -33,6 +33,17 @@ namespace {
 
     std::string colorOf(const Skin* s) { return s ? s->color : ""; }
 
+    // KillBanner is "KILL BANNER", and VFX stays
+    std::string wordsOf(const std::string& brings) {
+        std::string r;
+        for (size_t k = 0; k < brings.size(); k++) {
+            const auto isBig = [&](size_t i) { return std::isupper(static_cast<unsigned char>(brings[i])) != 0; };
+            if (k && isBig(k) && !isBig(k - 1)) r += ' ';
+            r += char(std::toupper(static_cast<unsigned char>(brings[k])));
+        }
+        return r;
+    }
+
     std::vector<std::string> namesOf(const std::string& category) {
         std::vector<std::string> names;
         for (const WeaponInfo* w : weaponsOf(category)) names.push_back(w->name);
@@ -299,7 +310,7 @@ void App::collectionSkins() {
     int n = 0;
     const Family* open = &families[0];
     for (const Family& f : families) {
-        const bool isOpen = std::any_of(f.looks.begin(), f.looks.end(), [&](const Skin* s) { return colorOf(s) == shelf.color; });
+        const bool isOpen = std::any_of(f.looks.begin(), f.looks.end(), [&](const Skin* s) { return colorOf(s) == plainColor(shelf.color); });
         if (isOpen) open = &f;
         const bool passes = std::any_of(f.looks.begin(), f.looks.end(), [&](const Skin* s) { return wanted.PassFilter(s ? s->name.c_str() : "Standard"); });
         if (!passes) continue;
@@ -307,14 +318,15 @@ void App::collectionSkins() {
         n++;
         if (!kit.shows(at.y, kSide)) continue;
         // the variant in use speaks for its skin
-        const auto worn = std::find_if(f.looks.begin(), f.looks.end(), [&](const Skin* s) { return colorOf(s) == inUse; });
+        const auto worn = std::find_if(f.looks.begin(), f.looks.end(), [&](const Skin* s) { return colorOf(s) == plainColor(inUse); });
         const Skin* look = worn != f.looks.end() ? *worn : f.looks[0];
+        const std::string its = worn != f.looks.end() ? inUse : colorOf(look);
         ImGui::PushID(f.name.c_str());
         bool over = false;
-        if (kit.zone("skin", at, {kSide, kSide}, &over, HudArt::GunHover, HudArt::MenuClick)) shelf.color = colorOf(look);
-        if (over && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left) && !request.reading && colorOf(look) != inUse) {
+        if (kit.zone("skin", at, {kSide, kSide}, &over, HudArt::GunHover, HudArt::MenuClick)) shelf.color = its;
+        if (over && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left) && !request.reading && its != inUse) {
             say(HudArt::SkinEquip);
-            use(weaponName, std::string(colorOf(look)), false);
+            use(weaponName, std::string(its), false);
         }
         ImGui::PopID();
         collectionSquare(at, weaponName, look, isOpen, worn != f.looks.end());
@@ -323,16 +335,20 @@ void App::collectionSkins() {
     if (!n) art.text(HudArt::Regular, 10.5f, {kListX, kListY + 10}, "No skin with this name.", MenuKit::cream(.6f));
 
     // the skin being looked at
-    const auto looked = std::find_if(open->looks.begin(), open->looks.end(), [&](const Skin* s) { return colorOf(s) == shelf.color; });
+    const auto looked = std::find_if(open->looks.begin(), open->looks.end(), [&](const Skin* s) { return colorOf(s) == plainColor(shelf.color); });
     const Skin* skin = looked == open->looks.end() ? open->looks[0] : *looked;
-    const std::string color = colorOf(skin);
+    const std::vector<SkinLevel>& levels = levelsOf(colorOf(open->looks[0]));
+    const int level = skin == open->looks[0] ? levelOf(shelf.color) : 0;
+    const std::string color = colorOf(skin) + (level ? "#" + std::to_string(level) : "");
     const float stage = kit.width() - kStageEnd - kStageX;
     showSkin(weaponName, color, {kStageX, 262}, {stage, 536});
     art.text(HudArt::Title, 33, {kStageX, 176}, upper(open->name), MenuKit::cream());
     if (skin && skin->name.size() > open->name.size() + 3)
         art.text(HudArt::Medium, 12, {kStageX + 2, 232}, upper(skin->name.substr(open->name.size() + 2, skin->name.size() - open->name.size() - 3)), MenuKit::cream(.6f));
 
+    float below = kStageX;  // where the levels start
     if (open->looks.size() > 1) {
+        below += float(open->looks.size()) * 70 + 50;
         constexpr float kSquare = 60, kApart = 10, kTop = 893;
         art.text(HudArt::Medium, 12, {kStageX, 858}, "VARIANTS", MenuKit::cream());
         for (size_t k = 0; k < open->looks.size(); k++) {
@@ -341,16 +357,38 @@ void App::collectionSkins() {
             ImGui::PushID(int(k));
             if (kit.zone("variant", at, {kSquare, kSquare}, nullptr, HudArt::MenuHover, HudArt::MenuClick)) shelf.color = its;
             ImGui::PopID();
+            const bool isIt = its == plainColor(color), isHere = its == plainColor(inUse);
             art.rect(at, {kSquare, kSquare}, MenuKit::cream(.1f));
             const HudImage* square = pictures.square(weaponName, its);
             if (square) art.image(square, {at.x + 4, at.y + 4}, {kSquare - 8, kSquare - 8});
             else kit.fit(pictures.of(weaponName, its), {at.x + 4, at.y + 4}, {kSquare - 8, kSquare - 8});
-            kit.border(at, {kSquare, kSquare}, MenuKit::cream(its == color ? 1.f : kit.warm(.2f, .7f)));
-            if (its == inUse) art.rect({at.x, at.y + kSquare + 5}, {kSquare, 3}, MenuKit::green());
+            kit.border(at, {kSquare, kSquare}, MenuKit::cream(isIt ? 1.f : kit.warm(.2f, .7f)));
+            if (isHere) art.rect({at.x, at.y + kSquare + 5}, {kSquare, 3}, MenuKit::green());
         }
     }
 
     const ImVec2 size{220, 52}, at{kit.width() - 126 - size.x, kListEnd - size.y};
+    // the levels of the skin as it comes: the others are only of the last one, as in the game
+    if (levels.size() > 1) {
+        constexpr float kTop = 893, kTall = 60, kApart = 8;
+        const float each = std::min(118.f, (at.x - 24 - below + kApart) / float(levels.size()) - kApart);
+        art.text(HudArt::Medium, 12, {below, 858}, "LEVELS", MenuKit::cream());
+        for (size_t k = 0; k < levels.size(); k++) {
+            const std::string plain = colorOf(open->looks[0]), its = k + 1 < levels.size() ? plain + "#" + std::to_string(k + 1) : plain;
+            const ImVec2 p{below + float(k) * (each + kApart), kTop}, s{each, kTall};
+            const bool isIt = its == color || (skin != open->looks[0] && k + 1 == levels.size()), had = isIt || k + 1 <= size_t(level ? level : int(levels.size()));
+            ImGui::PushID(int(k));
+            if (kit.zone("level", p, s, nullptr, HudArt::MenuHover, HudArt::MenuClick)) shelf.color = its;
+            ImGui::PopID();
+            art.rect(p, s, MenuKit::cream(isIt ? .22f : .06f + .08f * kit.warm()));
+            kit.border(p, s, MenuKit::cream(isIt ? 1.f : kit.warm(.2f, .7f)));
+            kit.middle(HudArt::Title, 20, {p.x + s.x / 2, p.y + 21}, std::to_string(k + 1), MenuKit::cream(had ? 1.f : .5f));
+            const std::string what = k ? wordsOf(levels[k].brings) : "SKIN";
+            kit.middle(HudArt::Medium, 8, {p.x + s.x / 2, p.y + 45}, kit.shortened(HudArt::Medium, 8, what, s.x - 8), MenuKit::cream(had ? .8f : .45f));
+            if (its == inUse || (k + 1 == levels.size() && !inUse.empty() && inUse != plain && !levelOf(inUse) && skin && plainColor(inUse) == colorOf(skin)))
+                art.rect({p.x, p.y + s.y + 5}, {s.x, 3}, MenuKit::green());
+        }
+    }
     const bool isWorn = color == inUse;
     if (request.reading) {
         kit.button("READING...", at, size, MenuKit::Look::Plain, false);

@@ -182,7 +182,10 @@ std::string App::reading() const {
         {readingStats, "weapon numbers"}, {readingSky, "sky"}, {readingMusic, "music"}, {readingBuddies, "buddies"}};
     for (const auto& [on, name] : what)
         if (on) all += (all.empty() ? "" : ", ") + std::string(name);
-    if (readingMaps) all += (all.empty() ? "" : ", ") + std::string("maps (") + std::to_string(mapNames.size()) + " of " + std::to_string(kMapCount) + ")";
+    if (readingMaps) {
+        const bool agents = int(mapNames.size()) >= kMapCount;
+        all += (all.empty() ? "" : ", ") + (agents ? std::string("agent select") : "maps (" + std::to_string(mapNames.size()) + " of " + std::to_string(kMapCount) + ")");
+    }
     return all;
 }
 

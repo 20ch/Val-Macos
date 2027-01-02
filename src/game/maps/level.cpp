@@ -58,6 +58,14 @@ namespace {
         level.skyColor = Vec3{.33f, .42f, .62f};
     }
 
+    // The place where the agent is chosen: its own map, and a screen of the menu over it.
+    void agentPlace(Level& level) {
+        level.isMenu = level.isSelect = true;
+        level.blocks = {{{{-100, -100, -50}, {100, 100, 0}}, {.3f, .32f, .34f}}};
+        level.start.pos = {236, 8.5f, 156.4f};
+        level.startYaw = 3.1415927f;
+    }
+
     // Rhythm room: a platform open to the sky. The orbs appear ahead, centered at the height of the eyes. What is seen is drawn by
     // SpaceScene (app/rhythm); the block here only stops the player and the bullets.
     void rhythmRoom(Level& level) {
@@ -93,7 +101,7 @@ namespace {
         void (*build)(Level&);
     };
 
-    constexpr BuiltIn kBuiltIns[] = {{L"Menu", menuSky}, {L"Skins", skinsRange}, {L"Rhythm", rhythmRoom}};
+    constexpr BuiltIn kBuiltIns[] = {{L"Menu", menuSky}, {L"Select", agentPlace}, {L"Skins", skinsRange}, {L"Rhythm", rhythmRoom}};
 }
 
 void buildLevel(Level& level, const std::wstring& request) {
@@ -107,7 +115,7 @@ void buildLevel(Level& level, const std::wstring& request) {
             isRoom = true;
         }
     build(level);
-    if (isRoom && !level.isBackdrop) level.file.clear();
+    if (isRoom && !level.isBackdrop && !level.isSelect) level.file.clear();
     for (const Block& b : level.blocks) level.blocksWorld.add(b.box, 0, b.surface);
     for (const Box& b : level.playerWalls) level.blocksWorld.add(b, 1);
     level.blocksWorld.prepare();

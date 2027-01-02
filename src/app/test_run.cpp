@@ -49,7 +49,7 @@ void App::testSettings() {
         if (shelf.weapon.ends_with('+')) shelf.weapon.pop_back(), shelf.buddies = true;
         if (bar != std::string::npos)
             for (const Skin& k : skinsOf(shelf.weapon))
-                if (skinFile(dataFolder, k).stem() == test.collection.substr(bar + 1)) shelf.color = k.color;
+                if (const std::string its = test.collection.substr(bar + 1); skinFile(dataFolder, k).stem() == plainColor(its)) shelf.color = k.color + its.substr(plainColor(its).size());
     }
     for (const FakeKey& k : test.keys)
         if (isWheel(k.k)) settings.keys.bind(ActJump, 1, k.k);

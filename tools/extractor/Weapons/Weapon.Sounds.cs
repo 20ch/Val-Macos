@@ -158,6 +158,26 @@ sealed partial class Weapon {
 
     void WriteSounds(BinaryWriter w, List<string> sounds, bool enemy = false) { if (!Check) SaveSounds(game, w, sounds, enemy); }
 
+    // What was recorded for more than two speakers, as two of them play it: the middle and the ones behind go to both sides or to their own.
+    static Sounds.Variant Stereo(Sounds.Variant x) {
+        if (x.Channels <= 2) return x;
+        var r = new short[x.Pcm.Length / x.Channels * 2];
+        bool middle = x.Channels is 3 or 5 or 6;
+        for (var i = 0; i < r.Length / 2; i++) {
+            float left = 0, right = 0;
+            for (var c = 0; c < x.Channels; c++) {
+                if (x.Channels == 6 && c == 5) continue;  // only for a big loudspeaker
+                float p = x.Pcm[i * x.Channels + c] * (c < 2 ? 1 : .707f);
+                var both = middle && c == 2;
+                if (both || (middle && c > 2 ? c - 1 : c) % 2 == 0) left += p;
+                if (both || (middle && c > 2 ? c - 1 : c) % 2 == 1) right += p;
+            }
+            r[i * 2] = (short)Math.Clamp(left, short.MinValue, short.MaxValue);
+            r[i * 2 + 1] = (short)Math.Clamp(right, short.MinValue, short.MaxValue);
+        }
+        return new(r, 2, x.Rate);
+    }
+
     static void WriteVoices(BinaryWriter w, List<Sounds.Voice> voices) {
         w.Write(voices.Count);
         foreach (var v in voices) {
@@ -172,7 +192,7 @@ sealed partial class Weapon {
                 w.Write(v.Times);
             }
             w.Write(v.Variants.Count);
-            foreach (var x in v.Variants) {
+            foreach (var x in v.Variants.Select(Stereo)) {
                 w.Write(x.Channels);
                 w.Write(x.Rate);
                 w.Write(x.Pcm.Length);
