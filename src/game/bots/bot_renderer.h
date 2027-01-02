@@ -10,6 +10,7 @@ struct BotHighlight {
     int color = 0;
     float width = .75f, strength = 1;
     bool distant = true;
+    int allies = 0;  // the first ones of the list play with the player
 };
 
 BotClip readClip(FileReader& l, size_t bones, int bodies);  // of a file of the extractor

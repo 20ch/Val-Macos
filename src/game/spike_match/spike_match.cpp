@@ -81,6 +81,7 @@ int SpikeMatch::alive(bool mine) const {
 }
 
 SpikeMatch::Spot SpikeMatch::start() const {
+    if (forced) return *forced;
     const auto& all = starts_[attack_ ? 0 : 1];
     if (all.empty()) return {};
     return {all[0].first, all[0].second};
@@ -89,7 +90,7 @@ SpikeMatch::Spot SpikeMatch::start() const {
 void SpikeMatch::reset(unsigned seed) {
     Deathmatch::reset(seed);
     won_[0] = won_[1] = 0;
-    began_ = attack_ = rng_() & 1;
+    began_ = attack_ = first.value_or(rng_() & 1);
     for (size_t i = 0; i < minds_.size(); i++) minds_[i].bold = between(.3f, .9f);
     begin();
 }
@@ -110,6 +111,8 @@ void SpikeMatch::begin() {
     planting_ = calm_ = 0;
     asksPlant_ = false;
     for (float& a : alarm_) a = kNever;
+    refuses_ = 0;
+    inside_ = start().pos;
     me_.out = false;
     me_.since = 0;
     me_.streak = 0;
@@ -118,7 +121,7 @@ void SpikeMatch::begin() {
     std::vector<int> who;
     for (int i = kPlayer; i < kBots; i++)
         if (isAttacker(i)) who.push_back(i);
-    carrier_ = who[rng_() % who.size()];
+    carrier_ = forced && attack_ ? kPlayer : who[rng_() % who.size()];
     plan();
 }
 
@@ -158,6 +161,7 @@ void SpikeMatch::finish(bool mine, How how) {
 
 void SpikeMatch::playerDied() {
     Deathmatch::playerDied();
+    if (phase_ == Phase::Over && how_ == How::Exploded) me_.deaths++;  // nobody did it
     taken_ = kNobody;
 }
 
@@ -181,6 +185,7 @@ void SpikeMatch::take(int who) {
 
 void SpikeMatch::struck(size_t which, int by, float taken, bool killed) {
     if (phase_ == Phase::Over && !killed) return;
+    if (by < kPlayer) return void(bodies_[which].deaths++);  // the explosion
     Deathmatch::struck(which, by, taken, killed);
 }
 
@@ -196,10 +201,30 @@ bool SpikeMatch::canPlant(const Vec3& feet) const {
 }
 
 void SpikeMatch::confine(Player& p) {
+    constexpr float kRoom = 450;
+    if (phase_ == Phase::Buy && !starts_[0].empty()) {
+        const auto& all = starts_[attack_ ? 0 : 1];
+        if (std::any_of(all.begin(), all.end(), [&](const auto& s) { return flat(s.first, p.pos) < kRoom; }) || flat(start().pos, p.pos) < kRoom) inside_ = p.pos;
+        else p.pos = inside_, p.vel = {};
+    }
     Deathmatch::confine(p);
     if (asksPlant_ && planter_ == kNobody && canPlant(p.pos) && p.onGround) planter_ = kPlayer, planting_ = 0;
     if (planter_ == kPlayer && (!asksPlant_ || !canPlant(p.pos) || me_.out)) planter_ = kNobody, planting_ = 0;
     asksPlant_ = false;
+}
+
+void SpikeMatch::drop(const Vec3& at) {
+    if (carrier_ != kPlayer || spike_ || phase_ != Phase::Live) return;
+    carrier_ = planter_ = kNobody;
+    planting_ = 0;
+    dropped_ = at;
+    refuses_ = 2;
+}
+
+bool SpikeMatch::spotted(int who) const {
+    for (size_t i = 0; i < size_t(kAllies) && i < minds_.size(); i++)
+        if (!bodies_[i].out && !minds_[i].of.empty() && minds_[i].of[placeOf(who)].inSight) return true;
+    return false;
 }
 
 // From hand to hand, to the ground, and into it.
@@ -212,7 +237,7 @@ void SpikeMatch::carrySpike(float dt) {
     }
     if (carrier_ == kNobody) {
         for (int i = kPlayer; i < kBots; i++)
-            if (isAttacker(i) && !body(i).out && flat(body(i).feet, dropped_) < kCarries && std::fabs(body(i).feet.z - dropped_.z) < 160) {
+            if (isAttacker(i) && !body(i).out && !(i == kPlayer && refuses_ > 0) && flat(body(i).feet, dropped_) < kCarries && std::fabs(body(i).feet.z - dropped_.z) < 160) {
                 carrier_ = i;
                 break;
             }
@@ -267,6 +292,7 @@ void SpikeMatch::tick(float dt) {
         for (Memory& o : m.of) o.seen = std::min(o.seen + dt, kNever), o.heard = std::min(o.heard + dt, kNever);
     for (float& a : alarm_) a = std::min(a + dt, kNever);
     for (Task& t : tasks_) t.waits -= dt;
+    refuses_ = std::max(0.f, refuses_ - dt);
     if (spike_) {
         if (defuser_ != kNobody) spike_->hold(defuser_);
         spike_->step(dt);

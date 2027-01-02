@@ -7,6 +7,7 @@
 #include "engine/render/renderer.h"
 #include "game/drills/drill.h"
 #include "game/player/movement.h"
+#include <array>
 #include <optional>
 #include <string>
 #include <vector>
@@ -46,6 +47,7 @@ struct Level {
     std::optional<SignSpot> sign;
     std::optional<WallScreen> screen;
     std::optional<DrillPlace> drill;  // the map is whole, and one part of it is used
+    std::optional<std::array<Vec3, 2>> arena;  // of the skirmish: both ends
     std::optional<Vec3> skyColor;  // linear light; empty: the renderer's own
     bool isSkinsRange = false;
     bool isSelect = false;  // the place where the agent is chosen: also a menu
@@ -56,8 +58,9 @@ struct Level {
     const World& world() const { return hasMap && !isBackdrop ? map.collision : blocksWorld; }
 };
 
+// seed: of what each arena draws by chance
 // Picks the built-in room for the request. A .map file starts from the training room, which stays in use if the file fails.
-void buildLevel(Level& level, const std::wstring& request);
+void buildLevel(Level& level, const std::wstring& request, unsigned seed = 1);
 // Reads the .map file. The drawing data (textures, meshes, pieces) can be dropped once the scene has it.
 bool loadLevelFile(Level& level, std::string& error);
 void startFromMap(Level& level);  // the player spawns at the first spawn point of the map

@@ -88,6 +88,7 @@ namespace {
         t.strip = env("VAL_STRIP");
         t.match = env("VAL_MATCH");
         t.finisher = env("VAL_FINISHER");
+        t.dies = number("VAL_DIES");
         t.kills = int(number("VAL_KILLS"));
         const std::string song = env("VAL_SONG");
         t.song = std::filesystem::path(std::u8string(song.begin(), song.end())).wstring();

@@ -54,11 +54,12 @@ struct Profile {
         int seconds = 0, assists = 0;
         bool defends = false;
         int change = 0, rank = 0;  // of the rating, and the rank it left
-        struct Row { std::string agent, name; int score = 0, kills = 0, deaths = 0, assists = 0; bool me = false; };
-        std::vector<Row> rows;  // everybody in a deathmatch, the first one first
+        struct Row { std::string agent, name; int score = 0, kills = 0, deaths = 0, assists = 0; bool me = false, ally = false; };
+        std::vector<Row> rows;  // everybody in a match, the first one first; empty in a drill
         bool isWin() const { return won > lost; }
         // of a deathmatch, won and lost are the kills of the player and of the best of the others
         bool isDeathmatch() const { return mode == "DEATHMATCH"; }
+        int kind() const { return isDeathmatch() ? 1 : mode == "SPIKE 5V5" ? 4 : mode == "SKIRMISH" ? 5 : 0; }  // of Client::kModes: the drills have their own names
         bool isBest() const { return isDeathmatch() ? !rows.empty() && rows[0].me : score >= 250; }  // the MVP
         long xp() const { return isDeathmatch() ? 900 : long(won + lost) * 100; }
     };
@@ -81,11 +82,16 @@ struct Profile {
 struct Client {
     enum Screen { Lobby, Progression, Agents, Career, Store, Custom };
     struct Mode { const char *id, *name, *group; const wchar_t* place; };  // id: of its pictures; place: opened at once, with nothing to look for
-    static constexpr std::array<Mode, 4> kModes{{{"drills", "DRILLS", "CORE", nullptr}, {"deathmatch", "DEATHMATCH", "WARM UP", nullptr},
-        {"range", "SKINS RANGE", "WARM UP", L"Skins"}, {"rhythm", "RHYTHM", "ARCADE", L"Rhythm"}}};
+    static constexpr std::array<Mode, 6> kModes{{{"drills", "DRILLS", "CORE", nullptr}, {"deathmatch", "DEATHMATCH", "WARM UP", nullptr},
+        {"range", "SKINS RANGE", "WARM UP", L"Skins"}, {"rhythm", "RHYTHM", "ARCADE", L"Rhythm"},
+        {"spike", "SPIKE 5V5", "MATCHES", nullptr}, {"skirmish", "SKIRMISH", "MATCHES", nullptr}}};
+    static constexpr std::array<int, 6> kShown{4, 5, 0, 1, 2, 3};  // the order of the list; the numbers are kept in the profile
     static constexpr int kRounds = 13;  // to win
     const Mode& mode() const { return kModes[size_t(me.mode)]; }
     bool isDeathmatch() const { return me.mode == 1; }
+    bool isSpikeMatch() const { return me.mode == 4; }
+    bool isSkirmish() const { return me.mode == 5; }
+    bool isMatch() const { return isDeathmatch() || isSpikeMatch() || isSkirmish(); }  // against bots of a rank, and not a drill
 
     ClientArt art;
     Profile me;
@@ -94,7 +100,7 @@ struct Client {
     bool choosing = false, picksCard = false, renames = false, news = false;  // what is open over the screen
     int tab = 0;     // of the career
     int place = 0;   // the map looked at in it
-    int filter = 0;  // of the history: 0 all of them, then Client::kModes
+    int filter = 0;  // of the history: 0 all of them, then the ones of Client::kModes with no place of their own
     std::string role;  // the only one of the agents that are shown; empty: all of them
     std::string told;  // at the bottom, for a moment
     double toldAt = -9;
@@ -122,6 +128,7 @@ struct Client {
 
     std::optional<Profile::Match> result;  // just ended
     double resultAt = -1;
+    bool resultSeen = false;  // the page of the victory, before the one with everybody
     int summaryTab = 1;  // of the one of a deathmatch
     std::mt19937 rng{std::random_device{}()};
     char typed[32]{}, chat[128]{}, wanted[48]{};  // wanted: the spray being looked for

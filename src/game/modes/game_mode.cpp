@@ -55,7 +55,7 @@ namespace {
 
         float lifeAfterKill(float life) const override { return heals_ ? kFullLife : life; }
         bool endlessMagazine(const Settings& s) const override { return s.drillAmmo == 0 && !rules_.everyone; }
-        bool endlessReserve(const Settings& s) const override { return s.drillAmmo < 2 || rules_.everyone; }
+        bool endlessReserve(const Settings& s) const override { return rules_.allies > 0 ? false : s.drillAmmo < 2 || rules_.everyone; }  // five against five counts its bullets
     private:
         BotRules rules_;
         bool heals_;

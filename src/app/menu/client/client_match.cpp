@@ -301,6 +301,11 @@ void App::clientResult() {
     b.label(HudArt::Medium, 12, {m - 27, 1046}, "+" + std::to_string(earned) + " XP   -   " + r.mode + "   -   " + upper(mapTitle(std::wstring(r.map.begin(), r.map.end()))), hex(0xFFFFFF, .7f * last), Brush::Middle, 1);
     clientRating({m + 520, 640}, r, eased(.7f, .9f));
     if (!skips) return;
+    if (!r.rows.empty()) {
+        c.resultSeen = true;
+        c.resultAt = -1;
+        return;
+    }
     c.result.reset();
     c.go(Client::Lobby, time);
 }

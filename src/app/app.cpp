@@ -70,7 +70,7 @@ int App::run(HINSTANCE instance) {
     if (!openWindow(instance)) return 1;
     showScreen();
     if (isCurrent(hudFile, HudArt::kVersion)) loadHud();
-    buildLevel(level, options.map);
+    buildLevel(level, options.map, test.on ? 7u : std::random_device{}());
     if (!setup()) {
         close();
         return 0;
@@ -90,15 +90,16 @@ int App::run(HINSTANCE instance) {
     if (!level.isMenu) startBots();
     if (test.on) testSettings();
     restartBots();
-    if (test.drill == kDeathmatch || options.drill == kDeathmatch) {
+    const auto isMatch = [](const std::filesystem::path& p) { return p == kDeathmatch || p == kSpikeMatch || p == kSkirmish; };
+    if (isMatch(test.drill) || isMatch(options.drill)) {
         placeCamera();
-        playDeathmatch();
+        playMatch(isMatch(test.drill) ? std::filesystem::path(test.drill) : options.drill);
     } else if (test.on && !test.drill.empty()) {
         const auto file = drillsFolder() / (test.drill + ".drill");
         placeCamera();
         test.editor ? editDrill(file) : playDrill(file);
     }
-    if (!options.drill.empty() && options.drill != kDeathmatch && level.hasMap) {
+    if (!options.drill.empty() && !isMatch(options.drill) && level.hasMap) {
         placeCamera();
         playDrill(options.drill);
     }
@@ -173,7 +174,10 @@ bool App::loadLevel() {
     }
     if (std::string e; !level.glass.empty() && !glass.init(renderer.dev(), level.glass, e) && test.on)
         std::ofstream(test.folder / L"glass.txt") << e;
-    if (level.isBackdrop) openBackdrop();
+    if (level.isBackdrop) {
+        openBackdrop();
+        if (level.arena) findWays();
+    }
     else if (!level.file.empty()) {
         std::string error;
         const bool isRead = loadLevelFile(level, error);
@@ -359,6 +363,7 @@ bool App::frame() {
     readKeys();
     sprayKeys();
     drillKeys();
+    squadKeys();
     if (rhythm) {
         rhythm->update(dt, isPlaying && !ui.shopOpen, test.on ? test.volume : settings.musicVolume, settings);
         if (isPlaying && !ui.shopOpen && clicked[ActReload]) rhythm->restart();

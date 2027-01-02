@@ -87,7 +87,7 @@ bool Renderer::init(HWND window) {
         || failed(dev_->CreatePixelShader(pf->GetBufferPointer(), pf->GetBufferSize(), nullptr, &psF_), "Final pass"))
         return false;
     const std::pair<const char*, P<ID3D11PixelShader>*> others[] = {{"psDownscale", &psDownscale_}, {"psBlur", &psBlur_},
-        {"psToScreen", &psToScreen_}, {"psFromScreen", &psFromScreen_}, {"psRoom", &psRoom_}, {"psStretch", &psStretch_}, {"psLook", &psLook_}};
+        {"psToScreen", &psToScreen_}, {"psFromScreen", &psFromScreen_}, {"psRoom", &psRoom_}, {"psStretch", &psStretch_}, {"psLook", &psLook_}, {"psArena", &psArena_}};
     for (const auto& [fn, ps] : others) {
         P<ID3DBlob> b;
         if (!compiles(fn, "ps_5_0", b) || failed(dev_->CreatePixelShader(b->GetBufferPointer(), b->GetBufferSize(), nullptr,
@@ -427,8 +427,29 @@ void Renderer::endScreenColors(float exposure) {
     ctx_->OMSetRenderTargets(1, rtv_.GetAddressOf(), dsv_.Get());
 }
 
-void Renderer::draw(const std::vector<Block>& blocks, const Camera& cam, const Light& light) {
-    if (!targets()) return;
+void Renderer::draw(const std::vector<Block>& blocks, const Camera& cam, const Light& light, const Vec3* over) {
+    if (!over && !targets()) return;
+    if (over) {
+        if (!rtv_) return;
+        ctx_->OMSetRenderTargets(1, rtv_.GetAddressOf(), dsv_.Get());
+        struct { float corners[128][4], about[4]; } all{};
+        const size_t n = std::min<size_t>(blocks.size(), 64);
+        for (size_t k = 0; k < n; k++) std::memcpy(all.corners[k * 2], &blocks[k].box.min, 12), std::memcpy(all.corners[k * 2 + 1], &blocks[k].box.max, 12);
+        std::memcpy(all.about, over, 12);
+        all.about[3] = float(n);
+        const float eye[4]{cam.eye.x, cam.eye.y, cam.eye.z, 0};
+        const auto fill = [&](P<ID3D11Buffer>& b, const void* from, UINT size) {
+            if (!b) {
+                const CD3D11_BUFFER_DESC d(size, D3D11_BIND_CONSTANT_BUFFER);
+                dev_->CreateBuffer(&d, nullptr, &b);
+            }
+            if (b) ctx_->UpdateSubresource(b.Get(), 0, nullptr, from, 0, 0);
+        };
+        fill(arena_, &all, sizeof all);
+        fill(arenaEye_, eye, sizeof eye);
+        ctx_->PSSetConstantBuffers(1, 1, arena_.GetAddressOf());
+        ctx_->PSSetConstantBuffers(2, 1, arenaEye_.GetAddressOf());
+    }
     ctx_->RSSetState(rs_.Get());
     ctx_->OMSetDepthStencilState(ds_.Get(), 0);
     ctx_->OMSetBlendState(nullptr, nullptr, 0xffffffff);
@@ -442,7 +463,7 @@ void Renderer::draw(const std::vector<Block>& blocks, const Camera& cam, const L
     ctx_->IASetInputLayout(nullptr);
     ctx_->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
     ctx_->VSSetShader(vs_.Get(), nullptr, 0);
-    ctx_->PSSetShader(ps_.Get(), nullptr, 0);
+    ctx_->PSSetShader(over ? psArena_.Get() : ps_.Get(), nullptr, 0);
     ctx_->VSSetConstantBuffers(0, 1, cb_.GetAddressOf());
     ctx_->PSSetConstantBuffers(0, 1, cb_.GetAddressOf());
     for (const Block& b : blocks) {
@@ -450,6 +471,7 @@ void Renderer::draw(const std::vector<Block>& blocks, const Camera& cam, const L
         std::memcpy(c.bmax, &b.box.max, 12);
         std::memcpy(c.color, &b.color, 12);
         c.color[3] = b.line;
+        c.sun[3] = b.surface == 5 ? 1.f : b.surface == 6 ? 2.f : 0.f;  // metal and wood, as EAresSurfaceType
         D3D11_MAPPED_SUBRESOURCE map;
         if (FAILED(ctx_->Map(cb_.Get(), 0, D3D11_MAP_WRITE_DISCARD, 0, &map))) return;
         std::memcpy(map.pData, &c, sizeof c);

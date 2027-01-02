@@ -55,7 +55,7 @@ int wmain(int n, wchar_t** a) {
     keepShaders(a[1]);
     // the functions of each one; the first letters say what they are for, except where it is written
     const struct { const char* source; std::vector<std::string> functions; } all[] = {
-        {renderer::kShader, {"vs", "ps", "vsF", "psF", "psDownscale", "psBlur", "psToScreen", "psFromScreen", "psRoom", "psStretch", "psLook"}},
+        {renderer::kShader, {"vs", "ps", "vsF", "psF", "psDownscale", "psBlur", "psToScreen", "psFromScreen", "psRoom", "psStretch", "psLook", "psArena"}},
         {scene::kFx, {"vs", "ps", "vsS", "psS", "vsC", "psC", "vsE", "psE"}},
         {model::kFxModel, {"vs", "ps", "vsR", "psR", "vsC", "psC", "vsM", "psM"}},
         {sign::kShader, {"vs", "ps"}},

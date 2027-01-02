@@ -1,5 +1,6 @@
 // The first page of the main menu: a map and what is trained in it, side by side, and the modes that have a place of their own.
 #include "app/app.h"
+#include "game/skirmish/arenas.h"
 #include <algorithm>
 #include <cctype>
 #include <fstream>
@@ -49,6 +50,7 @@ static_assert(std::size(kNames) == size_t(kMapCount));
 std::string mapTitle(const std::wstring& map) {
     for (const auto& [file, title] : kNames)
         if (map == file) return title;
+    if (const int arena = arenaOf(map); arena >= 0) return kArenas[size_t(arena)].title;
     return upper(textOf(map));
 }
 
@@ -170,6 +172,11 @@ void App::mapDrills(const std::wstring& map, const std::string& title) {
     if (hasClient() && kit.button("DEATHMATCH", second, {kButton, 46})) {
         program.client->going = Client::Going{map, kDeathmatch, "DEATHMATCH", "", false, 0};
         go(map, kDeathmatch);
+    }
+    const ImVec2 third{second.x - kButton - 12, button.y};
+    if (hasClient() && kit.button("SPIKE 5V5", third, {kButton, 46})) {
+        program.client->going = Client::Going{map, kSpikeMatch, "SPIKE 5V5", "", false, 0};
+        go(map, kSpikeMatch);
     }
     const std::string why = "Alone, to explore it or to make a drill";
     if (!hasClient()) art.text(HudArt::Regular, 11, {button.x - 20 - art.measure(HudArt::Regular, 11, why).x, button.y + 14}, why, MenuKit::cream(.75f));

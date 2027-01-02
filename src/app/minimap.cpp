@@ -114,16 +114,29 @@ void App::hudMinimap() {
         b.diamond(p, 6, hex(0xF0384F));
         b.diamond(p, 6, hex(0xFFFFFF, .9f), 1.2f);
     }
-    if (!alive) return;
-    const ImVec2 me = at(feet);
+    const float dot = 10 * std::sqrt(size);
+    // the squad is always known, and what it sees too
+    if (spikeMatch) {
+        const auto lies = spikeMatch->dropped();
+        if (lies && spikeMatch->attacks()) b.glow(at(*lies), 13, hex(0xF0D27A, .7f)), b.diamond(at(*lies), 5.5f, hex(0xF0D27A));
+        for (size_t k = 0; k < bots.list.size(); k++) {
+            const Bot& q = bots.list[k];
+            if (!q.alive || !spikeMatch->isMine(int(k))) continue;
+            const AgentBody* a = botRenderer.agents.at(q.agent);
+            drawDot(b, at(q.j.pos), toMap(q.yaw), a ? a->file : "", hex(0x3FD6B4), dot);
+            if (spikeMatch->carrier() == int(k)) b.diamond({at(q.j.pos).x + dot, at(q.j.pos).y - dot}, 4.5f, hex(0xF0D27A));
+        }
+    }
+    if (!alive && !spikeMatch) return;
+    const ImVec2 me = at(alive ? feet : camera.eye);
     const float scale = std::fabs(radar.xBy) * side;  // units for each centimeter
-    if (horizontalSpeed(player) > settings.mov.maxSpeed * .62f && player.onGround) {
+    if (alive && horizontalSpeed(player) > settings.mov.maxSpeed * .62f && player.onGround) {
         b.disc(me, kHeard * scale, hex(0xFFFFFF, .05f));
         b.ring(me, kHeard * scale, hex(0xFFFFFF, .2f), 1.2f);
     }
     // what the eyes reach: the walls cut it
     constexpr int kRays = 56;
-    if (settings.minimapSight > 0) for (const float reach : {kFar * .45f, kFar * .75f, kFar}) {
+    if (settings.minimapSight > 0 && alive) for (const float reach : {kFar * .45f, kFar * .75f, kFar}) {
         std::vector<ImVec2> light{me};
         for (int k = 0; k <= kRays; k++) {
             const float angle = yaw + kSight * (2 * float(k) / kRays - 1);
@@ -138,6 +151,7 @@ void App::hudMinimap() {
         radar.seen.resize(bots.list.size(), -9);
         for (size_t k = 0; k < bots.list.size(); k++) {
             const Bot& q = bots.list[k];
+            if (spikeMatch && spikeMatch->isMine(int(k))) continue;
             if (!q.alive) {
                 radar.seen[k] = -9;
                 continue;
@@ -145,12 +159,14 @@ void App::hudMinimap() {
             const Vec3 head = q.j.pos + Vec3{0, 0, bots.head(q)}, d = head - camera.eye;
             const float away = std::remainder(std::atan2(d.y, d.x) - yaw, 6.2831853f);
             if (std::fabs(away) < kSight && level.world().sees(camera.eye, head)) radar.seen[k] = time;
+            if (spikeMatch && spikeMatch->spotted(int(k))) radar.seen[k] = time;
             if (time - radar.seen[k] > kStays) continue;
             const AgentBody* a = botRenderer.agents.at(q.agent);
-            drawDot(b, at(q.j.pos), toMap(q.yaw), a ? a->file : "", hex(0xF0384F), 10 * std::sqrt(size));
+            drawDot(b, at(q.j.pos), toMap(q.yaw), a ? a->file : "", hex(0xF0384F), dot);
         }
     }
-    drawDot(b, me, toMap(yaw), agentInUse, hex(0xEFD15C), 10 * std::sqrt(size));
+    if (alive) drawDot(b, me, toMap(yaw), agentInUse, hex(0xEFD15C), dot);
+    if (alive && spikeMatch && spikeMatch->carrier() == SpikeMatch::kPlayer) b.diamond({me.x + dot, me.y - dot}, 4.5f, hex(0xF0D27A));
 }
 
 // One of the players: its face in a drop that points where it looks.
@@ -169,7 +185,7 @@ void App::drawDot(const Brush& b, ImVec2 at, ImVec2 ahead, const std::string& ag
 
 // While the round has not started.
 void App::hudBuyPhase() {
-    if (!drill || deathmatch || drill->wait() <= 0 || !drill->news().text.empty() || ui.shopOpen || !hasClient()) return;
+    if (!drill || (brawl && !brawl->hasRounds()) || drill->wait() <= 0 || !drill->news().text.empty() || ui.shopOpen || !hasClient()) return;
     const Brush b{kit, kit.art, program.client->art};
     HudArt& art = kit.art;
     const float m = art.width() / 2;
@@ -177,7 +193,8 @@ void App::hudBuyPhase() {
     const ImVec2 at{m - kWide / 2, kTop};
     gameHud.drawFrame(at, {kWide, kTall}, hex(0xD5E2EA, .2f));
     art.rect({at.x, kTop + kTall - kFoot}, {kWide, kFoot}, hex(0xFFFFFF, .08f));
-    b.label(HudArt::Medium, 11, {m, 154.5f}, "ROUND " + std::to_string(drill->number() + 1) + " ////// " + (drill->attacks() ? "ATTACKERS" : "DEFENDERS"), hex(0xFFFFFF, .72f), Brush::Middle, 2.6f);
+    b.label(HudArt::Medium, 11, {m, 154.5f}, skirmish ? "ROUND " + std::to_string(skirmish->round()) + " ////// FIRST TO " + std::to_string(Skirmish::kToWin)
+        : "ROUND " + std::to_string(spikeMatch ? spikeMatch->round() : drill->number() + 1) + " ////// " + (drill->attacks() ? "ATTACKERS" : "DEFENDERS"), hex(0xFFFFFF, .72f), Brush::Middle, 2.6f);
     b.label(HudArt::Title, 63 * std::min(1.f, 248 / std::max(art.measure(HudArt::Title, 63, "BUY PHASE").x, 1.f)), {m, 202}, "BUY PHASE", hex(0xFFFFFF, .97f), Brush::Middle);
     const auto& keys = settings.keys.t[ActShop];
     const std::string key = keyName(keys[0] ? keys[0] : keys[1]);
@@ -187,4 +204,9 @@ void App::hudBuyPhase() {
     b.line({{from + press + 9, y - 11.5f}, {from + press + 9 + box, y - 11.5f}, {from + press + 9 + box, y + 11.5f}, {from + press + 9, y + 11.5f}}, hex(0xFFFFFF, .9f), 1.3f, true);
     b.label(HudArt::Medium, 12, {from + press + 9 + box / 2, y}, key, hex(0xFFFFFF, .95f), Brush::Middle);
     b.label(HudArt::Medium, 13, {from + press + 20 + box, y}, "TO BUY", hex(0xFFFFFF, .92f), Brush::Left, 2.8f);
+    if (const std::string says = roundSays(); !says.empty()) {
+        const float wide = art.measure(HudArt::Medium, 12, says, 3).x + 44;
+        gameHud.drawFrame({m - wide / 2, kTop + kTall + 10}, {wide, 30}, hex(0xF0D27A, .22f));
+        b.label(HudArt::Medium, 12, {m, kTop + kTall + 25.5f}, says, hex(0xFFF4C8, .95f), Brush::Middle, 3);
+    }
 }

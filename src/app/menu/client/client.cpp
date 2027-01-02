@@ -3,6 +3,7 @@
 #include "app/app.h"
 #include "app/menu/client/client_parts.h"
 #include "engine/core/safe_file.h"
+#include "game/skirmish/arenas.h"
 #include <algorithm>
 #include <map>
 #include <cmath>
@@ -45,7 +46,8 @@ void Profile::load(const std::filesystem::path& file) {
         else if (what == "more" && !matches.empty()) s >> matches.back().assists >> matches.back().defends >> matches.back().change >> matches.back().rank;
         else if (what == "row" && !matches.empty() && matches.back().rows.size() < 20) {
             Match::Row q;
-            if (s >> q.me >> q.score >> q.kills >> q.deaths >> q.assists >> q.agent >> std::ws && std::getline(s, q.name)) matches.back().rows.push_back(q);
+            int who = 0;  // 1: me; 2: with me
+            if (s >> who >> q.score >> q.kills >> q.deaths >> q.assists >> q.agent >> std::ws && std::getline(s, q.name)) q.me = who == 1, q.ally = who == 2, matches.back().rows.push_back(q);
         }
     }
     xp = std::max(xp, 0l);
@@ -74,7 +76,7 @@ void Profile::save(const std::filesystem::path& file) const {
         out << "\nmatch " << m.when << ' ' << m.won << ' ' << m.lost << ' ' << m.kills << ' ' << m.deaths << ' ' << m.score << ' ' << m.headshots << ' ' << m.agent << ' ' << m.map << ' ' << m.mode;
         out << "\nmore " << m.assists << ' ' << m.defends << ' ' << m.change << ' ' << m.rank;
         if (m.seconds) out << "\nlasted " << m.seconds;
-        for (const Match::Row& q : m.rows) out << "\nrow " << q.me << ' ' << q.score << ' ' << q.kills << ' ' << q.deaths << ' ' << q.assists << ' ' << (q.agent.empty() ? "-" : q.agent) << ' ' << q.name;
+        for (const Match::Row& q : m.rows) out << "\nrow " << (q.ally ? 2 : int(q.me)) << ' ' << q.score << ' ' << q.kills << ' ' << q.deaths << ' ' << q.assists << ' ' << (q.agent.empty() ? "-" : q.agent) << ' ' << q.name;
     }
     out << '\n';
     out.close();
@@ -169,7 +171,7 @@ void App::endMatch() {
     me.xp += scoreboard.kills * 20;
     abilitiesUsed = 0;
     damageDealt = 0;
-    if (score && score->first + score->second > 0 && !(deathmatch && !deathmatch->ended())) {
+    if (score && score->first + score->second > 0 && !(brawl && !brawl->ended())) {
         Profile::Match m;
         m.map = textOf(level.name);
         m.mode = upper(drillTitle);
@@ -181,15 +183,20 @@ void App::endMatch() {
         m.score = m.isDeathmatch() ? scoreboard.kills * 100 : (scoreboard.kills * 205 + m.won * 40) / rounds;
         m.headshots = scoreboard.hits ? 100 * scoreboard.head / scoreboard.hits : 0;
         m.when = long(std::time(nullptr));
-        if (deathmatch) {
-            m.seconds = int(deathmatch->lasted());
-            for (const Deathmatch::Standing& s : deathmatch->table()) {
+        if (brawl) {
+            m.seconds = deathmatch ? int(deathmatch->lasted()) : int(matchTime);
+            auto table = brawl->table();
+            const int shared = deathmatch ? 1 : rounds;  // the score of combat is for each round
+            if (!deathmatch) std::stable_sort(table.begin(), table.end(), [](const auto& a, const auto& b) { return a.score > b.score; });
+            for (Deathmatch::Standing s : table) {
+                s.score /= shared;
                 const bool isMe = s.who < 0;
                 const AgentBody* a = isMe ? nullptr : botRenderer.agents.at(s.agent);
-                m.rows.push_back({isMe ? agentInUse : a ? a->file : "", isMe ? me.name : a ? nameOf(a->file) : "Bot", s.score, s.kills, s.deaths, s.assists, isMe});
+                m.rows.push_back({isMe ? agentInUse : a ? a->file : "", isMe ? me.name : a ? nameOf(a->file) : "Bot", s.score, s.kills, s.deaths, s.assists, isMe, !isMe && spikeMatch && spikeMatch->isMine(s.who)});
                 if (isMe) m.score = s.score, m.assists = s.assists;
             }
             c.summaryTab = 1;
+            c.resultSeen = false;
         }
         me.xp += m.xp();
         m.defends = defends;
@@ -205,7 +212,7 @@ void App::endMatch() {
 
 void App::watchMatch() {
     if (level.isSelect) return stepSelect();
-    if (deathmatch && deathmatch->finished()) return go(L"Menu");
+    if (brawl && brawl->finished()) return go(L"Menu");
     if (!hasClient() || !program.client->going || !drill || !drill->over()) return;
     const auto score = drill->score();
     const int rounds = program.client->going->rounds;
@@ -226,10 +233,14 @@ std::optional<Client::Going> App::findMatch() {
         return c.lastMap = others[c.rng() % others.size()];
     };
     std::vector<std::wstring> maps;
-    if (c.isDeathmatch()) {
+    if (c.isSkirmish()) {
+        for (const Arena& a : kArenas) maps.push_back(a.map);
+        return Client::Going{draw(maps), kSkirmish, c.mode().name, "", false, 0, 1};
+    }
+    if (c.isMatch()) {
         for (const auto& [map, title] : mapNames) maps.push_back(map);
         if (maps.empty()) return std::nullopt;
-        return Client::Going{draw(maps), kDeathmatch, c.mode().name, "", false, 0};
+        return Client::Going{draw(maps), c.isSpikeMatch() ? kSpikeMatch : kDeathmatch, c.mode().name, "", false, 0};
     }
     const SavedDrill* found = nullptr;
     std::map<std::wstring, std::vector<const SavedDrill*>> all;
@@ -270,7 +281,7 @@ void App::pollSearch() {
             return;
         }
         c.found = time;
-        c.intro = !c.isDeathmatch();  // there are no teams
+        c.intro = !c.isMatch() || c.isSpikeMatch();  // there are no teams in the others
         sayClient(ClientArt::MatchFound);
         return;
     }
@@ -298,7 +309,7 @@ void App::drawClient() {
     if (!test.client.empty()) testClient();
     pollSearch();
     if (program.next) return;
-    if (c.result) return c.result->rows.empty() ? clientResult() : clientSummary();
+    if (c.result) return c.result->rows.empty() || (!c.result->isDeathmatch() && !c.resultSeen) ? clientResult() : clientSummary();
     ImGui::PushID("client");
     const bool over = c.picks() || c.choosing || c.found >= 0;
     if (over) ImGui::BeginDisabled();
@@ -366,6 +377,8 @@ void App::testClient() {
         if (what == kTabs[k]) c.screen = Client::Career, c.tab = k;
     if (what == "modes") c.choosing = true, c.openedAt = time - 9;
     if (what == "deathmatch") c.me.mode = 1;
+    if (what == "spike") c.me.mode = 4;
+    if (what == "skirmish") c.me.mode = 5;
     if (what == "custom") c.screen = Client::Custom;
     c.picksCard = what == "cards";
     c.news = what == "news";
@@ -382,6 +395,14 @@ void App::testClient() {
         m.change = 23, m.rank = 7;
         c.result = m;
         c.summaryTab = what == "summary0" ? 0 : what == "summary2" ? 2 : 1;
+    }
+    if (what == "teams") {
+        static const std::array<const char*, 10> kWho{"Wushu", "Wraith", "Killjoy", "Hunter", "Clay", "Sarge", "Breach", "Vampire", "Thorne", "Rift"};
+        Profile::Match m{"Duality", "SPIKE 5V5", "Wushu", 13, 9, 24, 14, 268, 31, 1761580000, 1720, 5};
+        for (int k = 0; k < 10; k++) m.rows.push_back({kWho[size_t(k)], k ? nameOf(kWho[size_t(k)]) : c.me.name, 268 - k * 19, 24 - k * 2, 14 + k % 4, 5 + k % 4, k == 0, k % 2 == 0 && k > 0});
+        m.change = 21, m.rank = 7;
+        c.result = m;
+        c.resultSeen = true;
     }
     static constexpr std::pair<const char*, const char*> kPlayed[]{{"Triad", "Clay"}, {"Infinity", "Clay"}, {"Duality", "Sprinter"}, {"Jam", "Gumshoe"}, {"Ascent", "Sprinter"}, {"Juliett", "Vampire"}};
     for (int k = 0; k < 24; k++)

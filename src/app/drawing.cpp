@@ -8,6 +8,7 @@ void App::renderWorld(bool advance) {
         scene.draw(renderer, view, light);
         if (!level.glass.empty()) glass.draw(renderer, view, level.map.sun);
         if (level.sign) sign.draw(renderer, view, light.exposure, float(time));
+        if (level.arena) renderer.draw(level.blocks, view, light, &level.map.sun);
     }
     else if (rhythm) rhythm->draw(renderer, view, light.exposure);
     else {
@@ -17,6 +18,7 @@ void App::renderWorld(bool advance) {
     if (level.isSelect && stage) stage->draw(renderer, view, light, level.map.sun, level.air.at({0, 0, 120}), scene.reflection(), time);
     botRenderer.highlight.on = settings.outline > 0;
     botRenderer.highlight.color = int(settings.outlineColor);
+    botRenderer.highlight.allies = spikeMatch ? SpikeMatch::kAllies : 0;
     const Vec3& sun = level.map.sun;
     // the built-in rooms reflect what the weapons do
     ID3D11ShaderResourceView* reflection = level.hasMap ? scene.reflection() : weapon.reflection();
@@ -30,13 +32,14 @@ void App::renderWorld(bool advance) {
     spikeView.draw(renderer, spikeFrame);
     drawFinisher(spikeFrame);
     if (usesAbilities()) abilityView.draw(renderer, spikeFrame, *abilities, shown.pos);
-    if (defuse.since >= 0 && weapon.hands && spikeView.isReady() && !editor && !bots.fallen)
+    const bool plants = defuse.since >= 0 && defuse.plants;  // the spike goes to the ground from hands nobody sees
+    if (defuse.since >= 0 && !plants && weapon.hands && spikeView.isReady() && !editor && !bots.fallen)
         spikeView.drawHands(renderer, inHands, *weapon.hands, defuse.since, defuse.leaves,
             spikeHere() ? spikeHere()->progress() : 0);
     else if (abilityInHand() && abilityView.isReady() && weapon.hands && !bots.fallen)
         abilityView.drawHands(renderer, inHands, *weapon.hands, *abilities,
             handsPace, slowly || player.height < settings.mov.height - 1, player.onGround);
-    else if (!editor && !bots.fallen && !level.isMenu) (hand == 2 ? knife : weapon).draw(renderer, view, light, air, sunVisible, sun);
+    else if (!plants && !editor && !bots.fallen && !level.isMenu) (hand == 2 ? knife : weapon).draw(renderer, view, light, air, sunVisible, sun);
     if (usesAbilities() && !bots.fallen) abilityView.drawOver(renderer, spikeFrame);
     renderShowcase(light.exposure);
     const bool raw = Scene::study() > 0 && Scene::study() < 10;

@@ -64,6 +64,7 @@ struct TestOptions {
     std::string strip;  // VAL_STRIP="equip 0.1 0.3 0.5"
     std::string match;
     std::string finisher;  // the one of every weapon
+    double dies = 0;  // when the player falls; 0: never
     int kills = 0;
     std::wstring song;  // beatmap of the rhythm mode
     double songFrom = 0;

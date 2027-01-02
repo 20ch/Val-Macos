@@ -10,6 +10,7 @@ cbuffer C : register(b0) {
     float4 sun;
     float4 light;  // light: sun, ambient, exposure
 };
+cbuffer Eye : register(b2) { float4 bounceEye; };
 
 struct V {
     float4 p : SV_Position;
@@ -43,6 +44,74 @@ float4 ps(V i) : SV_Target {
     float3 base = color.rgb * (1 + color.w * ln);
     float diffuse = saturate(dot(i.n, normalize(sun.xyz)));
     float3 c = base * (diffuse * light.x * float3(1, .95, .85) * 1.6 + light.y * float3(.8, .9, 1) * (.75 + .25 * i.n.z));
+    return float4(c, 1);
+}
+
+// The arenas of the skirmish: what each block is made of (sun.w: 0 concrete, 1 metal, 2 wood), the shadow of the others and how closed the corners are.
+cbuffer Arena : register(b1) { float4 blocks[128]; float4 about; };  // the corners of each one, by pairs; about: to the sun, and how many
+float hashOf(float3 p) { p = frac(p * float3(.1031, .1030, .0973)); p += dot(p, p.yzx + 33.33); return frac((p.x + p.y) * p.z); }
+float grainOf(float3 p) {
+    float3 i = floor(p), f = frac(p);
+    f = f * f * (3 - 2 * f);
+    float2 o = float2(0, 1);
+    return lerp(lerp(lerp(hashOf(i), hashOf(i + o.yxx), f.x), lerp(hashOf(i + o.xyx), hashOf(i + o.yyx), f.x), f.y),
+        lerp(lerp(hashOf(i + o.xxy), hashOf(i + o.yxy), f.x), lerp(hashOf(i + o.xyy), hashOf(i + o.yyy), f.x), f.y), f.z);
+}
+float sunOver(float3 from, float3 dir) {
+    for (int k = 0; k < (int)about.w; k++) {
+        float3 a = (blocks[k * 2].xyz - from) / dir, b = (blocks[k * 2 + 1].xyz - from) / dir, lo = min(a, b), hi = max(a, b);
+        if (min(hi.x, min(hi.y, hi.z)) > max(max(lo.x, max(lo.y, lo.z)), .5)) return 0;
+    }
+    return 1;
+}
+float nearestOf(float3 p) {
+    float least = 1e4;
+    for (int k = 0; k < (int)about.w; k++) least = min(least, length(max(max(blocks[k * 2].xyz - p, p - blocks[k * 2 + 1].xyz), 0)));
+    return least;
+}
+float4 psArena(V i) : SV_Target {
+    float3 n = normalize(i.n);
+    bool side = abs(n.x) > .5, front = abs(n.y) > .5;
+    float2 g = side ? i.w.yz : front ? i.w.xz : i.w.xy, lo = side ? bmin.yz : front ? bmin.xz : bmin.xy, hi = side ? bmax.yz : front ? bmax.xz : bmax.xy;
+    float2 pixel = max(fwidth(g), 1e-4), toEdge = min(g - lo, hi - g);
+    float edge = min(toEdge.x, toEdge.y), px = max(pixel.x, pixel.y);
+    float3 own = color.rgb * color.rgb * 1.3, base = own * (.94 + .1 * grainOf(i.w * .016) + .06 * grainOf(i.w * .11));
+    float gloss = .04;
+    if (sun.w > 1.5) {
+        // planks inside a frame
+        float2 q = g - lo;
+        float board = floor(q.y / 22), gap = abs(frac(q.y / 22) - .5) * 22;
+        base *= .84 + .26 * hashOf(float3(board, bmin.x, bmin.y)) + .1 * (grainOf(float3(q.x * .02, q.y * .35, board)) - .5);
+        base *= lerp(1, .5, saturate((gap - 10.2) / px + .5));
+        if (edge < 11) base = own * (.66 + .1 * grainOf(i.w * .07)) * lerp(1, .55, saturate((edge - 10) / px + .5));
+    } else if (sun.w > .5) {
+        float wave = g.x * .2513;
+        float3 along = side ? float3(0, 1, 0) : float3(1, 0, 0);
+        if (abs(n.z) < .5 && edge > 9) n = normalize(n + along * sin(wave) * .45 * saturate(1.6 - px * .5));
+        base *= edge > 9 ? 1 : .8;
+        gloss = .25;
+    } else {
+        float size = abs(n.z) > .5 ? 200 : 230;
+        float2 cell = floor(g / size + .5), away = (.5 - abs(frac(g / size) - .5)) * size;
+        float seam = min(away.x, away.y);
+        base *= .96 + .08 * hashOf(float3(cell, size));
+        base *= lerp(.62, 1, saturate((seam - 1.1) / px + .5));
+    }
+    // a worn edge catches the light
+    if (abs(n.z) > .5 ? bmin.z > -1 : 1) base *= 1 + .22 * saturate((3 - edge) / max(px, 1) + .5);
+    float3 from = i.w + i.n * 1.2, dir = normalize(about.xyz);
+    float spin = frac(52.9829189 * frac(dot(i.p.xy, float2(.06711056, .00583715)))) * 6.2831853, lit = 0, shade = 0;
+    float facing = saturate(dot(n, dir));
+    if (dot(i.n, dir) > 0)
+        for (int k = 0; k < 4; k++) lit += sunOver(from, normalize(dir + float3(cos(spin + k * 1.5708), sin(spin + k * 1.5708), 0) * (k & 1 ? .012 : .005))) * .25;
+    static const float kReach[3] = { 14, 42, 120 };
+    for (int q = 0; q < 3; q++) shade += saturate(1 - nearestOf(i.w + i.n * kReach[q]) / kReach[q]) * (q == 2 ? .34 : .28);
+    float open = 1 - shade;
+    float3 sky = lerp(float3(.52, .5, .5), float3(.62, .74, .96), .5 + .5 * n.z);
+    float3 c = base * (facing * lit * float3(1.5, 1.34, 1.08) * light.x + sky * open * light.y);
+    float3 eye = normalize(bounceEye.xyz - i.w);
+    c += gloss * pow(saturate(dot(reflect(-dir, n), eye)), 24) * lit * light.x;
+    c += gloss * .5 * sky * pow(1 - saturate(dot(n, eye)), 4) * open;
     return float4(c, 1);
 }
 

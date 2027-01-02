@@ -53,6 +53,11 @@ void App::restartBots() {
     resetParts();
     bots.reset(test.on ? 7u : std::random_device{}());
     if (drill) drill->reset(test.on ? 7u : std::random_device{}());
+    if (brawl && brawl->hasRounds()) {
+        giveBackLoadout();
+        squad = {};
+        standAtStart();
+    }
 }
 
 // Its own key: everything from the start, with the 3, 2, 1.
@@ -113,6 +118,7 @@ void App::backToStart() {
 }
 
 void App::respawn() {
+    if (brawl && brawl->hasRounds()) return nextRound();
     if (deathmatch) {
         // the others go on: only the player comes back, somewhere else
         if (const auto spot = deathmatch->playerSpot()) level.start.pos = spot->pos + Vec3{0, 0, 1}, level.startYaw = spot->yaw;
@@ -299,7 +305,7 @@ void App::seeWounds(const Vec3& eye) {
         if (!w.killed) continue;
         if (narrates())
             if (const AgentBody* a = botRenderer.agents.at(w.agent)) narrator.deathOf(sound, a->file, away, sideOf(w.at, eye));
-        gameHud.killed({fighter(w.byAgent), fighter(w.agent), gunName(w.gun), w.region == Head, w.wall, deathmatch ? deathmatch->streakOf(w.by) : 0}, time);
+        gameHud.killed({fighter(w.byAgent, w.by), fighter(w.agent, w.who), gunName(w.gun), w.region == Head, w.wall, brawl ? brawl->streakOf(w.by) : 0}, time);
     }
     bots.wounds.clear();
 }
@@ -321,16 +327,16 @@ void App::suffer(const Vec3& eye) {
                 if (hasSound) surfaceSounds.impact(sound, touch.kind, touch.surface, std::sqrt(dot(off, off)), sideOf(at, eye));
             }
         if (b.damage <= 0 || life <= 0) continue;
-        if (deathmatch) deathmatch->playerHurt(b.who, std::min(b.damage, life));
+        if (brawl) brawl->playerHurt(b.who, std::min(b.damage, life));
         life -= b.damage;
         player.tag(b.wall ? Tag::ThroughWall : Tag::Bullet);
         measures.damageTaken += b.damage;
         gameHud.hurt(b.from, time);
         if (narrates()) narrator.say(sound, life > 0 ? narration.hurt(b.damage) : narration.died());
         if (life <= 0) {
-            if (deathmatch) {
-                deathmatch->playerKilled(b.who);
-                if (size_t(b.who) < bots.list.size()) bots.list[size_t(b.who)].life = kFullLife;
+            if (brawl) {
+                brawl->playerKilled(b.who);
+                if (deathmatch && size_t(b.who) < bots.list.size()) bots.list[size_t(b.who)].life = kFullLife;
             }
             die(b.region, d * (-1 / n));
             chatDeath(b);

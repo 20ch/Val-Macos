@@ -133,7 +133,9 @@ void HudArt::use(std::shared_ptr<const HudPack> pack) {
 
 const HudImage* HudArt::find(const std::string& name) const {
     if (!pack_) return nullptr;
-    const auto i = pack_->images.find(name);
+    if (const auto i = pack_->images.find(name); i != pack_->images.end()) return &i->second;
+    // the arenas are up in the sky of the skins range
+    const auto i = name.starts_with("mode:Arena") ? pack_->images.find("mode:Skins") : pack_->images.end();
     return i == pack_->images.end() ? nullptr : &i->second;
 }
 

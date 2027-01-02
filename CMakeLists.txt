@@ -51,6 +51,7 @@ add_library(val_rules STATIC
   src/game/rhythm/spectrum.cpp
   src/game/settings/keys.cpp
   src/game/spike/spike.cpp
+  src/game/skirmish/skirmish.cpp
   src/game/spike_match/spike_match.cpp
   src/game/settings/settings.cpp
   src/game/ui/chat_log.cpp
@@ -93,6 +94,7 @@ add_library(val_game STATIC
   src/game/bots/bot_renderer.cpp
   src/game/spike/spike_view.cpp
   src/game/maps/level.cpp
+  src/game/skirmish/arenas.cpp
   src/game/modes/game_mode.cpp
   src/game/ui/countdown.cpp
   src/game/ui/kill_banner.cpp
@@ -169,6 +171,7 @@ add_executable(Val-Macos WIN32
   src/app/spike_play.cpp
   src/app/main.cpp
   src/app/narration.cpp
+  src/app/rounds.cpp
   src/app/options.cpp
   src/app/refresher.cpp
   src/app/rhythm/hit_sounds.cpp

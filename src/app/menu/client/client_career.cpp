@@ -228,8 +228,10 @@ void App::careerHistory() {
     kit.border({501, 231}, {860, 753 + tall}, hex(0x3A3F55, .7f));
     art.rect({505, 235}, {852, 42}, hex(0x1A1E28, .8f));
     std::vector<std::string> kinds{"ALL MODES"};
-    for (const Client::Mode& q : Client::kModes)
-        if (!q.place) kinds.push_back(q.name);
+    std::vector<int> modes{-1};
+    for (size_t k = 0; k < Client::kModes.size(); k++)
+        if (!Client::kModes[k].place) kinds.push_back(Client::kModes[k].name), modes.push_back(int(k));
+    c.filter = std::min(c.filter, int(kinds.size()) - 1);
     if (kit.zone("kind", {509, 240}, {296, 32})) c.filter = (c.filter + 1) % int(kinds.size());
     art.rect({509, 240}, {296, 32}, hex(0x343843, .95f));
     if (const float w = kit.warm(); w > .01f) art.rect({509, 240}, {296, 32}, hex(0xECE8E1, .1f * w));
@@ -245,7 +247,7 @@ void App::careerHistory() {
 
     std::vector<const Profile::Match*> shown;
     for (const Profile::Match& q : c.me.matches)
-        if ((!c.filter || q.isDeathmatch() == (c.filter == 2)) && (!onlyBest || q.isWin())) shown.push_back(&q);
+        if ((!c.filter || q.kind() == modes[size_t(c.filter)]) && (!onlyBest || q.isWin())) shown.push_back(&q);
     const float end = 983 + tall;
     if (shown.empty()) b.label(HudArt::Medium, 12, {931, 560}, "Your matches will be here.", hex(0xECE8E1, .5f), Brush::Middle);
     kit.beginArea("matches", {505, 283}, {846, end - 283});
@@ -268,7 +270,7 @@ void App::careerHistory() {
         if (w > .01f) art.rect(at, {kWide, kTall}, hex(0xFFFFFF, .07f * w));
         art.rect(at, {3.5f, kTall}, hex(tint));
         art.image(art.find("face:" + q.agent), {at.x + 1, at.y}, {kTall, kTall});
-        b.picture(q.isDeathmatch() ? "mode:deathmatch" : "mode:drills", {at.x + 106, at.y + 15}, {44, 44});
+        b.picture(std::string("mode:") + Client::kModes[size_t(q.kind())].id, {at.x + 106, at.y + 15}, {44, 44});
         b.label(HudArt::Medium, 9.8f, {at.x + 176, at.y + 19.5f}, "KDA", hex(0xECE8E1, .45f), Brush::Left, .2f);
         b.label(HudArt::Medium, 11.3f, {at.x + 176, at.y + 37.5f}, std::to_string(q.kills) + " / " + std::to_string(q.deaths) + " / " + std::to_string(q.assists), kCream, Brush::Left, .4f);
         const std::string score = std::to_string(q.score);

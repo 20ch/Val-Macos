@@ -1,4 +1,5 @@
 #include "game/maps/level.h"
+#include "game/skirmish/arenas.h"
 #include "engine/assets/puddles.h"
 #include <cmath>
 #include <filesystem>
@@ -81,6 +82,23 @@ namespace {
         level.screen = WallScreen{{front, 0, eye}, half * 2, {2000, 0, 440}, 2720, ground};
     }
 
+    // An arena of the skirmish, up in the sky of the skins map.
+    void arenaRoom(Level& level, int which, unsigned seed) {
+        ArenaPlan plan = planArena(which, seed);
+        level.isBackdrop = true;
+        level.file = std::filesystem::path(level.file).replace_filename(L"Sky.map").wstring();
+        level.blocks = std::move(plan.blocks);
+        level.arena = plan.ends;
+        level.start.pos = plan.ends[0] + Vec3{0, 0, 1};
+        level.skyColor = Vec3{.33f, .42f, .62f};
+        level.map.sun = {-.6869f, .3760f, .6219f};
+        // nobody leaves by jumping from the crates
+        constexpr float thick = 40, over = 3000;
+        const Box& floor = level.blocks[0].box;
+        level.playerWalls = {{{floor.min.x - thick, floor.min.y, 0}, {floor.min.x, floor.max.y, over}}, {{floor.max.x, floor.min.y, 0}, {floor.max.x + thick, floor.max.y, over}},
+            {{floor.min.x, floor.min.y - thick, 0}, {floor.max.x, floor.min.y, over}}, {{floor.min.x, floor.max.y, 0}, {floor.max.x, floor.max.y + thick, over}}};
+    }
+
     // Turns the sky so that the big islands and the golden clouds stay behind the bots, with the sun at their side.
     void placeSky(MapCpu& sky) {
         const float a = -45 * .0174532925f, c = std::cos(a), s = std::sin(a);
@@ -104,7 +122,7 @@ namespace {
     constexpr BuiltIn kBuiltIns[] = {{L"Menu", menuSky}, {L"Select", agentPlace}, {L"Skins", skinsRange}, {L"Rhythm", rhythmRoom}};
 }
 
-void buildLevel(Level& level, const std::wstring& request) {
+void buildLevel(Level& level, const std::wstring& request, unsigned seed) {
     level.file = request;
     level.name = std::filesystem::path(request).stem().wstring();
     void (*build)(Level&) = trainingRoom;
@@ -114,7 +132,8 @@ void buildLevel(Level& level, const std::wstring& request) {
             build = b.build;
             isRoom = true;
         }
-    build(level);
+    if (const int arena = arenaOf(level.name); arena >= 0) arenaRoom(level, arena, seed), isRoom = true;
+    else build(level);
     if (isRoom && !level.isBackdrop && !level.isSelect) level.file.clear();
     for (const Block& b : level.blocks) level.blocksWorld.add(b.box, 0, b.surface);
     for (const Box& b : level.playerWalls) level.blocksWorld.add(b, 1);

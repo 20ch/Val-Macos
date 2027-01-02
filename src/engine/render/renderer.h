@@ -52,7 +52,8 @@ public:
     float windowWidth() const { return float(windowW_); }
     float windowHeight() const { return float(windowH_); }
     bool isStretched() const { return screenW_ != windowW_ || screenH_ != windowH_; }
-    void draw(const std::vector<Block>& blocks, const Camera& cam, const Light& light);
+    // over: what is already drawn, with the look of the arenas and the sun from there
+    void draw(const std::vector<Block>& blocks, const Camera& cam, const Light& light, const Vec3* over = nullptr);
     bool targets();  // clears and binds the work image, in linear light
     enum class Finish { Game, Raw, Soft };  // tone curve: of the game, none (studies) or the long one of the rhythm mode
     // the tone curve and copy to the window; after this, only the interface
@@ -127,7 +128,8 @@ private:
     bool stretchesWorld_ = false, letterbox_ = false;
     P<ID3D11RenderTargetView> rtvPlain_;  // the finished world, for the look
     P<ID3D11ShaderResourceView> srvPlain_;
-    P<ID3D11PixelShader> psLook_;
+    P<ID3D11PixelShader> psLook_, psArena_;
+    P<ID3D11Buffer> arena_, arenaEye_;
     bool tearing_ = false, noHalo_ = false;  // noHalo_: this frame has something without halo
     std::string error_;
 };

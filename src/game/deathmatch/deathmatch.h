@@ -33,6 +33,10 @@ public:
     float lasted() const { return kSeconds - left_; }
     struct Spot { Vec3 pos; float yaw = 0; };
     std::optional<Spot> playerSpot();  // where the player comes back
+    // The matches in rounds: where the player starts the one being played, and the one after it.
+    virtual bool hasRounds() const { return false; }
+    virtual Spot start() const { return {}; }
+    virtual void nextRound() {}
     bool finished() const { return ended_ && sinceEnd_ > kShown; }
     bool ended() const { return ended_; }
     size_t spots() const { return spots_.size(); }

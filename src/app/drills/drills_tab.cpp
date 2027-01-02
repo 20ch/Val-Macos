@@ -7,14 +7,16 @@
 
 // Only in a map of the game.
 bool App::takesDrills() const {
-    return !deathmatch && level.hasMap && !level.isBackdrop && !level.isSkinsRange && !rhythm;
+    return !brawl && level.hasMap && !level.isBackdrop && !level.isSkinsRange && !rhythm;
 }
 
 std::filesystem::path App::drillsFolder() const { return dataFolder.parent_path() / L"drills"; }
 
 // The rules of the match change to those of what is open now: a drill, the editor or the map as it was.
 void App::changeMatch(const DrillPlan* plan) {
-    deathmatch = nullptr;
+    brawl = deathmatch = nullptr;
+    spikeMatch = nullptr;
+    skirmish = nullptr;
     if (!plan) return enterMatch({}, "");
     enterMatch(plan->defense ? DefenseDrill::place(*plan) : AttackDrill::place(*plan), plan->fullTitle());
 }
@@ -67,7 +69,9 @@ void App::playDeathmatch() {
     DrillPlace place = Deathmatch::place(others);
     place.start = level.start.pos;
     if (const auto spot = match->playerSpot()) place.start = spot->pos, place.yaw = spot->yaw;
-    deathmatch = match.get();
+    spikeMatch = nullptr;
+    skirmish = nullptr;
+    brawl = deathmatch = match.get();
     drill = std::move(match);
     enterMatch(place, "Deathmatch");
     ui.menuOpen = ui.shopOpen = false;

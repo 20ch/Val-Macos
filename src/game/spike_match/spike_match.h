@@ -32,6 +32,7 @@ public:
     // The spike before it is planted: who has it, or where it lies.
     int carrier() const { return carrier_; }
     std::optional<Vec3> dropped() const { return carrier_ == kNobody && !spike_ ? std::optional(dropped_) : std::nullopt; }
+    void drop(const Vec3& at);  // the player leaves it on the ground
     bool canPlant(const Vec3& feet) const;  // of the player, who has it
     void plant() { asksPlant_ = true; }  // on every step the player holds the key
     float planting() const { return planter_ == kPlayer ? planting_ : 0; }
@@ -42,12 +43,18 @@ public:
     void take(int who);
     int taken() const { return taken_; }
 
-    Spot start() const;  // of the player, in this round
-    void nextRound();
+    bool spotted(int who) const;  // somebody of the team sees that enemy
+    bool hasRounds() const override { return true; }
+    Spot start() const override;
+    void nextRound() override;
+
+    std::optional<Spot> forced;  // tests: the player starts there, whatever its side
+    std::optional<bool> first;   // the same: whether it attacks first
 
     void reset(unsigned seed) override;
     void playerDied() override;
     void playerBack() override;
+    Command steer(Command c) const override { return phase_ == Phase::Buy && !ended_ ? c : Deathmatch::steer(c); }  // around its start while it buys
     void confine(Player& p) override;
     void struck(size_t which, int by, float taken, bool killed) override;
     void tick(float dt) override;
@@ -102,7 +109,8 @@ private:
     size_t target_ = 0;  // the site of this round
     int carrier_ = kNobody, planter_ = kNobody, defuser_ = kNobody, taken_ = kNobody;
     float planting_ = 0, calm_ = 0;
-    Vec3 dropped_, plantAt_;
+    Vec3 dropped_, plantAt_, inside_;  // inside_: the last place of the player behind the barrier of its start
+    float refuses_ = 0;  // seconds until the player may take again what it dropped
     float plantYaw_ = 0;
     float alarm_[4]{99, 99, 99, 99};  // seconds since the enemy was seen near each site
 };

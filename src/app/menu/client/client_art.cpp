@@ -35,8 +35,12 @@ bool ClientArt::read(ID3D11Device* d, const std::filesystem::path& file, std::st
 }
 
 const HudImage* ClientArt::find(const std::string& name) const {
-    const auto i = images_.find(name);
-    return i == images_.end() ? nullptr : &i->second;
+    if (const auto i = images_.find(name); i != images_.end()) return &i->second;
+    // until an older file is read again
+    for (const auto& [id, other] : {std::pair{":spike", ":drills"}, {":skirmish", ":deathmatch"}})
+        if (const size_t at = name.find(id); at != name.npos && at + std::strlen(id) == name.size())
+            if (const auto i = images_.find(name.substr(0, at) + other); i != images_.end()) return &i->second;
+    return nullptr;
 }
 
 const std::string& ClientArt::text(const std::string& name) const {

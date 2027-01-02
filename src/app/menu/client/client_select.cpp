@@ -112,7 +112,7 @@ void App::stepSelect() {
     // its arrival is seen for a while, and the others are ready meanwhile
     constexpr double kSeen = 7;
     if (chosen.lockedAt >= 0 && !handsLoad.valid() && time - chosen.lockedAt > kSeen && c.going) {
-        program.client->intro = !c.isDeathmatch();
+        program.client->intro = !c.isMatch() || c.isSpikeMatch();
         go(c.going->map, c.going->drill);
     }
 }

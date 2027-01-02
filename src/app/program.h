@@ -25,7 +25,8 @@ struct BuddyList {
     const std::string& title(const std::string& name) const;
 };
 
-inline constexpr const char* kDeathmatch = "deathmatch";  // in the place of a drill, in Next and in VAL_DRILL
+// in the place of a drill, in Next and in VAL_DRILL
+inline constexpr const char *kDeathmatch = "deathmatch", *kSpikeMatch = "spike", *kSkirmish = "skirmish";
 
 struct Program {
     HWND window = nullptr;

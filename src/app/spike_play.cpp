@@ -18,9 +18,12 @@ void App::pollSpike() {
         if (r) readingSpike = false;
         if (r == 2) spikeError = "could not be read from the game";
     }
-    if (spikeView.isReady() || readingSpike || !spikeError.empty() || !hasWeapons || !(spikeHere() || editor)) return;
+    if (spikeView.isReady() || readingSpike || !spikeError.empty() || !hasWeapons || !(spikeHere() || editor || wantsSpikeMatch)) return;
     if (!isCurrent(spikeFile, SpikeView::kVersion)) readingSpike = spikeReader.init({"spike", textOf(spikeFile)});
-    else if (spikeView.init(renderer, spikeFile, spikeError)) botRenderer.defuser = spikeView.defuser();
+    else if (spikeView.init(renderer, spikeFile, spikeError)) {
+        botRenderer.defuser = spikeView.defuser();
+        if (wantsSpikeMatch) playSpikeMatch();
+    }
 }
 
 bool App::canDefuse() {
@@ -28,23 +31,25 @@ bool App::canDefuse() {
     return s && !s->ours() && s->state() == Spike::Planted && alive && player.onGround && !drill->holds() && s->reaches(player.pos);
 }
 
-// Before each step of the movement: whoever is defusing stays crouched where it is.
+// Before each step of the movement: whoever is planting or defusing stays crouched where it is.
 void App::holdDefuse(Command& c) {
-    if (!valid[ActSpike] || ui.shopOpen || defuse.leaves >= 0 || !canDefuse()) {
+    const bool plants = spikeMatch && alive && player.onGround && !drill->holds() && spikeMatch->canPlant(player.pos);
+    if (!valid[ActSpike] || ui.shopOpen || defuse.leaves >= 0 || (!plants && !canDefuse())) {
         letDefuse();
         return;
     }
     if (defuse.since < 0) {
         defuse.since = 0;
+        defuse.plants = plants;
         (hand == 2 ? knife : weapon).store(sound);
         if (settings.autoEquip > 0) pickStrongest();
-        if (narrates()) narrator.say(sound, narration.defuse(spikeHere()->left()));
+        if (!plants && narrates()) narrator.say(sound, narration.defuse(spikeHere()->left()));
     }
     defuse.since += kStep;
     c.forward = c.side = 0;
     c.jump = false;
     c.crouch = true;
-    spikeHere()->hold(Spike::kPlayer);
+    plants ? spikeMatch->plant() : spikeHere()->hold(Spike::kPlayer);
 }
 
 // The defuser goes down before the weapon comes back.
@@ -91,11 +96,16 @@ void App::feelExplosion() {
 
 void App::seeSpike(bool runs) {
     if (editor && editor->plan.spike) spikeView.show(*editor->plan.spike);
+    else if (const auto lies = spikeMatch ? spikeMatch->dropped() : std::nullopt) spikeView.show({*lies, 0, Spike::kFuse});
     else spikeView.update(spikeHere(), runs, hasSound ? &sound : nullptr, spikeEar());
 }
 
 void App::hudSpike() {
-    if (const bool defuses = defuse.since >= 0 && defuse.leaves < 0; defuses || canDefuse()) {
+    const bool holdsIt = defuse.since >= 0 && defuse.leaves < 0;
+    const auto& spikeKeys = settings.keys.t[ActSpike];
+    if (spikeMatch && (holdsIt ? defuse.plants : alive && !drill->holds() && spikeMatch->canPlant(player.pos)))
+        return gameHud.drawDefuse(spikeKeys[0] ? spikeKeys[0] : spikeKeys[1], holdsIt ? spikeMatch->planting() / SpikeMatch::kPlant : -1, true);
+    if (const bool defuses = holdsIt && !defuse.plants; defuses || canDefuse()) {
         const auto& keys = settings.keys.t[ActSpike];
         gameHud.drawDefuse(keys[0] ? keys[0] : keys[1], defuses ? spikeHere()->progress() / Spike::kDefuse : -1);
     }

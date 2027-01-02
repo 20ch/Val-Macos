@@ -41,7 +41,7 @@ void App::drawHud() {
         hudBuyPhase();
         gameHud.drawVersion(options.version);
         hudChat();
-        if (valid[ActScoreboard] || (deathmatch && deathmatch->ended())) hudBoard();
+        if (valid[ActScoreboard] || (brawl && brawl->ended())) hudBoard();
         hudSprays();
     }
     if (botsActive() && settings.botsHitboxes > 0) hudHitboxes();
@@ -86,10 +86,11 @@ std::string App::nameOf(const std::string& file) const {
     return file;
 }
 
-GameHud::Fighter App::fighter(int agent) const {
-    if (agent < 0) return {"Me", agentInUse, true};
+GameHud::Fighter App::fighter(int agent, int who) const {
+    if (agent < 0 && who < 0) return {"Me", agentInUse, true};
+    const bool ally = spikeMatch && who >= 0 && spikeMatch->isMine(who);
     const AgentBody* a = botRenderer.agents.at(agent);
-    return a ? GameHud::Fighter{nameOf(a->file), a->file} : GameHud::Fighter{"Bot", ""};
+    return a ? GameHud::Fighter{nameOf(a->file), a->file, false, ally} : GameHud::Fighter{"Bot", "", false, ally};
 }
 
 std::pair<float, float> App::lifeAndArmor() const {
@@ -121,7 +122,8 @@ void App::hudGame() {
         const Skin* skin = skinInUse[name].empty() ? nullptr : findSkin(name, skinInUse[name]);
         items[k] = {name, k < 2 ? capitals(name) : "MELEE", skin ? capitals(skin->name) : "", keyName(keys[0] ? keys[0] : keys[1])};
     }
-    gameHud.drawInventory(items, hand);
+    if (alive || !spikeMatch) gameHud.drawInventory(items, hand);
+    hudSquad();
     if (parts.count() || !level.map.ropes.empty()) hudUse();
     hudSpike();
     gameHud.drawKills();
@@ -166,8 +168,8 @@ void App::hudHitboxes() {
 // The score of each mode: kills against deaths, kills against who got to the center, or the combo against the misses.
 void App::hudTop() {
     GameHud::Top top;
-    if (alive) top.mine.alive = {agentInUse};
-    top.life = lifeAndArmor().first / 100;
+    if (alive) top.mine.alive = {agentInUse}, top.mine.life = {lifeAndArmor().first / 100};
+    top.me = alive;
     top.clock = matchTime;
     top.now = time;
     if (usesAbilities() && alive)
@@ -187,8 +189,14 @@ void App::hudTop() {
             for (const Deathmatch::Standing& s : deathmatch->table())
                 if (const AgentBody* a = s.who >= 0 ? botRenderer.agents.at(s.agent) : nullptr; a && top.theirs.alive.empty()) top.theirs.alive.push_back(a->file);
         } else if (botsActive())
-            for (const Bot& b : bots.list)
-                if (const AgentBody* a = b.alive ? botRenderer.agents.at(b.agent) : nullptr) top.theirs.alive.push_back(a->file);
+            for (size_t k = 0; k < bots.list.size(); k++) {
+                const Bot& b = bots.list[k];
+                const AgentBody* a = b.alive ? botRenderer.agents.at(b.agent) : nullptr;
+                if (!a) continue;
+                const bool ally = spikeMatch && spikeMatch->isMine(int(k));
+                (ally ? top.mine : top.theirs).alive.push_back(a->file);
+                if (ally) top.mine.life.push_back(b.life / kFullLife);
+            }
     }
     if (drill) {
         if (const auto score = drill->score()) std::tie(top.mine.score, top.theirs.score) = *score;
@@ -196,7 +204,7 @@ void App::hudTop() {
     }
     if (const Spike* s = spikeHere()) top.spike = s->state() == Spike::Planted && drill->wait() <= 0;
     // the free game of a map starts where the defenders do
-    if (deathmatch) top.role = GameHud::Role::None;
+    if (deathmatch || skirmish) top.role = GameHud::Role::None;
     else if (drill ? !drill->attacks() : level.hasMap && !level.isBackdrop) top.role = GameHud::Role::Defender;
     else if (drill) top.role = GameHud::Role::Attacker;
     gameHud.drawTop(top);
@@ -210,6 +218,7 @@ void App::hudBoard() {
     const auto text = [](int n) { return std::to_string(n); };
     GameHud::Board board{agentInUse, nameOf(agentInUse), level.name.empty() ? "" : "[ " + textOf(level.name) + " ]", alive, {}};
     const Scoreboard& s = scoreboard;
+    if (spikeMatch) return hudTeams();
     if (rhythm) {
         const RhythmStage::Standing r = rhythm->standing();
         char accuracy[16];

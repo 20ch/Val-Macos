@@ -52,12 +52,12 @@ void GameHud::drawTop(const Top& top) {
         // the ones alive, from the middle of the screen outwards
         for (size_t k = 0; k < std::min(team.alive.size(), kSeats); k++) {
             const float x = 207 + 67.2f * float(k);
-            if (!enemy) drawUltimate(top, at(x + .6f, 44));
+            if (!enemy && k == 0 && top.me) drawUltimate(top, at(x + .6f, 44));
             art.image(art.find("face:" + team.alive[k]), {at(x + 2.6f, 40), 29.7f}, {40, 40});
             art.image("top_life", {at(x + .6f, 44), 74}, {44, 10}, kWhite.faded(.25f));
-            if (enemy) continue;  // their life is not known
+            if (enemy || k >= team.life.size()) continue;  // their life is not known
             art.image("top_life", {at(x + .6f, 44), 74}, {44, 10}, kWhite.faded(.5f));
-            art.part("top_life", {at(x + 2.6f, 40), 76}, {40, 6}, top.life, top.life < .5f ? kLow : kWhite.faded(.9f));
+            art.part("top_life", {at(x + 2.6f, 40), 76}, {40, 6}, team.life[k], team.life[k] < .5f ? kLow : kWhite.faded(.9f));
         }
         if (top.role != Role::None && team.alive.size() <= kSeats)
             art.image((top.role == Role::Attacker) != enemy ? "attackers" : "defenders", {at(533, 20), 40}, {20, 20}, bar.faded(2));
@@ -154,6 +154,45 @@ void GameHud::drawStandings(const std::vector<Standing>& rows, const std::string
     }
     art.rect({left, top + tall - kFoot}, {kWidth, kFoot}, kBoard);
     art.centered(HudArt::Regular, 9, {left + kWidth / 2, top + tall - kFoot / 2}, place, kWhite, kNone, kTitleSpacing);
+}
+
+void GameHud::drawTeams(const std::vector<TeamRow>& mine, const std::vector<TeamRow>& theirs, int won, int lost, bool attacks, const std::string& place) {
+    constexpr float kWidth = 900, kHead = 26, kCard = 36, kGap = 2, kApart = 16, kFoot = 22, kScore = 74;
+    constexpr HudColor kOurs{.0931f, .7305f, .552f}, kOthers{.8745f, .1259f, .1141f};
+    const float tall = (kHead + kApart) * 2 + (kCard + kGap) * float(mine.size() + theirs.size()) + kFoot, left = art.width() / 2 - kWidth / 2;
+    float y = 560 - tall / 2;
+    static constexpr std::pair<const char*, float> kColumns[]{{"AVG COMBAT SCORE", 520}, {"K", 618}, {"D", 666}, {"A", 714}, {"LOADOUT", 820}};
+    art.blur({left, y}, {kWidth, tall}, 6);
+    for (const bool enemy : {false, true}) {
+        const auto& rows = enemy ? theirs : mine;
+        const HudColor team = enemy ? kOthers : kOurs;
+        art.rect({left, y}, {kWidth, kHead}, kBoard);
+        art.rect({left, y + kHead - 2}, {kWidth, 2}, team);
+        art.centered(HudArt::Title, 17, {left + kScore / 2, y + kHead / 2}, std::to_string(enemy ? lost : won), team);
+        const char* side = attacks != enemy ? "ATTACKERS" : "DEFENDERS";
+        art.centered(HudArt::Medium, 9, {left + kScore + 20 + art.measure(HudArt::Medium, 9, side, kTitleSpacing).x / 2, y + kHead / 2}, side, kWhite, kNone, kTitleSpacing);
+        for (const auto& [name, x] : kColumns) art.centered(HudArt::Medium, 9, {left + x, y + kHead / 2}, name, kWhite, kNone, kTitleSpacing);
+        y += kHead;
+        for (const TeamRow& r : rows) {
+            const float middle = y + kCard / 2, shown = r.alive ? 1 : .45f;
+            const HudColor text = (r.me ? kMe : kText).faded(shown);
+            art.rect({left, y}, {kWidth, kCard}, team.faded(r.me ? .5f : .26f * (.5f + .5f * shown)));
+            art.rect({left, y}, {3, kCard}, r.me ? kMe : team);
+            art.image(art.find("face:" + r.face), {left + 20, y}, {kCard, kCard}, kWhite.faded(shown));
+            art.centered(HudArt::Medium, 12, {left + kScore + 20 + art.measure(HudArt::Medium, 12, r.name).x / 2, middle}, r.name, text);
+            if (r.spike) art.image("spike_planted", {left + 400, middle - 14}, {28, 28});
+            const int values[]{r.score, r.kills, r.deaths, r.assists};
+            for (size_t c = 0; c < 4; c++) art.centered(HudArt::Medium, 12, {left + kColumns[c].second, middle}, std::to_string(values[c]), text);
+            if (const HudImage* gun = r.weapon.empty() ? nullptr : art.find("gun:" + r.weapon)) {
+                const float s = std::min(120 / gun->w, 24 / gun->h);
+                art.image(gun, {left + 820 - gun->w * s / 2, middle - gun->h * s / 2}, {gun->w * s, gun->h * s}, kWhite.faded(.85f * shown));
+            }
+            y += kCard + kGap;
+        }
+        y += kApart;
+    }
+    art.rect({left, y}, {kWidth, kFoot}, kBoard);
+    art.centered(HudArt::Regular, 9, {left + kWidth / 2, y + kFoot / 2}, place, kWhite, kNone, kTitleSpacing);
 }
 
 // The version of the client, in the corner of the screen

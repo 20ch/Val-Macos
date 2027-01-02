@@ -22,7 +22,8 @@
 #include "game/audio/narrator.h"
 #include "game/audio/surface_sounds.h"
 #include "game/bots/bot_renderer.h"
-#include "game/deathmatch/deathmatch.h"
+#include "game/skirmish/skirmish.h"
+#include "game/spike_match/spike_match.h"
 #include "game/drills/drill.h"
 #include "game/modes/scoreboard.h"
 #include "game/player/rope.h"
@@ -182,6 +183,31 @@ private:
     void seeSpike(bool runs);
     void hudSpike();
 
+    // rounds.cpp: the matches in rounds
+    void playSpikeMatch();
+    void playSkirmish();
+    void standAtStart();
+    void nextRound();
+    void giveBackLoadout();
+    const Bot* watched();
+    void watchSquad();
+    void squadKeys();
+    void takeOver(int who);
+    void hudSquad();
+    void hudWatched();
+    void hudTeams();
+    std::string roundSays() const;
+    void roundsRows();
+    struct Squad {
+        int who = -1;  // the ally being watched
+        bool smooth = false, seen = false, took = false;
+        float yaw = 0, tilt = 0;
+        Camera camera;  // the last one
+        std::array<std::string, 2> loadout;  // what the player had before taking an ally
+        int hand = 0;
+    } squad;
+    bool wantsSpikeMatch = false;  // it starts as soon as the spike is read
+
     // abilities.cpp
     bool usesAbilities() const;
     bool abilityInHand() const;  // the weapon is away
@@ -240,7 +266,7 @@ private:
     std::string nameOf(const std::string& agentFile) const;
     void seeWounds(const Vec3& eye);  // what the bots do to each other
     void hitEffect(const Hit& hit, const Vec3& at, const Vec3& dir, float falloff);  // blood or sparks, which follow the body
-    GameHud::Fighter fighter(int agent) const;  // of a bot; -1: the player
+    GameHud::Fighter fighter(int agent, int who = -1) const;  // of a bot, and its place in the list; -1: the player
     void hudInfo();
     bool weaponInHand() const { return weapon.ready() && hand != 2 && defuse.since < 0 && !abilityInHand(); }
 
@@ -410,6 +436,7 @@ private:
     void changeMatch(const DrillPlan* plan);
     void enterMatch(std::optional<DrillPlace> place, const std::string& title);
     void playDeathmatch();
+    bool playMatch(const std::filesystem::path& what);  // false: it is none of the matches, but a drill
     void deathmatchRows();
     void playDrill(const std::filesystem::path& file);
     void editDrill(const std::filesystem::path& file);
@@ -464,7 +491,10 @@ private:
     Glass glass;
     std::unique_ptr<RhythmStage> rhythm;  // only in the rhythm room
     std::unique_ptr<Drill> drill;  // only in a drill of a map
-    Deathmatch* deathmatch = nullptr;  // the same, when that is what is played
+    // The same, when that is what is played. brawl: any of the other three
+    Deathmatch *brawl = nullptr, *deathmatch = nullptr;
+    SpikeMatch* spikeMatch = nullptr;
+    Skirmish* skirmish = nullptr;
     std::string drillTitle, drillNotice;
     double drillNoticeAt = 0, drillSharedAt = -9;
     DrillPlan importedDrill;
@@ -599,6 +629,7 @@ private:
     bool readingSpike = false;
     struct Defuse {
         float since = -1, leaves = -1;  // seconds since it began and since it was let go; below 0: no
+        bool plants = false;
     } defuse;
 
     // The abilities of the agent in use; null: it has none yet.
@@ -621,6 +652,7 @@ private:
     Narration narration;
     Narrator narrator;
     GameReader voicesReader;
+    bool plantTold = false;  // the spike of this round was already announced
     bool narrated = false, toldWin = false;  // narrated: in the last frame
     bool readingVoices = false, voicesAsked = false, waitsToStart = true;  // waitsToStart: the round that is about to begin has no line yet
 

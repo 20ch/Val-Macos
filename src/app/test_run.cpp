@@ -173,6 +173,10 @@ void App::testSequence() {
     size_t n = 0;
     char left[16];
     if (!getenv_s(&n, left, "VAL_LIFE") && n) life = float(std::atof(left));
+    if (test.dies > 0 && elapsed() > test.dies && life > 0 && std::exchange(test.dies, 0) > 0) {
+        life = 0;
+        die(Body, {1, 0, 0});
+    }
     if (testStep < test.sequence.size() && elapsed() > test.sequence[testStep].second)
         (hand == 2 ? knife : weapon).test(test.sequence[testStep++].first.c_str());
 }

@@ -38,6 +38,9 @@ void App::narrate() {
         const Spike* s = spikeHere();
         narrator.say(sound, s ? narration.planted(s->ours()) : narration.start(false, score ? score->first - score->second : 0));
     }
+    // planted in the middle of the round
+    if (const Spike* s = spikeMatch ? spikeHere() : nullptr; std::exchange(plantTold, s != nullptr) != (s != nullptr) && s && s->state() == Spike::Planted)
+        narrator.say(sound, narration.planted(s->ours()));
     if (const Spike* s = spikeHere(); s && s->state() == (s->ours() ? Spike::Exploded : Spike::Defused) && !std::exchange(toldWin, true) && !bots.fallen)
         narrator.say(sound, narration.wonBySpike(!s->ours(), drill->remaining()));
     // whoever the explosion kills is no news

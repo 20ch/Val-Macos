@@ -834,7 +834,7 @@ std::vector<Vec3> Bots::blast(const Vec3& center, float radius) {
         if (!b.alive || norm(d) > radius) continue;
         Hit h;
         h.damage = b.life;
-        hurt(b, h, d);
+        hurt(b, h, d, -2);  // nobody did it
         b.dissolves = true;
         n.push_back(b.j.pos + Vec3{0, 0, b.j.height / 2});
     }

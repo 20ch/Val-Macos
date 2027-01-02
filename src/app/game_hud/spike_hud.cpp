@@ -1,9 +1,10 @@
-// What the screen says to whoever can defuse the spike (DefusedtUsableHUDComponent). Where it stands on the screen is ours.
+// What the screen says to whoever can defuse the spike or plant it (DefusedtUsableHUDComponent). Where it stands on the screen is ours.
 #include "app/game_hud/game_hud.h"
 #include "app/game_hud/key_icon.h"
 #include <algorithm>
 
-void GameHud::drawDefuse(int key, float progress) {
+void GameHud::drawDefuse(int key, float progress, bool plants) {
+    const char *use = plants ? "TO PLANT THE SPIKE" : "TO DEFUSE", *doing = plants ? "PLANTING" : "DEFUSING";
     constexpr HudColor kWhite{};
     constexpr float kTop = 664, kPoints = 12, kSide = 10, kHeight = 48, kIcon = 64, kGap = 8;
     const float center = art.width() / 2, middle = kTop + kHeight / 2;
@@ -19,16 +20,16 @@ void GameHud::drawDefuse(int key, float progress) {
         return at.x;
     };
     if (progress < 0) {
-        const float hold = wide("HOLD") + 2 * kSide, use = wide("TO DEFUSE") + 2 * kSide, icon = keyIcon::width(art, key);
-        const float x = panel(hold + icon + use);
+        const float hold = wide("HOLD") + 2 * kSide, last = wide(use) + 2 * kSide, icon = keyIcon::width(art, key);
+        const float x = panel(hold + icon + last);
         art.centered(HudArt::Medium, kPoints, {x + hold / 2, middle}, "HOLD", kWhite);
         keyIcon::draw(art, key, {x + hold, middle - keyIcon::kHeight / 2});
-        art.centered(HudArt::Medium, kPoints, {x + hold + icon + use / 2, middle}, "TO DEFUSE", kWhite);
+        art.centered(HudArt::Medium, kPoints, {x + hold + icon + last / 2, middle}, use, kWhite);
         art.image(art.find("spike"), {center - kIcon / 2, kTop + kHeight + kGap}, {kIcon, kIcon}, kWhite, false, true);
         return;
     }
-    panel(wide("DEFUSING") + 2 * kSide);
-    art.centered(HudArt::Medium, kPoints, {center, middle}, "DEFUSING", kWhite);
+    panel(wide(doing) + 2 * kSide);
+    art.centered(HudArt::Medium, kPoints, {center, middle}, doing, kWhite);
     constexpr ImVec2 kBar{256, 20}, kTick{2, 20};
     constexpr float kFrame = 6;
     const ImVec2 at{center - kBar.x / 2, kTop + kHeight + kGap + kFrame};
@@ -36,6 +37,7 @@ void GameHud::drawDefuse(int key, float progress) {
     art.rect({at.x, at.y - kFrame}, {kBar.x, kBar.y + 2 * kFrame}, kWhite.faded(.2471f));
     art.rect(at, kBar, {0, 0, 0, .55f});
     art.rect(at, {kBar.x * std::clamp(progress, 0.f, 1.f), kBar.y}, {.8308f, .855f, .4452f});
+    if (plants) return;
     // the half that is kept
     art.rect({center - kTick.x / 2, at.y}, kTick, kWhite.faded(.75f));
 }

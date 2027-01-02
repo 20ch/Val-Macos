@@ -51,7 +51,8 @@ void App::clientSummary() {
 
     const int mine = int(std::find_if(r.rows.begin(), r.rows.end(), [](const Profile::Match::Row& q) { return q.me; }) - r.rows.begin());
     const float in = eased(0, .35f);
-    b.label(HudArt::Title, 59, {m, 123.5f + 14 * (1 - in)}, place(mine + 1), hex(0xECE8E1, in), Brush::Middle, .2f);
+    b.label(HudArt::Title, 59, {m, 123.5f + 14 * (1 - in)}, r.isDeathmatch() ? place(mine + 1) : std::string(r.isWin() ? "VICTORY  " : "DEFEAT  ") + std::to_string(r.won) + " - " + std::to_string(r.lost),
+        r.isDeathmatch() ? hex(0xECE8E1, in) : hex(r.isWin() ? 0x6FE3C6 : 0xF0384F, in), Brush::Middle, .2f);
 
     static constexpr struct { const char* name; float x; } kTabs[]{{"PROGRESSION", -170}, {"SCOREBOARD", 0}, {"PERFORMANCE", 171}};
     art.rect({m - 244, 205.5f}, {490, 1}, hex(0xECE8E1, .45f));
@@ -76,10 +77,17 @@ void App::clientSummary() {
             const auto& q = r.rows[k];
             const float comes = eased(.12f + .03f * float(k), .3f), y = 287 + each * float(k), x = m - 400 - 30 * (1 - comes), middle = y + tall / 2;
             const auto tint = [&](unsigned rgb, float a) { return hex(rgb, a * comes); };
-            art.rect({x, y}, {4, tall}, q.me ? tint(0xF0D27A, 1) : tint(0xFF4655, 1));
-            b.across({x + 4, y}, {392, tall}, q.me ? tint(0x7C957F, .84f) : tint(0x9A3B4B, .88f), q.me ? tint(0x7C957F, .84f) : tint(0x963A4A, .9f));
-            art.rect({x + 396, y}, {197, tall}, q.me ? tint(0x5F8078, .74f) : tint(0x7A3748, .74f));
-            art.rect({x + 593, y}, {196, tall}, q.me ? tint(0x5A726A, .72f) : tint(0x6E2C3C, .76f));
+            if (q.ally) {
+                art.rect({x, y}, {4, tall}, tint(0x3FD6B4, 1));
+                art.rect({x + 4, y}, {392, tall}, tint(0x2F7F72, .84f));
+                art.rect({x + 396, y}, {197, tall}, tint(0x2A6A62, .74f));
+                art.rect({x + 593, y}, {196, tall}, tint(0x265C57, .74f));
+            } else {
+                art.rect({x, y}, {4, tall}, q.me ? tint(0xF0D27A, 1) : tint(0xFF4655, 1));
+                b.across({x + 4, y}, {392, tall}, q.me ? tint(0x7C957F, .84f) : tint(0x9A3B4B, .88f), q.me ? tint(0x7C957F, .84f) : tint(0x963A4A, .9f));
+                art.rect({x + 396, y}, {197, tall}, q.me ? tint(0x5F8078, .74f) : tint(0x7A3748, .74f));
+                art.rect({x + 593, y}, {196, tall}, q.me ? tint(0x5A726A, .72f) : tint(0x6E2C3C, .76f));
+            }
             art.image(art.find("face:" + q.agent), {x + 4, y}, {tall, tall}, {1, 1, 1, comes});
             b.label(HudArt::Medium, 13.4f, {x + 61, middle + 1}, kit.shortened(HudArt::Medium, 13.4f, q.name, 320), tint(0xFFFFFF, 1), Brush::Left, .3f);
             b.label(HudArt::Medium, 11.6f, {x + 494, middle}, dotted(q.score), tint(0xFFFFFF, 1), Brush::Middle, .5f);
@@ -147,8 +155,8 @@ void App::clientSummary() {
     clientFrame(2);
     if (!c.result) return;
     if (!again) return;
+    c.me.mode = c.result->kind();
     c.result.reset();
-    c.me.mode = 1;
     c.go(Client::Lobby, time);
     startSearch();
 }

@@ -62,7 +62,7 @@ void App::readKeys() {
     wasValid = valid;
     if (clicked[ActChat] && chatShows()) chatOpen = !chatOpen;
     if (ui.captureAction >= 0) captureKey();
-    if (!ui.menuOpen && hasWeapons && clicked[ActShop]) ui.shopOpen = !ui.shopOpen && !editor;
+    if (!ui.menuOpen && hasWeapons && clicked[ActShop]) ui.shopOpen = !ui.shopOpen && !editor && !(brawl && brawl->hasRounds() && brawl->wait() <= 0);
 }
 
 // Choosing a key in the menu: waits for everything to be released and takes the first.
@@ -254,6 +254,7 @@ void App::placeCamera() {
     camera.tilt = std::min(pitch + recoil.vertical * .0174532925f, 1.553f);
     camera.fovH = zoomedFov();
     if (bots.fallen) leaveBody();
+    if (spikeMatch && !alive) watchSquad();
 }
 
 float App::zoomedFov() const { return 2 * std::atan(std::tan(103 * .00872664626f) / weapon.zoom()) * 57.2957795f; }
@@ -282,6 +283,7 @@ void App::leaveBody() {
 }
 
 float App::darkness() const {
+    if (spikeMatch && !alive && squad.seen) return 0;
     return bots.fallen ? std::clamp((bots.fallen->tDeath - kDarkFrom) / kDarkTime, 0.f, 1.f) : 0;
 }
 

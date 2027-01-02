@@ -264,9 +264,10 @@ void BotRenderer::draw(Renderer& v, const Bots& bots, float k, const Camera& cam
         if (b.alive && highlight.on && highlight.strength > 0) {
             // game colors, in linear light and 2.5 times stronger
             static const Vec3 colors[] = {{2.5f, .0631f, 0}, {.9907f, .0053f, 1.9374f}, {2.5f, 2.5f, 0}};
-            const Vec3 color = colors[std::clamp(highlight.color, 0, 2)];
+            const bool ally = int(&b - bots.list.data()) < highlight.allies;
+            const Vec3 color = ally ? Vec3{.05f, 1.1f, .85f} : colors[std::clamp(highlight.color, 0, 2)];
             const float pes = b.ant.pos.z + (b.j.pos.z - b.ant.pos.z) * k,
-                r[8] = {color.x, color.y, color.z, highlight.strength, highlight.width, highlight.distant ? 1.f : 0.f, pes, 0};
+                r[8] = {color.x, color.y, color.z, ally ? highlight.strength * .55f : highlight.strength, highlight.width, highlight.distant ? 1.f : 0.f, pes, 0};
             std::memcpy(q.mark, r, sizeof r);
             pi_.climb(x, pi_.cb.Get(), &q, sizeof q);
             pi_.highlight(x, body, bodyBones, bodyMaterials);

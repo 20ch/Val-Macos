@@ -17,8 +17,8 @@ namespace {
     constexpr const char* kDagger = "Jett:X";
 }
 
-// Not in a deathmatch, nor over the music, which has no ground to move on, nor with the editor or the main menu open.
-bool App::usesAbilities() const { return abilities && !rhythm && !editor && !deathmatch && !level.isMenu; }
+// Not in a deathmatch nor in a skirmish, nor over the music, which has no ground to move on, nor with the editor or the main menu open.
+bool App::usesAbilities() const { return abilities && !rhythm && !editor && !deathmatch && !skirmish && !level.isMenu; }
 
 bool App::abilityInHand() const { return usesAbilities() && abilities->takesHands(); }
 

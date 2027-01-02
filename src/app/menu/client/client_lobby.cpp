@@ -1,6 +1,7 @@
 // Before a match: the card of the player, the mode and the wait for a match.
 #include "app/app.h"
 #include "app/menu/client/client_parts.h"
+#include "game/modes/ranks.h"
 #include <algorithm>
 #include <cmath>
 #include <utility>
@@ -152,6 +153,12 @@ void App::clientLobby() {
     // the drill is chosen here too
     if (c.me.mode == 0 && row("drill", chosenDrill().c_str(), 712, 50, "icon:map", !c.searches())) c.go(Client::Custom, time);
 
+    // how good the bots are: each press goes to the next rank
+    if (c.isMatch()) {
+        const std::string rank = upper("BOTS: " + std::string(kRanks[size_t(settings.botsRank)].name));
+        if (row("bots", rank.c_str(), 712, 50, "icon:range", !c.searches())) settings.botsRank = float((int(settings.botsRank) + 1) % int(std::size(kRanks)));
+    }
+
     // what there is to see
     const float rx = right + 1581;
     const auto words = [&](float y, const std::string& title, const std::string& under) {
@@ -171,9 +178,9 @@ void App::clientLobby() {
         words(461.5f, "FEATURED", "COLLECTION");
     }
     {
-        if (kit.zone("event", {rx, 508}, {239, 160}, nullptr, HudArt::GunHover, HudArt::GunSelect)) c.me.mode = 1, saveProfile();
+        if (kit.zone("event", {rx, 508}, {239, 160}, nullptr, HudArt::GunHover, HudArt::GunSelect)) c.me.mode = 4, saveProfile();
         const float q = kit.warm();
-        art.cover(c.art.find("tile:deathmatch"), {rx, 508}, {239, 160}, {.8f, .8f, .8f}, 1.05f + .05f * q);
+        art.cover(c.art.find("tile:spike"), {rx, 508}, {239, 160}, {.8f, .8f, .8f}, 1.05f + .05f * q);
         b.shade({rx, 540}, {239, 128}, hex(0x0B0F16, .1f), hex(0x0B0F16, .85f));
         kit.border({rx, 508}, {239, 160}, hex(0x4D7FD6, .9f));
         // the light that runs around it
@@ -184,9 +191,9 @@ void App::clientLobby() {
             b.line(bolt, hex(0x3F7BFF, .35f * beat), 6);
             b.line(bolt, hex(0xA9CBFF, .95f * beat), 1.5f);
         }
-        b.label(HudArt::Title, 24, {rx + 16, 574}, "DEATHMATCH", kCream);
+        b.label(HudArt::Title, 24, {rx + 16, 574}, "SPIKE 5V5", kCream);
         b.label(HudArt::Medium, 11, {rx + 16, 606}, "NEW UPDATE", kCream);
-        kit.paragraph(HudArt::Regular, 9.2f, {rx + 16, 614}, 212, "Up to 13 bots that fight each other and you, in the whole map. First to 40 kills.", kCream);
+        kit.paragraph(HudArt::Regular, 9.2f, {rx + 16, 614}, 212, "Four bots at your side against five. Plant, defuse, first to 13.", kCream);
     }
     {
         if (kit.zone("news", {rx, 672}, {239, 160}, nullptr, HudArt::GunHover, HudArt::GunSelect)) c.news = true;
@@ -292,12 +299,13 @@ void App::clientModes() {
         y += 40;
     };
     std::string group;
-    for (size_t k = 0; k < Client::kModes.size(); k++) {
-        if (group != Client::kModes[k].group) {
+    for (const int k : Client::kShown) {
+        const Client::Mode& q = Client::kModes[size_t(k)];
+        if (group != q.group) {
             if (!group.empty()) y += 13;
-            title((group = Client::kModes[k].group).c_str());
+            title((group = q.group).c_str());
         }
-        if (row(Client::kModes[k].name, int(k) == c.me.mode)) chosen = int(k);
+        if (row(q.name, k == c.me.mode)) chosen = k;
     }
     y += 13;
     title("CUSTOM");

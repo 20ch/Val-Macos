@@ -14,7 +14,7 @@ public:
 
     struct Fighter {
         std::string name, face;  // face: file of the agent
-        bool me = false;
+        bool me = false, ally = false;  // ally: plays with me
     };
 
     struct Kill {
@@ -32,6 +32,7 @@ public:
     struct Side {
         int score = 0;
         std::vector<std::string> alive;  // files of the agents
+        std::vector<float> life;  // of each one, from 0 to 1, when it is known
     };
 
     enum class Role { None, Attacker, Defender };
@@ -39,7 +40,7 @@ public:
 
     struct Top {
         Side mine, theirs;
-        float life = 1;  // of the player, from 0 to 1
+        bool me = true;  // the player is the first of its side
         double clock = 0;  // seconds
         bool spike = false;  // planted: it takes the place of the clock
         Role role = Role::None;  // of the player
@@ -102,11 +103,18 @@ public:
     void drawAbilities(const Abilities& a);
     void drawKills();
     // Of what is at hand. place: where a point of the panel, in units from its center, is on the screen
-    void drawDefuse(int key, float progress);  // progress: from 0 to 1, or below 0 while it can be done and is not
+    void drawDefuse(int key, float progress, bool plants = false);  // progress: from 0 to 1, or below 0 while it can be done and is not
     void drawUse(int key, const std::string& what, bool ready, const std::function<ImVec2(ImVec2)>& place);
     void drawTop(const Top& top);
     void drawBoard(const Board& board);
     void drawStandings(const std::vector<Standing>& rows, const std::string& place);  // the first one wins
+    // The scoreboard of two teams.
+    struct TeamRow {
+        std::string face, name, weapon;
+        int score = 0, kills = 0, deaths = 0, assists = 0;
+        bool me = false, alive = true, spike = false;
+    };
+    void drawTeams(const std::vector<TeamRow>& mine, const std::vector<TeamRow>& theirs, int won, int lost, bool attacks, const std::string& place);
     void drawChat(const ChatLog& chat, bool open, bool popups, const std::string& hint);  // popups: what comes while closed; hint: in the bar
     void scrollChat(float notches);  // up, to what is older
     void drawVersion(const std::string& version);  // in the corner; it can be empty
