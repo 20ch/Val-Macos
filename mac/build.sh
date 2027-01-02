@@ -10,6 +10,7 @@ root=${0:A:h:h}; cd "$root"
 out=$root/build/mac; mkdir -p $out/{obj,made}
 export MACOSX_DEPLOYMENT_TARGET=14.0 CUE4PARSE_SKIP_NATIVE=true DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
 say() { print -P "%B%F{1}▸%f $1%b" }
+TRAPZERR() { [[ -o errexit ]] && print -P "%F{1}Stopped at ${funcfiletrace[1]}%f" >&2; return 0 }
 die() { print -P "%F{1}$1%f" >&2; exit 1 }
 
 step_extractor() {
@@ -73,7 +74,7 @@ step_app() {
     iconutil -c icns $out/icon.iconset -o $app/Contents/Resources/icon.icns
     sed "s/@VERSION@/$(cut -d. -f1-3 VERSION | tr -d '\r\n')/" mac/Info.plist > $app/Contents/Info.plist
     cp $out/Val-Macos $app/Contents/MacOS/
-    strip -x $app/Contents/MacOS/Val-Macos 2>/dev/null
+    strip -x $app/Contents/MacOS/Val-Macos || print '  not stripped: only its size changes'
     cp third_party/dxmt/*.dylib $app/Contents/Frameworks/
     cp $shaders/*.cso $app/Contents/Resources/shaders/
     cp -c -R $out/extractor $app/Contents/Resources/ 2>/dev/null || cp -R $out/extractor $app/Contents/Resources/
@@ -82,8 +83,8 @@ step_app() {
     cp LICENSE $app/Contents/Resources/licenses/Val-Macos.txt
     tr -d '\r\n' < VERSION > $app/Contents/Resources/version.txt
     # signed without the account of a developer: enough for the Mac to run it
-    for s in $app/Contents/Resources/extractor/**/*.dylib(N.) $app/Contents/Frameworks/*.dylib $app/Contents/Resources/{media,extractor/extractor}; do codesign -f -s - $s 2>/dev/null; done
-    codesign -f -s - $app 2>/dev/null
+    for s in $app/Contents/Resources/extractor/**/*.dylib(N.) $app/Contents/Frameworks/*.dylib $app/Contents/Resources/{media,extractor/extractor}; do codesign -f -s - $s 2>&1 | grep -v 'replacing existing' || true; done
+    codesign -f -s - $app
     codesign --verify --deep --strict $app || die "The signature is wrong."
     rm -rf $out/icon.iconset
     print "  $app, $(du -sh $app | cut -f1)"
