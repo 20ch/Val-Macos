@@ -100,6 +100,7 @@ void App::saveLoadout() {
 void App::readSavedLoadout() {
     std::ifstream f(dataFolder / L"loadout.txt");
     for (std::string l; std::getline(f, l);) {
+        if (!l.empty() && l.back() == '\r') l.pop_back();
         const size_t t = l.find('\t');
         if (t == l.npos) continue;
         const std::string n = l.substr(0, t), c = l.substr(t + 1);
@@ -234,6 +235,8 @@ void App::startHands() {
     if (test.on)
         for (const Agent& a : agents)
             if (a.name == test.hands || a.file == test.hands) agentInUse = a.file;
+    // the one that was saved is not there any more: Jett, who always is
+    if (!agents.empty() && std::none_of(agents.begin(), agents.end(), [&](const Agent& a) { return a.file == agentInUse; })) agentInUse = "Wushu";
     if (agents.empty() || !isCurrent(handsFile(handsFolder, agentInUse), kHandsVersion)) {
         readingHands = handsReader.init({"hands", textOf(dataFolder)});
         return;

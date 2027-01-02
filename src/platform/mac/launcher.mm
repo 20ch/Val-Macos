@@ -6,6 +6,7 @@
 #include "platform/mac/window.h"
 #include <cmath>
 #include <fstream>
+#include <iterator>
 #include <map>
 
 namespace fs = std::filesystem;
@@ -489,8 +490,23 @@ bool mac::launcher(bool asked) {
     }
 }
 
+// The ones who played with Wine have these written as on Windows, where a line ends with one letter more. Here it would be part of what it says: the
+// agent "Wushu" and that letter is nobody.
+static void endLines(const fs::path& file) {
+    std::ifstream f(file, std::ios::binary);
+    std::string all((std::istreambuf_iterator<char>(f)), {});
+    if (!std::erase(all, '\r')) return;
+    const fs::path fresh = fs::path(file) += ".part";
+    std::error_code e;
+    std::ofstream to(fresh, std::ios::binary);
+    to << all;
+    to.close();
+    if (to) fs::rename(fresh, file, e);
+}
+
 void mac::unpack() {
     std::error_code e;
+    for (const char* file : {"data/loadout.txt", "data/profile.txt", "play/settings.ini"}) endLines(home() / file);
     const fs::path to = home() / "drills", list = home() / "build/drills.txt";
     fs::create_directories(to, e);
     fs::create_directories(list.parent_path(), e);

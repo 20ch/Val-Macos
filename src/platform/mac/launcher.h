@@ -6,6 +6,6 @@ namespace mac {
     bool settle();
     // True: everything is there, and the game can open. False: it was closed. asked: it is shown even if nothing is missing.
     bool launcher(bool asked);
-    // Puts what comes with the application in the folder of the player: the ready drills, except the ones that were changed or deleted
+    // What is done before each opening. Puts what comes with the application in the folder of the player: the ready drills, except the ones that were changed or deleted
     void unpack();
 }
