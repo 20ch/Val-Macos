@@ -21,7 +21,7 @@ struct Settings {
     float renderScale = 100;  // of the world, in %
     float showHud = 1;  // off: only the crosshair and the kill banner stay
     float showChat = 1;  // off: no message comes up; its key still opens the chat, also without the HUD
-    float showInfo = 1, lobbyVideo = 1, minimap = 1, minimapSize = 1, volume = 0.5f;
+    float showInfo = 1, lobbyVideo = 1, finishers = 1, minimap = 1, minimapSize = 1, volume = 0.5f;
     float menuMusic = .5f, muteAway = 1;  // of the whole volume; muteAway: not with another window over the game
     float musicVolume = .6f, musicOffset = 0;  // rhythm mode; offset in ms: positive for sound that reaches the ear late
     float musicVideo = 0, editorVideo = 1;  // the video of the song: behind the orbs while playing, and in the beatmap editor

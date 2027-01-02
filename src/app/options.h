@@ -63,6 +63,7 @@ struct TestOptions {
     std::vector<std::pair<std::string, float>> sequence;  // VAL_THEN="inspect 1.5 reload 6"
     std::string strip;  // VAL_STRIP="equip 0.1 0.3 0.5"
     std::string match;
+    std::string finisher;  // the one of every weapon
     int kills = 0;
     std::wstring song;  // beatmap of the rhythm mode
     double songFrom = 0;

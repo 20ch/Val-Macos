@@ -179,7 +179,7 @@ std::string App::reading() const {
     std::string all;
     const std::pair<bool, const char*> what[] = {{readingHud, "interface"}, {readingKnife, "knife"}, {readingHands, "hands"}, {readingAgents, "agents"},
         {readingImpacts, "bullet marks"}, {readingSurfaces, "steps"}, {readingVoices, "voices"}, {readingBanners, "kill banners"},
-        {readingStats, "weapon numbers"}, {readingSky, "sky"}, {readingMusic, "music"}, {readingBuddies, "buddies"}};
+        {readingStats, "weapon numbers"}, {readingSky, "sky"}, {readingMusic, "music"}, {readingBuddies, "buddies"}, {readingFinisher, "finisher"}};
     for (const auto& [on, name] : what)
         if (on) all += (all.empty() ? "" : ", ") + std::string(name);
     if (readingMaps) {

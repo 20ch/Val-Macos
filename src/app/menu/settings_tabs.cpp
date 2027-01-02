@@ -38,6 +38,7 @@ void App::generalPage() {
     const auto& chatKey = settings.keys.t[ActChat];
     kit.onOff("Show Chat", settings.showChat, ("Off: no message comes up. " + keyName(chatKey[chatKey[0] ? 0 : 1]) + " still opens it.").c_str());
     kit.onOff("Show Kill Banner", settings.killBanner, "Off: no kill sound either.");
+    kit.onOff("Show Finishers", settings.finishers, "With the last kill of a round, when the skin has one.");
     kit.inside(true);
     kit.enabled(settings.killBanner > 0);
     if (kit.onOff("Show Skull in the Default Banner", settings.skull)) banner.skull(settings.skull > 0);

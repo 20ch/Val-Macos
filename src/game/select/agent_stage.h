@@ -4,6 +4,7 @@
 #include "engine/render/air_light.h"
 #include "engine/render/model.h"
 #include "game/bots/bot_pose.h"
+#include "game/finisher/finisher_view.h"
 #include <filesystem>
 #include <future>
 #include <map>
@@ -30,6 +31,7 @@ struct AgentShow {
     std::vector<View> views;
     mutable std::vector<SoundEvent> sounds;
     std::vector<float> heardAt;
+    std::shared_ptr<FinisherShow> props;  // what it holds and what is around it; null: nothing
 };
 
 class AgentStage {
@@ -50,11 +52,14 @@ private:
     Renderer* v_ = nullptr;
     std::filesystem::path folder_;
     Painter pi_;
+    FinisherView props_;
+    double stepped_ = 0;
     std::string wanted_, loading_, shown_;
     std::future<std::shared_ptr<const AgentShow>> load_;
     std::shared_ptr<const AgentShow> now_, quiet_;  // quiet_: who was there before, whose sounds have to end
     std::map<std::string, std::shared_ptr<const AgentShow>> kept_;  // the last ones, to go back to them at once
     std::vector<std::string> order_;
     double since_ = 0;
+    bool fresh_ = false;  // somebody else came
     size_t said_ = 0;  // sounds already started
 };

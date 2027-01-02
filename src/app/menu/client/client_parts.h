@@ -3,7 +3,7 @@
 #include "app/menu/client/client_art.h"
 #include <string>
 
-inline constexpr const char* kNews = "1.08";  // the version the patch notes are of
+inline constexpr const char* kNews = "1.09";  // the version the patch notes are of
 
 std::string upper(std::string t);
 std::string dotted(long n);          // 4,652

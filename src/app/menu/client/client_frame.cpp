@@ -359,10 +359,9 @@ void App::clientNews() {
     art.rect({m - 420, y}, {5, 600}, hex(0xFF4655));
     b.label(HudArt::Title, 34, {m - 376, y + 58}, std::string("PATCH NOTES ") + kNews, kCream);
     static constexpr std::pair<const char*, const char*> kLines[]{
-        {"AGENT SELECT", "Every match from the lobby starts as in the game: MATCH FOUND, the 30 agents arriving in 3D, and both teams before the round."},
-        {"MINIMAP", "With the names of the places, what you see and the enemies in sight. Settings, General: turn it off or change its size."},
-        {"200 DRILLS", "Takes, executes, retakes, post plants, operators and pistol rounds on all the maps. A random drill changes of map each time."},
-        {"SKIN LEVELS", "Choose the level of each weapon and knife in the Collection: with its effects and its animations, or without them."}};
+        {"FINISHERS", "The last kill of a round brings the finisher of your skin, read from your VALORANT the first time you take it. Settings, General: turn them off."},
+        {"AGENT SELECT", "The agents come with what they hold and with their effects: the rifle of Chamber, the bow of Sova, the turret of Killjoy, the knives of Jett."},
+        {"IN 1.08", "The choice of the agent in 3D, the minimap, the moving lobby, more than 200 drills on all the maps and the levels of the skins."}};
     float at = y + 122;
     for (const auto& [name, text] : kLines) {
         b.label(HudArt::Medium, 13, {m - 376, at}, name, hex(0x24FFC8), Brush::Left, .5f);

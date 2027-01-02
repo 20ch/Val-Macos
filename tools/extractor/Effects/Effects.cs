@@ -149,6 +149,24 @@ sealed class Effects(DefaultFileProvider game, int variant = 0) {
                 && v.All(x => x == 0));
     // The last effect added only stays on from one number of kills to another.
     public void OnlyWithKills(int from, int until) => Places[^1] = Places[^1] with { MinError = from, MaxError = until, Error = 3 };
+    // What a notice of an animation shows: the same lists as the effects of a weapon. point: what goes before the name of the bone.
+    public int ListOf(string action, object? list) {
+        var before = Places.Count;
+        foreach (var f in Items(list)) Um(action, f, "");
+        return Places.Count - before;
+    }
+    public int Notice(string action, UObject notice, string point) {
+        var before = Places.Count;
+        var all = Stats.Inheritance(notice);
+        foreach (var f in Items(Stats.Value(all, "Particle Info"))) Um(action, f, point);
+        if (Stats.Package(Stats.Value(all, "PSTemplate") ?? Stats.Value(all, "Particle Template")) is { } file) {
+            static double[] V(object? v, double[] otherwise) => (v as FScriptStruct)?.StructType is FVector q ? [q.X, q.Y, q.Z] : otherwise;
+            var turn = (Stats.Value(all, "RotationOffset") as FScriptStruct)?.StructType is FRotator r ? new double[] { r.Pitch, r.Yaw, r.Roll } : [0, 0, 0];
+            Newer(action, file, point + (Name(Stats.Value(all, "SocketName")) is { Length: > 0 } s and not "None" ? s : "Root"), V(Stats.Value(all, "LocationOffset"), [0, 0, 0]), turn, V(Stats.Value(all, "Scale"), [1, 1, 1]), 0, 0);
+        }
+        return Places.Count - before;
+    }
+
     public void EndWithState(int from) {
         for (var i = from; i < Places.Count; i++) Places[i] = Places[i] with { Vanishes = Places[i].Vanishes | 16384 };
     }

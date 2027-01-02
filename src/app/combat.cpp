@@ -47,6 +47,7 @@ void App::restartBots() {
     scoreboard = {};
     gameHud.clear();
     narrator.silence(sound);
+    finisher.stop(hasSound ? &sound : nullptr);
     narration.reset(test.on ? 7u : std::random_device{}());
     waitsToStart = true;
     resetParts();
@@ -85,6 +86,11 @@ void App::drillKills() {
     drillStreak = drill->number();
     // the last one of a round, for the skins with a finisher
     if (drill->remaining() >= 0) Weapon::match.last = drill->remaining() == 1;
+    if (deathmatch) {
+        const auto table = deathmatch->table();
+        const auto me = std::find_if(table.begin(), table.end(), [](const Deathmatch::Standing& s) { return s.who < 0; });
+        Weapon::match.last = me != table.end() && me->kills == Deathmatch::kKills - 1;
+    }
     if (!hasClient()) return;
     auto& medals = program.client->me.medals;
     const int now = Weapon::match.inRound;
@@ -205,6 +211,7 @@ void App::playerShot(std::vector<Bullet>& bullets, const Damage& damage, bool is
     if (dead) {
         celebrateKill(weapon, head);
         for (const auto& [hit, wall] : kills) feedKill(hit, weapon.name(), wall);
+        finish(weapon, kills.back().first.who);
         for (size_t i = 0; i < kills.size(); i++) narrateKill(kills[i].first, false, int(kills.size() - 1 - i));
         life = mode->lifeAfterKill(life);
     }
@@ -231,6 +238,7 @@ void App::knifeSwing(const KnifeSwing& g, int which) {
     if (c.killed) {
         Weapon::match.victim = botRenderer.agents.portrait(c.agent);
         celebrateKill(knife);
+        finish(knife, c.who);
         feedKill(c, kKnife, false);
         narrateKill(c, true);
         life = mode->lifeAfterKill(life);

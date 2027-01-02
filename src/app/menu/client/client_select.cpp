@@ -93,6 +93,10 @@ void App::openSelect() {
 void App::stepSelect() {
     if (!stage) return;
     stage->update(time, program.menuSound);
+    // VAL_CLIENT=cycle: another agent each second and a half, as who cannot make up their mind
+    if (test.on && test.client == "cycle")
+        if (const size_t k = size_t((time - chosen.since) / 1.5); !agents.empty() && chosen.agent != agents[k % agents.size()].file)
+            chosen.agent = agents[k % agents.size()].file, chosen.at = time, stage->show(chosen.agent, time);
     if (program.next || !hasClient()) return;
     const Client& c = *program.client;
     const double age = time - chosen.since, left = kChooses - age;

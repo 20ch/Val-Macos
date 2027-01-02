@@ -16,7 +16,10 @@ sealed partial class Weapon {
         foreach (var a in Agents(game).Where(a => Passes(a, filter, whole))) {
             var file = Path.Combine(folder, a.File + ".select");
             if (filter == null && File.Exists(file) && Versions.IsCurrent(file)) continue;
-            try { new Weapon(game, ofPerson: true).WriteSelect(a, file);
+            try {
+                new Weapon(game, ofPerson: true).WriteSelect(a, file);
+                try { new Weapon(game, ofPerson: true).WriteFinisher(SelectOf(game, a), Path.ChangeExtension(file, ".props"), true); }
+                catch (Exception e) { Log.Step("Notice", $"what {a.Name} has around it was not read: {e.Message}"); }
                 Versions.Done(file);
             } catch (Exception e) {
                 failed++;
@@ -43,10 +46,15 @@ sealed partial class Weapon {
         return r;
     }
 
-    void WriteSelect(Agent a, string output) {
-        var fxc = game.Files.Keys.Where(k => k.Contains($"/Characters/{a.File}/", StringComparison.OrdinalIgnoreCase) && Path.GetFileName(k).StartsWith("FXC_CharacterSelect", StringComparison.OrdinalIgnoreCase)
+    static string SelectOf(DefaultFileProvider game, Agent a) {
+        var file = game.Files.Keys.Where(k => k.Contains($"/Characters/{a.File}/", StringComparison.OrdinalIgnoreCase) && Path.GetFileName(k).StartsWith("FXC_CharacterSelect", StringComparison.OrdinalIgnoreCase)
             && k.EndsWith(".uasset")).OrderBy(k => k.Length).First();
-        var logic = Stats.Inheritance(Stats.Standard(game, "/Game" + fxc["ShooterGame/Content".Length..^".uasset".Length]));
+        return "/Game" + file["ShooterGame/Content".Length..^".uasset".Length];
+    }
+
+    void WriteSelect(Agent a, string output) {
+        var fxc = SelectOf(game, a);
+        var logic = Stats.Inheritance(Stats.Standard(game, fxc));
         T? Of<T>(string field) where T : class => (Stats.Value(logic, field) as FPackageIndex)?.Load() as T;
         var mesh = Stats.Inner(logic, "SkeletalMesh_GEN_VARIABLE");
         List<UAnimSequence> parts, views;
@@ -82,7 +90,8 @@ sealed partial class Weapon {
             groups[^1].Add(k);
         }
         w.Write(groups.Count);
-        foreach (var g in groups) Write(w, m, null, Used(m, g, false), g);
+        string[] worn = [.. (mesh.Select(o => o.GetOrDefault<FPackageIndex[]>("OverrideMaterials", [])).FirstOrDefault(x => x.Length > 0) ?? []).Select(x => x?.ResolvedObject?.GetPathName() ?? "")];
+        foreach (var g in groups) Write(w, m, model.Contains("CharSelect") && arrives != null ? worn : null, Used(m, g, false), g);
         w.Write(parts.Count);
         foreach (var s in parts) WriteClip(w, s, [m]);
         var rig = Open("/Game/Characters/_Core/CharSelect/Models/ABCS_Core_Camera_Skelmesh");

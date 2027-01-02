@@ -23,7 +23,7 @@ No Windows, no Vanguard, and VALORANT does not have to be installed.
 ## What is in it
 
 - **The 13 maps**, with their light, their doors, their glass, their ropes and ziplines and the teleporters of Bind, to walk, to train or to fight in
-- **Every weapon and skin**, at any of its levels, with its animations, sounds, effects and kill banners
+- **Every weapon and skin**, at any of its levels, with its animations, sounds, effects, kill banners and finishers
 - **More than 200 drills** on the 13 maps, ready to play: takes, executes, retakes, post plants, operators, pistol rounds and sites to hold. And an editor to make your own: attack or defense, with or without the spike, and a code to share them
 - **Deathmatch** on any of the maps, to 40 kills or for 9 minutes: up to 13 bots that fight each other as much as you, with their own sight, hearing and memory
 - **Bots** that peek, sidestep, listen and trade
@@ -41,9 +41,9 @@ You need a Mac with Apple silicon, macOS 14 or newer and **50 GB free**.
 ```sh
 softwareupdate --install-rosetta        # once, if you never did
 xcode-select --install                  # the same
-brew install gh zstd && gh auth login
+brew install zstd                       # needs Homebrew: https://brew.sh
 
-gh repo clone 20ch/Val-Macos ~/Games/Val-Macos
+git clone https://github.com/20ch/Val-Macos.git ~/Games/Val-Macos
 cd ~/Games/Val-Macos
 mac/install.sh
 ```

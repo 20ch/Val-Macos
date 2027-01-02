@@ -684,8 +684,8 @@ void Bots::step(const World& m, const Player& player, const MovementSettings& mo
         if (!b.alive) {
             b.tDeath += dt;
             b.motion.death = b.tDeath * (b.dissolves ? kBlastDeath : 1);
-            if (b.exists && !b.lean) lie(b, m);
-            if (b.exists && b.tDeath > (b.dissolves ? kDissolved : rules.corpse)) b.exists = false;
+            if (b.exists && !b.lean && b.stays < 0) lie(b, m);
+            if (b.exists && b.tDeath > (b.dissolves ? kDissolved : b.stays >= 0 ? b.stays : rules.corpse)) b.exists = false;
             if (b.tDeath >= rules.respawn && !b.exists && std::fmod(b.tDeath, .1f) < dt) spawn(b, m, player);
             if (!b.alive) {
                 b.ant = b.j;
@@ -822,6 +822,7 @@ void Bots::hurt(Bot& target, Hit& a, const Vec3& dir, int by) {
     if (by >= 0) list[size_t(by)].life = rules.armor ? 150.f : 100.f;  // as the player
     if (pilot) pilot->died(size_t(&target - list.data()));
     target.tDeath = target.motion.death = 0;
+    target.stays = -1;
     target.motion.deathClip = sideClip("Death", a.region, dir, target.motion.feet, a.region != Leg && rng_() & 1 ? "_Small" : "");
 }
 

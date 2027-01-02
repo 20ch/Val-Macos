@@ -41,6 +41,7 @@ static class Refresh {
             case "Levels.txt": return Weapon.Levels(p, file);
             case "WeaponStats.txt": return Stats.Table(p, file);
             case "surfaces/list.txt": return Weapon.Surfaces(p, data);
+            case "finishers/list.txt": return Weapon.FinisherList(p, data);
             case "banners/list.txt":
                 KillBanners.Again = true;
                 return KillBanners.Everything(p, data, null);
@@ -49,6 +50,7 @@ static class Refresh {
             case "hands": return Weapon.Hands(p, data, stem, true);
             case "agents": return Weapon.AgentBodies(p, data, stem, true);
             case "voices": return Weapon.Voices(p, data, stem, true);
+            case "finishers": return Weapon.Finisher(p, data, stem);
             case "select": return Weapon.Selects(p, data, stem, true);
             case "buddies": return Weapon.Buddy(p, stem, file);
             case "music": return Sounds.Music(p, Path.GetDirectoryName(file)!);

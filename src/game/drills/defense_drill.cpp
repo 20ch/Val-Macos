@@ -48,6 +48,7 @@ void DefenseDrill::reset(unsigned seed) {
 
 void DefenseDrill::begin() {
     wait_ = kCountdown;
+    lingers_ = 0;
     actors_.clear();
     mind_.clear();
     along_.reset();

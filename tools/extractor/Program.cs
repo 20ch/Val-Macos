@@ -90,6 +90,8 @@ if (args[0] == "maps") {
     return bad + Weapon.Selects(p, args[1], null) > 0 ? 1 : 0;
 }
 if (args[0] == "select") return Weapon.Selects(p, args[1], args.ElementAtOrDefault(2));
+if (args[0] == "finisher-list") return Keep(Path.Combine(args[1], "finishers", "list.txt"), Weapon.FinisherList(p, args[1]));
+if (args[0] == "finisher") return Keep(Path.Combine(args[1], "finishers", args[2] + ".finisher"), Weapon.Finisher(p, args[1], args[2]));
 if (args[0] == "levels") return Keep(args[1], Weapon.Levels(p, args[1]));
 if (args[0] == "banner-list") {
     // only the list of which skin uses which banner

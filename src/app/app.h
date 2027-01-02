@@ -33,6 +33,8 @@
 #include "game/modes/game_mode.h"
 #include "game/settings/settings.h"
 #include "game/abilities/ability_view.h"
+#include "game/finisher/finisher_view.h"
+#include "game/finisher/finisher_view.h"
 #include "game/spike/spike_view.h"
 #include "game/ui/chat_log.h"
 #include "game/ui/countdown.h"
@@ -575,6 +577,16 @@ private:
 
     // The spike of the drills that have one, and the player defusing it.
     SpikeView spikeView;
+
+    // finishers.cpp
+    FinisherView finisher;
+    GameReader finisherReader;
+    bool readingFinisher = false;
+    std::string finisherAsked;  // the last one that was asked to the game: one that fails is not asked again
+    void pollFinisher();
+    void finish(const Weapon& by, int who);  // the last kill of a round
+    std::string colorName(const Weapon& w) const;
+    void drawFinisher(const SpikeView::Frame& f);
     std::string spikeError;
     const std::filesystem::path spikeFile;
     GameReader spikeReader;

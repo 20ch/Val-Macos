@@ -83,6 +83,7 @@ folder. It is `Val-Macos.exe --test <folder> <fps> <menu> [map]` underneath. The
 | `VAL_REFRESH` | `1` reads again the old files of `build/data`, which the tests leave alone |
 | `VAL_CLICKS` | mouse over the menus: `button from until x0 y0 x1 y1 ...`. Button `2` is the wheel: `2 from until x y notches alt`. `menu.txt` has the sounds asked for, by their number in `HudArt::Sounds`, and how loud they got |
 | `VAL_MATCH`, `VAL_KILLS` | match state (`m` MVP, `u` last kill, `l` kills loop from 1 to 5, other: started) and kills, for skins that react |
+| `VAL_FINISHER` | a file of `data/finishers`, without its ending: what the last kill brings (`VAL_MATCH=u`), whatever the weapon. Nobody appears after it |
 | `VAL_BULLETS` | bullets in the magazine when `VAL_STRIP` starts |
 | `VAL_LIFE` | life of the player, kept the whole time: of 150, with the armor |
 | `VAL_VARIANT` | variant the player starts with, for skins that swap it (ORA) |

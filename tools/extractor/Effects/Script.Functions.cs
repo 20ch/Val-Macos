@@ -44,6 +44,7 @@ sealed partial class Script {
         double? D(int i) => N(P(i));
         void Exits(int i, object? v) { if (i < ps.Length) Per(ps[i], v, q); }
         var owner = from as Thing;
+        if (stage != null && OnStage(name, owner, P, Exits, ps.Length, out var onStage)) return onStage;
         if (Environment.GetEnvironmentVariable("EXTRACTOR_LOGIC") == "4")
             // study
             Console.WriteLine(

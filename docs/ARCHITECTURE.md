@@ -139,6 +139,11 @@ The game is a Windows program that runs under Wine, where the Game Porting Toolk
   The seconds and the places of these screens are measured on a recording of the game.
 - **Minimap:** `src/app/minimap.cpp`. `Radar.cs` puts in `Client.hud` the numbers that take a place of the world to the picture of each map, and the
   boxes with the names of the places. The side one plays for is at the bottom.
+- **Finishers:** the last kill of a round, `App::finish` (`src/app/finishers.cpp`), which each weapon reads from the game the first time it is in hand.
+  `Script.Finisher.cs` runs the blueprint of the finisher as the game would and writes down what it does with its pieces, its materials, its effects and
+  its sounds; `Weapon.Finisher.cs` adds what the animations call, and `FinisherView` plays the file. The victim moves with a clip of its own, added
+  to the skeleton of the bots. What is not drawn: the fog and the filters over the screen, the marks on the ground and the material of the victim.
+  What an agent holds while it is chosen, `select/<agent>.props`, is written and played by the same code.
 - **Levels of a skin:** `Levels.txt` (`Weapon.Levels`) says what each one brings. A lower level than the last is `<color>#<level>` everywhere, and a file
   of its own.
 - **Rank:** `Ranked` (`src/game/modes/ranked.cpp`), which knows nothing of the menus: `settle` takes how a match went and says how much the

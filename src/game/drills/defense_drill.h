@@ -67,7 +67,7 @@ private:
     void finish(End end);
     void gone();  // one enemy less
     bool ended() const { return end_ != End::None; }
-    float shown() const { return end_ == End::Died ? kDead : end_ != End::Exploded ? kShown : downAt_ < 0 ? kExploded : std::min(kExploded, downAt_ + kDead); }
+    float shown() const { return end_ == End::Died ? kDead : end_ != End::Exploded ? std::max(kShown, lingers_) : downAt_ < 0 ? kExploded : std::min(kExploded, downAt_ + kDead); }
     void react(Actor& a, const Bot& b, float dt);
     void hearDefuse();
     void goToSpike(Actor& a, const Bot& b, float dt);

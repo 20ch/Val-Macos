@@ -44,6 +44,11 @@ std::shared_ptr<const AgentShow> AgentStage::read(ID3D11Device* d, const fs::pat
     smoothGradients(ts, pt);
     r->tex = createTextures(d, ts);
     r->pin = Paints::create(d, pt, r->tex);
+    fs::path props = file;
+    props.replace_extension(L".props");
+    std::error_code e;
+    if (fs::exists(props, e))
+        try { r->props = FinisherView::read(d, props); } catch (const std::exception&) {}  // it still comes, with empty hands
     return r;
 }
 
@@ -51,6 +56,7 @@ void AgentStage::init(Renderer& v, const fs::path& folder) {
     v_ = &v;
     folder_ = folder;
     pi_.init(v.dev());
+    props_.open(v);
 }
 
 bool AgentStage::has(const std::string& agent) const {
@@ -67,12 +73,19 @@ void AgentStage::show(const std::string& agent, double now) {
         shown_ = agent;
         since_ = now;
         said_ = 0;
+        fresh_ = true;
     }
 }
 
 void AgentStage::update(double now, Sound& sound) {
     if (const auto before = std::exchange(quiet_, nullptr))
         for (const SoundEvent& e : before->sounds) sound.stop(e);
+    if (now_ && std::exchange(fresh_, false)) {
+        props_.stop(&sound);
+        props_.take(now_->props);
+        if (now_->props) props_.play({}, 0, 0, &sound);
+        stepped_ = now;
+    }
     if (load_.valid() && load_.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
         if (auto r = load_.get()) {
             kept_[loading_] = std::move(r);
@@ -81,6 +94,7 @@ void AgentStage::update(double now, Sound& sound) {
                 const auto old = std::find_if(order_.begin(), order_.end(), [&](const std::string& q) { return q != shown_ && q != wanted_; });
                 if (old != order_.end()) {
                     for (const SoundEvent& e : kept_.at(*old)->sounds) sound.release(e);
+                    if (kept_.at(*old)->props) FinisherView::release(*kept_.at(*old)->props, sound);
                     kept_.erase(*old);
                     order_.erase(old);
                 }
@@ -173,4 +187,13 @@ void AgentStage::draw(Renderer& v, const Camera& cam, const Light& light, const 
         for (size_t i = 0; i < s.bones[p].size(); i++) bones[p][i] = s.parts[p].inverse[i] * matrix(placed[size_t(s.bones[p][i])]);
     for (bool clear : {false, true})
         for (size_t p = 0; p < s.parts.size(); p++) pi_.draw(x, s.parts[p], bones[p], s.mat, s.tex, s.pin, here, clear);
+    SpikeView::Frame seen{cam, light, air, 1, sun, reflection, float(std::clamp(now - stepped_, 0., .1))};
+    stepped_ = now;
+    props_.update(seen.dt, nullptr);
+    props_.draw(v, seen, [&](const std::string& name, Matrix& m) {
+        const auto i = std::find(s.names.begin(), s.names.end(), name);
+        if (i == s.names.end()) return false;
+        m = matrix(placed[size_t(i - s.names.begin())]);
+        return true;
+    });
 }

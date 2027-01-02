@@ -46,6 +46,7 @@ template <class F> static void fields(Settings& a, F f) {
     f("show_hud", a.showHud, 0.f, 1.f);
     f("show_chat", a.showChat, 0.f, 1.f);
     f("show_info", a.showInfo, 0.f, 1.f);
+    f("finishers", a.finishers, 0.f, 1.f);
     f("lobby_video", a.lobbyVideo, 0.f, 1.f);
     f("minimap", a.minimap, 0.f, 1.f);
     f("minimap_size", a.minimapSize, .5f, 1.5f);

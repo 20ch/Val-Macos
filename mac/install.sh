@@ -23,7 +23,6 @@ step_tools() {
     arch -x86_64 /usr/bin/true 2>/dev/null || die "Rosetta is missing: softwareupdate --install-rosetta"
     xcode-select -p >/dev/null 2>&1 || die "The command line tools are missing: xcode-select --install"
     [[ -f /opt/homebrew/lib/libzstd.dylib ]] || die "zstd is missing: brew install zstd"
-    command -v gh >/dev/null || die "The GitHub CLI is missing: brew install gh, and then gh auth login"
     git config core.hooksPath tools/hooks
 }
 
@@ -52,10 +51,13 @@ step_wine() {
 
 # Built by GitHub from this repository: .github/workflows/build.yml
 step_programs() {
-    local last=$(gh release view --repo $repo --json tagName -q .tagName) || die "No release of $repo was found."
+    # the address of the last release ends in its name
+    local last=$(curl -fsSLI -o /dev/null -w '%{url_effective}' https://github.com/$repo/releases/latest) || die "GitHub did not answer. Try again in a moment."
+    last=${last:t}
+    [[ $last == v<->* ]] || die "No release of $repo was found."
     if [[ $(cat play/release.txt 2>/dev/null) != $last ]]; then
         say "The programs, $last"
-        gh release download $last --repo $repo --pattern Val-Macos.zip --dir build --clobber
+        curl -fL --progress-bar -o build/Val-Macos.zip https://github.com/$repo/releases/download/$last/Val-Macos.zip
         unzip -qo build/Val-Macos.zip -d . && rm build/Val-Macos.zip
         print $last > play/release.txt
     fi

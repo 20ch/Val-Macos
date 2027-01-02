@@ -122,7 +122,7 @@ target_link_libraries(val_update PUBLIC winhttp bcrypt)
 add_executable(Val-Macos WIN32
   src/app/abilities.cpp
   src/app/app.cpp
-  src/app/loading.cpp src/app/minimap.cpp
+  src/app/loading.cpp src/app/minimap.cpp src/app/finishers.cpp src/game/finisher/finisher_view.cpp
   src/app/buddies.cpp
   src/app/chat.cpp
   src/app/combat.cpp

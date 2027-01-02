@@ -22,7 +22,7 @@ static Refresher& refresherOf(Program& p, const std::filesystem::path& data) {
 App::App(Options o, Program& p)
     : options(std::move(o)), test(options.test), program(p), renderer(p.renderer), dataFolder(std::filesystem::path(options.map).parent_path()),
       reader(dataFolder), extractor(extractorOf(p, dataFolder)), extraction(p.extraction), extracting(p.extracting), refresher(refresherOf(p, dataFolder)), knifeReader(dataFolder, L"knife.log"),
-      impactsFile(dataFolder / L"Impacts.fx"), impactsReader(dataFolder, L"impacts.log"), spikeFile(dataFolder / L"Spike.spike"), spikeReader(dataFolder, L"spike.log"),
+      impactsFile(dataFolder / L"Impacts.fx"), impactsReader(dataFolder, L"impacts.log"), spikeFile(dataFolder / L"Spike.spike"), spikeReader(dataFolder, L"spike.log"), finisherReader(dataFolder, L"finisher.log"),
       abilitiesReader(dataFolder, L"abilities.log"),
       surfacesFolder(dataFolder / L"surfaces"), surfacesReader(dataFolder, L"surfaces.log"),
       narrator(dataFolder / L"voices"), voicesReader(dataFolder, L"voices.log"),
@@ -303,6 +303,7 @@ bool App::frame() {
     showScreen();
     advanceClock();
     pollReaders();
+    pollFinisher();
     pollUpdater();
     pollSpike();
     pollAbilities();
@@ -343,6 +344,7 @@ bool App::frame() {
     if (isPlaying && !editor) updateWeapons();
     else triggerReleased = false;  // the click on "Resume" does not become a shot
     seeSpike(isPlaying && drill && drill->wait() <= 0);
+    if (isPlaying) finisher.update(dt, hasSound ? &sound : nullptr);
     if (rhythm) rhythmKills();
     if (drill) drillKills();
     watchMatch();

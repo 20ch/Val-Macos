@@ -77,6 +77,7 @@ struct Bot {
     float nods = 0;  // while it looks where the pilot says, how far up or down
     float ready = 1;  // lifelike: times the reaction, by how far off the aim was when it saw the player
     bool dissolves = false;  // killed by the explosion of the spike
+    float stays = -1;  // seconds its body does, when a finisher says it; below 0: as the rules
     std::optional<float> faces;  // looks there and not at the player; one that has to notice the player looks there again after losing it
     float reaction = 0, accuracy = 1;  // with a sniper rifle: seconds until the shot, and how many of them hit
     std::optional<float> lean;  // of a dead one: how much it turns up or down to lie on the ground, once that is known

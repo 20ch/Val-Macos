@@ -179,6 +179,33 @@ static class StudyCommands {
                             Console.WriteLine(
                                 $"  {o.Owner!.Name[(o.Owner.Name.LastIndexOf('/') + 1)..]}: {e.ExportType} {e.Name}: {string.Join(", ", e.Properties.Take(9).Select(q => q.Name.Text + "=" + Study.Text(q.Tag?.GenericValue)))}");
             }
+        if (args[0] == "finisher-logic") {
+            // study: what the logic of a finisher does. finisher-logic <fxc> [seconds]; with EXTRACTOR_LOGIC=4, every call
+            var f = new Script(p).Finisher(args[1], args.Length > 2 ? float.Parse(args[2]) : 10);
+            Console.WriteLine($"VICTIM {f.Victim} x{f.Pace}, goes at {f.Hides}; sounds {string.Join(" ", f.Sounds.Select(x => $"{x.Name.Split('/')[^1]}@{x.T:0.00}"))}");
+            foreach (var q in f.Pieces.Where(q => q.File != ""))
+                Console.WriteLine($"PIECE {q.Name} {q.Type} {q.File.Split('/')[^1]} anim {q.Anim.Split('/')[^1]} seen {q.Frames.FindIndex(x => x.Seen)}-{q.Frames.FindLastIndex(x => x.Seen)} of {q.Frames.Count} at {q.Frames[^1].Place.Translation} worn {string.Join(",", q.Worn.Select(x => x.Split('.')[^1]))} on {q.On?.Name}");
+            foreach (var q in f.Particles) Console.WriteLine($"FX {q.T:0.00} {q.File.Split('/')[^1]} on {q.Point} at {string.Join(",", q.Pos.Select(x => $"{x:0.#}"))}");
+            foreach (var (k, v) in f.Numbers) Console.WriteLine($"NUMBERS {k.Who - 300}:{k.Place} {v.Count} frames {string.Join(" ", v[^1].E.Keys.Concat(v[^1].C.Keys))}");
+            foreach (var (k, v) in f.Swaps) Console.WriteLine($"SWAP {k.Who - 300}:{k.Place} {v.Split('.')[^1]}");
+        }
+        if (args[0] == "notices") {
+            // study: what the animations of a folder call while they play. notices <part of the path>
+            var said = new Dictionary<string, int>();
+            foreach (var k in p.Files.Keys.Where(k => k.Contains(args[1]) && k.EndsWith(".uasset") && System.Text.RegularExpressions.Regex.IsMatch(k, "Anim|Montage|Sequence", System.Text.RegularExpressions.RegexOptions.IgnoreCase)))
+                try {
+                    foreach (var e in p.LoadPackage("/Game" + k["ShooterGame/Content".Length..^7]).GetExports().Where(e => e.ExportType.Contains("Notify")))
+                        if ((said[e.ExportType] = said.GetValueOrDefault(e.ExportType) + 1) <= 2) Console.WriteLine($"{e.ExportType}\t{string.Join("; ", e.Properties.Select(z => z.Name.Text + "=" + Study.Text(z.Tag?.GenericValue)))}");
+                } catch (Exception) {}
+            foreach (var (k, n) in said) Console.WriteLine($"{n} {k}");
+        }
+        if (args[0] == "finishers")
+            // study: what the skins say of their finishers. finishers <Levels.txt>
+            foreach (var x in File.ReadAllLines(args[1]).Select(x => x.Split('\t')).Where(x => x[2].Contains("Finisher")))
+                foreach (var q in new[] { x[2].Split(';').Last(l => l.EndsWith("Finisher") || l.Contains("|")).Split('|')[0], x[1] })
+                    foreach (var o in Stats.Inheritance(Stats.Standard(p, q)))
+                        foreach (var z in o.Properties.Where(z => z.Name.Text.Contains("inisher")))
+                            Console.WriteLine($"{x[1][(x[1].LastIndexOf('/') + 1)..]}\t{o.Name}\t{z.Name.Text}\t{Study.Text(z.Tag?.GenericValue)}");
         if (args[0] == "summary")
             foreach (var a in args.Skip(1)) Types.Summarize(p, a);
         if (args[0] == "json" && Environment.GetEnvironmentVariable("EXTRACTOR_LOGIC") == "1")

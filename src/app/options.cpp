@@ -84,6 +84,7 @@ namespace {
         for (float at; then >> name >> at;) t.sequence.push_back({names::fromEnglish(name), at});
         t.strip = env("VAL_STRIP");
         t.match = env("VAL_MATCH");
+        t.finisher = env("VAL_FINISHER");
         t.kills = int(number("VAL_KILLS"));
         const std::string song = env("VAL_SONG");
         t.song = std::filesystem::path(std::u8string(song.begin(), song.end())).wstring();
