@@ -117,10 +117,6 @@ private:
     const std::vector<SkinLevel>& levelsOf(const std::string& color);  // from the first to the last; empty: it has only one
     bool isReadLevels() const;
     bool brings(const Weapon& w, std::initializer_list<const char*> what);
-    SkinLevels skinLevels;
-    std::map<std::string, Skin> lowerSkins;  // the ones that are not at their last level
-    GameReader levelsReader;
-    bool readingLevels = false;
     std::filesystem::path weaponFile(const std::string& name) const { return dataFolder / (name + ".weapon"); }
     friend class Setup;
     bool setup();  // setup.cpp
@@ -503,6 +499,11 @@ private:
     double extractionChecked = 0, readChecked = 0;
     std::map<std::string, std::vector<Skin>> skins;
     std::map<std::string, std::string> skinInUse;  // weapon -> path of the skin in use
+
+    SkinLevels skinLevels;
+    std::map<std::string, Skin> lowerSkins;  // the ones that are not at their last level
+    GameReader levelsReader;
+    bool readingLevels = false;
 
     struct Request {
         std::string weapon, color, skinName;

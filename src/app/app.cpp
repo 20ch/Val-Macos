@@ -22,12 +22,14 @@ static Refresher& refresherOf(Program& p, const std::filesystem::path& data) {
 
 App::App(Options o, Program& p)
     : options(std::move(o)), test(options.test), program(p), renderer(p.renderer), dataFolder(std::filesystem::path(options.map).parent_path()),
-      reader(dataFolder), extractor(extractorOf(p, dataFolder)), extraction(p.extraction), extracting(p.extracting), refresher(refresherOf(p, dataFolder)), knifeReader(dataFolder, L"knife.log"),
-      impactsFile(dataFolder / L"Impacts.fx"), impactsReader(dataFolder, L"impacts.log"), spikeFile(dataFolder / L"Spike.spike"), spikeReader(dataFolder, L"spike.log"), finisherReader(dataFolder, L"finisher.log"),
+      reader(dataFolder), extractor(extractorOf(p, dataFolder)), extraction(p.extraction), extracting(p.extracting), refresher(refresherOf(p, dataFolder)),
+      levelsReader(dataFolder, L"levels.log"), knifeReader(dataFolder, L"knife.log"), buddyReader(dataFolder, L"buddies.log"),
+      impactsFile(dataFolder / L"Impacts.fx"), impactsReader(dataFolder, L"impacts.log"),
+      skyReader(dataFolder, L"sky.log"), musicReader(dataFolder, L"music.log"), mapsReader(dataFolder, L"maps.log"),
+      finisherReader(dataFolder, L"finisher.log"), spikeFile(dataFolder / L"Spike.spike"), spikeReader(dataFolder, L"spike.log"),
       abilitiesReader(dataFolder, L"abilities.log"),
       surfacesFolder(dataFolder / L"surfaces"), surfacesReader(dataFolder, L"surfaces.log"),
       narrator(dataFolder / L"voices"), voicesReader(dataFolder, L"voices.log"),
-      skyReader(dataFolder, L"sky.log"), musicReader(dataFolder, L"music.log"), mapsReader(dataFolder, L"maps.log"), levelsReader(dataFolder, L"levels.log"), buddyReader(dataFolder, L"buddies.log"),
       statsFile(dataFolder / L"WeaponStats.txt"), statsReader(dataFolder, L"stats.log"), bannersFolder(dataFolder / L"banners"),
       bannerReader(dataFolder, L"banners.log"), hudFile(dataFolder / L"Game.hud"), hudReader(dataFolder, L"hud.log"),
       handsFolder(dataFolder / L"hands"), handsReader(dataFolder, L"hands.log"),

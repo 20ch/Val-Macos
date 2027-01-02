@@ -46,7 +46,7 @@ P
         third_party/imgui/imgui{,_draw,_tables,_widgets}.cpp third_party/imgui/backends/imgui_impl_dx11.cpp)
     files=(${^files}(N))
     local flags=(-std=c++20 -O2 -arch arm64 -DUNICODE -D_UNICODE -DNOMINMAX -DWIN32_LEAN_AND_MEAN -DD3D_COMPILER_VERSION=47 -Isrc -I$out/made -Isrc/platform/mac/include
-        -isystem third_party/dxmt/include/directx -isystem third_party/dxmt/include/windows -Ithird_party/imgui -Ithird_party/imgui/backends -w -ferror-limit=8)
+        -isystem third_party/dxmt/include/directx -isystem third_party/dxmt/include/windows -Ithird_party/imgui -Ithird_party/imgui/backends -Wno-everything -Werror=uninitialized -ferror-limit=8)
     # a header or a flag changed: everything again
     local all=$(cat $(git ls-files -co --exclude-standard src third_party/dxmt/include | grep '\.h$') $out/made/*.h mac/build.sh | shasum)
     [[ $(cat $out/headers 2>/dev/null) == $all ]] || print -r -- $all > $out/headers
